@@ -1,4 +1,4 @@
-import {
+﻿import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -55,6 +55,7 @@ import {
 import { AVAILABLE_POST_CATEGORIES } from '../../../../shared/constants/available-post-categories';
 import { BusinessPostTemplatePickerComponent } from '../../components/business-template-picker/business-template-picker.component';
 import { TemplateFormComponent } from '../../components/template-form/template-form.component';
+import { LocationPickerComponent } from '../../components/location-picker/location-picker.component';
 import {
   DropdownComponent,
   DropdownOption,
@@ -63,8 +64,8 @@ import {
 /**
  * Step flow for the post composer.
  *
- * Personal:  local/advertisement → details → preview
- * Business:  template → details → preview
+ * Personal:  local/advertisement â†’ details â†’ preview
+ * Business:  template â†’ details â†’ preview
  *
  * Business accounts with a locked `businessCategory` skip straight to the
  * template picker; personal accounts pick a tag each time.
@@ -72,7 +73,7 @@ import {
 type PostType = 'personal' | 'business';
 type PostStep = 'tag' | 'template' | 'details' | 'preview';
 
-/** Lightweight intent chips shown for personal posts — kept for personal flow. */
+/** Lightweight intent chips shown for personal posts â€” kept for personal flow. */
 const INTENT_OPTIONS: { value: PostIntent; label: string; icon: string }[] = [
   { value: 'offer', label: 'Offer', icon: 'bi-tag-fill' },
   { value: 'available_now', label: 'Available Now', icon: 'bi-lightning-fill' },
@@ -94,7 +95,7 @@ const CTA_OPTIONS: { value: PostCta; label: string }[] = [
   { value: 'interested', label: 'Interested' },
 ];
 
-/** Quick expiry chips for business posts — minutes, or 'custom' to reveal the dropdown. */
+/** Quick expiry chips for business posts â€” minutes, or 'custom' to reveal the dropdown. */
 type QuickExpiry = 120 | 240 | 360 | 'today' | 'tonight' | 'custom';
 const QUICK_EXPIRY_OPTIONS: { value: QuickExpiry; label: string }[] = [
   { value: 120, label: '2 hours' },
@@ -105,7 +106,7 @@ const QUICK_EXPIRY_OPTIONS: { value: QuickExpiry; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ];
 
-/** Minutes from now until 23:59:59 today — used by the "Today"/"Tonight" quick chips. */
+/** Minutes from now until 23:59:59 today â€” used by the "Today"/"Tonight" quick chips. */
 function minutesUntilEndOfDay(): number {
   const now = new Date();
   const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
@@ -115,7 +116,7 @@ function minutesUntilEndOfDay(): number {
 /** A locally-selected file + instant Object URL preview. */
 interface MediaItem {
   file: File;
-  previewUrl: string; // URL.createObjectURL() — shown instantly, no FileReader wait
+  previewUrl: string; // URL.createObjectURL() â€” shown instantly, no FileReader wait
   type: 'image' | 'video';
 }
 
@@ -152,16 +153,16 @@ const MIME_TYPE_BY_EXTENSION: Record<string, string> = {
   m4v: 'video/x-m4v',
 };
 
-/** Rotating compose prompts — a little nudge to start typing. */
+/** Rotating compose prompts â€” a little nudge to start typing. */
 const COMPOSE_PROMPTS = [
   "What's buzzing in your hood right now?",
-  'Spotted something? Your neighbors want to know…',
-  'Share a deal, an alert, or just say hi to the hood 👋',
-  'Traffic? Garage sale? Lost cat? Tag it here…',
-  "Something happening nearby? Don't keep it to yourself…",
+  'Spotted something? Your neighbors want to knowâ€¦',
+  'Share a deal, an alert, or just say hi to the hood ðŸ‘‹',
+  'Traffic? Garage sale? Lost cat? Tag it hereâ€¦',
+  "Something happening nearby? Don't keep it to yourselfâ€¦",
 ];
 
-/** Preset background swatches for personal posts — '' (first) means "no color". */
+/** Preset background swatches for personal posts â€” '' (first) means "no color". */
 export const BACKGROUND_COLORS: readonly string[] = [
   '',
   // Light pastels
@@ -199,6 +200,7 @@ export const BACKGROUND_COLORS: readonly string[] = [
     BusinessPostTemplatePickerComponent,
     TemplateFormComponent,
     DropdownComponent,
+    LocationPickerComponent,
   ],
   templateUrl: './post.html',
   styleUrls: ['./post.scss'],
@@ -227,7 +229,7 @@ export class PostPage implements OnDestroy {
   private readonly toast = inject(ToastService);
 
   /**
-   * Per-template value cache — survives template switches within a single
+   * Per-template value cache â€” survives template switches within a single
    * session so the user doesn't lose data when comparing post types.
    * Key: template id (e.g. "daily-special"), Value: field values.
    */
@@ -235,7 +237,7 @@ export class PostPage implements OnDestroy {
 
   constructor() {
     // Step 5.A: resuming a saved draft/scheduled post (?draftId=<id> in the
-    // route) always wins over the ephemeral pick-location postDraft below —
+    // route) always wins over the ephemeral pick-location postDraft below â€”
     // it's a real DB row, not a survive-the-navigation convenience copy.
     const resumePostId = this.route.snapshot.queryParamMap.get('draftId');
     if (resumePostId) {
@@ -243,7 +245,7 @@ export class PostPage implements OnDestroy {
       const resumeRef = effect(
         () => {
           const user = this.userSession.user();
-          if (!user) return; // signal hasn't resolved yet — wait
+          if (!user) return; // signal hasn't resolved yet â€” wait
           resumeRef.destroy();
           this.tagRepo.getById(resumePostId).subscribe({
             next: (post) => {
@@ -265,7 +267,7 @@ export class PostPage implements OnDestroy {
       return;
     }
 
-    // Restore the draft after the pick-location round-trip to the map —
+    // Restore the draft after the pick-location round-trip to the map â€”
     // navigation destroys this component, so the draft lives in SharedStateService.
     const draft = this.shared.postDraft();
     if (draft) {
@@ -296,7 +298,7 @@ export class PostPage implements OnDestroy {
       // draft accurately preserves subtype/version across the location round-trip.
       if (draft.postType === 'business' && draft.tag) {
         const subtypeId = draft.postSubtype ?? 'general';
-        // resolveForDisplay (not getTemplate) — a since-disabled template must
+        // resolveForDisplay (not getTemplate) â€” a since-disabled template must
         // still resolve so the pick-location round-trip doesn't silently swap
         // it out from under the user (Step 5.B).
         const def =
@@ -306,7 +308,7 @@ export class PostPage implements OnDestroy {
         // Seed the cache so switching back to this template restores values.
         if (def) this.templateValueCache.set(def.id, { ...this.templateValues() });
       }
-      // Old drafts may hold a value outside the personal dropdown presets —
+      // Old drafts may hold a value outside the personal dropdown presets â€”
       // snap to 2 hours. Business posts use free-form quick-expiry chips
       // (e.g. "Today" resolves to an arbitrary minute count), so leave those alone.
       if (
@@ -316,7 +318,7 @@ export class PostPage implements OnDestroy {
         this.formData.expiresIn = 120;
       }
       // Resuming a draft (e.g. after the pick-location round-trip, or "Post
-      // Again"/"Edit & Post" from My Posts) — the user already picked a tag,
+      // Again"/"Edit & Post" from My Posts) â€” the user already picked a tag,
       // so skip straight to the requested step.
       if (this.formData.tag) {
         this.step.set(draft.resumeStep ?? 'details');
@@ -332,14 +334,14 @@ export class PostPage implements OnDestroy {
       const initRef = effect(
         () => {
           const user = this.userSession.user();
-          if (!user) return; // signal hasn't resolved yet — wait
+          if (!user) return; // signal hasn't resolved yet â€” wait
           const accountType = user.accountType ?? 'personal';
           this.postType.set(accountType);
           if (accountType === 'business' && user.businessCategory) {
             this.formData.tag = user.businessCategory;
             this.step.set('template');
           }
-          // Run once — destroy the effect after the first real user arrives.
+          // Run once â€” destroy the effect after the first real user arrives.
           initRef.destroy();
         },
         { allowSignalWrites: true },
@@ -348,7 +350,7 @@ export class PostPage implements OnDestroy {
   }
 
   /** Business accounts can only post as the business they registered with
-   *  (see the details-step "Post as personal instead" link) — turning it off
+   *  (see the details-step "Post as personal instead" link) â€” turning it off
    *  drops them into the Tag step to pick a personal category, since
    *  personal posts (unlike business) aren't tied to one fixed tag. */
   switchToPersonalMode(): void {
@@ -394,7 +396,7 @@ export class PostPage implements OnDestroy {
 
   /**
    * Step 5.A: populates the composer from an existing draft/scheduled (or,
-   * for the "edit scheduled post" flow, any) Tag row — resolving its template
+   * for the "edit scheduled post" flow, any) Tag row â€” resolving its template
    * from the registry via tag+postSubtype rather than storing the template
    * definition itself. Ownership must already be verified by the caller.
    */
@@ -423,13 +425,13 @@ export class PostPage implements OnDestroy {
     this.availablePostMode.set(
       post.intent === 'available_now' || post.tag === TagCategory.Available,
     );
-    // The saved headline is exactly what the author left it as — don't let
+    // The saved headline is exactly what the author left it as â€” don't let
     // the next template field edit silently recompute over it.
     this.isHighlightManuallyEdited.set(true);
     this.existingImages.set(post.images ?? []);
 
     if (post.postType === 'business' && post.postSubtype) {
-      // resolveForDisplay (not getTemplate) — resuming a draft/scheduled post
+      // resolveForDisplay (not getTemplate) â€” resuming a draft/scheduled post
       // whose template has since been disabled must keep its own template,
       // not silently swap in the category's current default (Step 5.B item 24).
       const def =
@@ -463,10 +465,10 @@ export class PostPage implements OnDestroy {
     this.step.set('details');
   }
 
-  // ── Signals (required for zoneless CD) ──────────────────────────────────
+  // â”€â”€ Signals (required for zoneless CD) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   isSubmitting = signal(false);
   mediaItems = signal<MediaItem[]>([]);
-  /** Whether this business has a CONNECTED Instagram integration — loaded
+  /** Whether this business has a CONNECTED Instagram integration â€” loaded
    *  when entering preview (see loadInstagramConnection()). */
   instagramConnected = signal(false);
   /** "Publish to Instagram" checkbox in the preview step. */
@@ -481,22 +483,22 @@ export class PostPage implements OnDestroy {
   readonly availablePostMode = signal(false);
   /** Values for the current tag's quick-fill template, if it has one. */
   templateValues = signal<Record<string, string>>({});
-  /** The active template definition — set when a business category is resolved. */
+  /** The active template definition â€” set when a business category is resolved. */
   readonly activeTemplate = signal<PostTemplateDefinition | null>(null);
-  /** True once the user hand-edits the generated headline — stops further
+  /** True once the user hand-edits the generated headline â€” stops further
    *  template field changes from silently overwriting their edit. */
   readonly isHighlightManuallyEdited = signal(false);
 
-  // ── Step 5.A: draft / scheduled / publish ───────────────────────────────
-  /** Set when resuming an existing draft/scheduled post — subsequent saves
+  // â”€â”€ Step 5.A: draft / scheduled / publish â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  /** Set when resuming an existing draft/scheduled post â€” subsequent saves
    *  update this row instead of creating a new one. */
   readonly editingPostId = signal<string | null>(null);
-  /** The publish state of the post currently being edited, if any — drives
+  /** The publish state of the post currently being edited, if any â€” drives
    *  the "Move back to draft" action, only shown for a scheduled post. */
   readonly editingPublishStatus = signal<PublishStatus | null>(null);
   /** The post's current scheduled_for, shown read-only in the "Editing scheduled post" badge. */
   readonly editingScheduledFor = signal<string | null>(null);
-  /** Already-uploaded image URLs from a draft being resumed — new files from
+  /** Already-uploaded image URLs from a draft being resumed â€” new files from
    *  mediaItems are appended to these at save time, not re-uploaded. */
   readonly existingImages = signal<string[]>([]);
   readonly showScheduleForm = signal(false);
@@ -506,7 +508,7 @@ export class PostPage implements OnDestroy {
   readonly canAddMore = computed(() => this.mediaItems().length < MAX_MEDIA);
   readonly maxMedia = MAX_MEDIA;
 
-  // ── Form data ────────────────────────────────────────────────────────────
+  // â”€â”€ Form data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   readonly personalTags = PERSONAL_TAG_CATEGORIES;
   readonly availableCategoryOptions: DropdownOption[] = AVAILABLE_POST_CATEGORIES.map(
     (category) => ({ label: category.label, value: category.value }),
@@ -514,12 +516,12 @@ export class PostPage implements OnDestroy {
   readonly composePrompt = COMPOSE_PROMPTS[Math.floor(Math.random() * COMPOSE_PROMPTS.length)];
 
   /** True once a business account's tag is locked to their registered
-   *  category — that's the usual case; only pre-migration business
+   *  category â€” that's the usual case; only pre-migration business
    *  accounts without a category set fall back to picking one per post. */
   readonly businessCategoryLocked = computed(
     () => this.postType() === 'business' && !!this.userSession.user()?.businessCategory,
   );
-  /** True for a business account that hasn't registered a category yet —
+  /** True for a business account that hasn't registered a category yet â€”
    *  shown a "set your category first" message instead of an empty picker. */
   readonly businessCategoryMissing = computed(
     () => this.postType() === 'business' && !this.userSession.user()?.businessCategory,
@@ -536,7 +538,7 @@ export class PostPage implements OnDestroy {
     return def.buildTitle(this.templateValues()) || '';
   });
   /** Step count shown in the header. Business with locked category:
-   *  template → details → preview (3 steps). Personal: tag → details → preview (3 steps). */
+   *  template â†’ details â†’ preview (3 steps). Personal: tag â†’ details â†’ preview (3 steps). */
   readonly totalSteps = computed(() => 3);
   readonly stepNumber = computed(() => {
     const s = this.step();
@@ -545,7 +547,7 @@ export class PostPage implements OnDestroy {
     return 3;
   });
 
-  /** Post lifetime presets — `expiresIn` is minutes app-wide (see LifespanPipe). */
+  /** Post lifetime presets â€” `expiresIn` is minutes app-wide (see LifespanPipe). */
   readonly expiryOptions = [
     { label: '30 min', value: 30 },
     { label: '2 hours', value: 120 },
@@ -565,7 +567,7 @@ export class PostPage implements OnDestroy {
   }
 
   /** True when the top-right Hot Now toggle is on. Plain method (not signal)
-   *  because `formData` is a POJO — a computed() would cache the initial value
+   *  because `formData` is a POJO â€” a computed() would cache the initial value
    *  and never re-run when `formData.tag` is mutated. */
   isHotNow(): boolean {
     return this.formData.tag === TagCategory.HotNow;
@@ -597,7 +599,7 @@ export class PostPage implements OnDestroy {
   };
 
   /** Personal-post background swatches + the panel that shows tag-specific writing tips
-   *  (replaces the old quick-fill form — personal posts stay free-text, just guided). */
+   *  (replaces the old quick-fill form â€” personal posts stay free-text, just guided). */
   readonly backgroundColors = BACKGROUND_COLORS;
   readonly showHelpPanel = signal(false);
 
@@ -657,7 +659,7 @@ export class PostPage implements OnDestroy {
     this.step.set('details');
   }
 
-  /** Step 1 → details for a categorized advertisement/service post. */
+  /** Step 1 â†’ details for a categorized advertisement/service post. */
   continuePostKind(): void {
     if (!this.availablePostMode()) return;
     if (!this.formData.tag) {
@@ -669,7 +671,7 @@ export class PostPage implements OnDestroy {
     this.step.set('details');
   }
 
-  /** "Change category" link on the details step — keeps the current tag pre-selected. */
+  /** "Change category" link on the details step â€” keeps the current tag pre-selected. */
   goToTagStep(): void {
     this.step.set('tag');
   }
@@ -686,7 +688,7 @@ export class PostPage implements OnDestroy {
     }
 
     this.activeTemplate.set(template);
-    // Fresh template selection — any prior manual headline edit no longer applies.
+    // Fresh template selection â€” any prior manual headline edit no longer applies.
     this.isHighlightManuallyEdited.set(false);
 
     // Restore cached values or seed fresh defaults.
@@ -744,17 +746,17 @@ export class PostPage implements OnDestroy {
     if (expiry !== undefined) this.formData.expiresIn = expiry;
   }
 
-  /** "Set your business category first" screen — goes to the profile route. */
+  /** "Set your business category first" screen â€” goes to the profile route. */
   goToProfile(): void {
     void this.router.navigate([AppRoute.Profile]);
   }
 
-  /** Human label for the currently selected CTA — used in the preview card. */
+  /** Human label for the currently selected CTA â€” used in the preview card. */
   ctaLabel(): string {
     return this.ctaOptions.find((o) => o.value === this.formData.cta)?.label ?? '';
   }
 
-  /** "18 Aug, 9:00 am" — never expose the raw ISO scheduled_for value in the UI. */
+  /** "18 Aug, 9:00 am" â€” never expose the raw ISO scheduled_for value in the UI. */
   formatScheduledFor(iso: string): string {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
@@ -767,7 +769,7 @@ export class PostPage implements OnDestroy {
     });
   }
 
-  /** "Change post type" — go back to the template picker (business only). */
+  /** "Change post type" â€” go back to the template picker (business only). */
   goToTemplatePicker(): void {
     // Save current values before leaving.
     const current = this.activeTemplate();
@@ -780,7 +782,7 @@ export class PostPage implements OnDestroy {
   /**
    * Top-right "Hot Now" toggle. Turning it on pins tag='hot-now' and shortens
    * the expiry to 2 hours, then jumps to the details step (hot-now has no
-   * quick-fill template — it's meant to be typed fast). Turning it off
+   * quick-fill template â€” it's meant to be typed fast). Turning it off
    * restores the 2-hour default, clears the tag, and returns to step 1 so
    * the user can pick a category again.
    */
@@ -802,7 +804,7 @@ export class PostPage implements OnDestroy {
     }
   }
 
-  // ── Quick-fill templates (see data/post-templates.ts) ───────────────────
+  // â”€â”€ Quick-fill templates (see data/post-templates.ts) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /**
    * For personal posts: resolved from the legacy POST_TEMPLATES map.
@@ -832,7 +834,7 @@ export class PostPage implements OnDestroy {
   }
 
   /** Updates one quick-fill field and re-composes the post caption from all of them
-   *  — unless the user has already hand-edited the headline, in which case their
+   *  â€” unless the user has already hand-edited the headline, in which case their
    *  edit is left alone. */
   onTemplateFieldChange(key: string, value: string): void {
     const next = { ...this.templateValues(), [key]: value };
@@ -854,7 +856,7 @@ export class PostPage implements OnDestroy {
     }
   }
 
-  /** Headline textarea change handler — flags a manual edit for business posts
+  /** Headline textarea change handler â€” flags a manual edit for business posts
    *  so subsequent template field changes stop overwriting the user's text. */
   onHeadlineChange(value: string): void {
     this.formData.headline = value;
@@ -862,10 +864,10 @@ export class PostPage implements OnDestroy {
   }
 
   /** Mouse-wheel scrolling anywhere on this page silently does nothing unless
-   *  forwarded manually — confirmed across plain buttons/text as well as the
+   *  forwarded manually â€” confirmed across plain buttons/text as well as the
    *  headline `<textarea>` (which additionally has its own native "consume
    *  wheel for internal scroll" behavior, hence its `overflow-y: hidden` in
-   *  post.scss — its 280-char cap always fits, so there's nothing to lose).
+   *  post.scss â€” its 280-char cap always fits, so there's nothing to lose).
    *  Only forwarded when nothing between the event target and this host is
    *  itself genuinely scrollable (e.g. the location search results list, or
    *  a dropdown panel), so their own internal scrolling still works. */
@@ -886,7 +888,7 @@ export class PostPage implements OnDestroy {
   }
 
   /** True once every required quick-fill field is filled (or the tag has no template).
-   *  Business-only — personal posts dropped the quick-fill form for a free-text
+   *  Business-only â€” personal posts dropped the quick-fill form for a free-text
    *  textarea plus the tag-specific tips panel (see `helpSuggestions`). */
   isTemplateReady(): boolean {
     if (this.postType() !== 'business') return true;
@@ -894,7 +896,7 @@ export class PostPage implements OnDestroy {
     return !template || isTemplateComplete(template, this.templateValues());
   }
 
-  /** Tag-specific writing tips shown in the personal-post help panel — reuses the
+  /** Tag-specific writing tips shown in the personal-post help panel â€” reuses the
    *  legacy quick-fill template's field metadata as suggestions rather than inputs.
    *  Plain method (not computed/signal) because `formData` is a mutated POJO, same
    *  reasoning as `isHotNow()` above. */
@@ -907,16 +909,16 @@ export class PostPage implements OnDestroy {
       tips: template.fields.map((field) => {
         if (field.options?.length) return `${field.label}: ${field.options.join(', ')}`;
         if (!field.placeholder) return field.label;
-        // Most placeholders already read "e.g. …" — don't double it up.
+        // Most placeholders already read "e.g. â€¦" â€” don't double it up.
         const hint = /^e\.g\.?\s/i.test(field.placeholder)
           ? field.placeholder
           : `e.g. ${field.placeholder}`;
-        return `${field.label} — ${hint}`;
+        return `${field.label} â€” ${hint}`;
       }),
     };
   }
 
-  // ── Polls ────────────────────────────────────────────────────────────────
+  // â”€â”€ Polls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   addPollOption(): void {
     if (this.formData.pollOptions.length < 5) {
       this.formData.pollOptions.push('');
@@ -949,7 +951,7 @@ export class PostPage implements OnDestroy {
     return index;
   }
 
-  // ── Media selection ──────────────────────────────────────────────────────
+  // â”€â”€ Media selection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   async onFileSelect(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -1048,8 +1050,8 @@ export class PostPage implements OnDestroy {
     });
   }
 
-  // ── Drag-to-reorder (media thumbnails) ──────────────────────────────────
-  // Plain HTML5 DnD — no @angular/cdk dependency in this project.
+  // â”€â”€ Drag-to-reorder (media thumbnails) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Plain HTML5 DnD â€” no @angular/cdk dependency in this project.
   protected readonly draggedMediaIndex = signal<number | null>(null);
   protected readonly mediaDropTargetIndex = signal<number | null>(null);
 
@@ -1091,7 +1093,7 @@ export class PostPage implements OnDestroy {
     return item.type === 'video';
   }
 
-  // ── Location ─────────────────────────────────────────────────────────────
+  // â”€â”€ Location â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   onPickLocation(): void {
     this.saveDraft(); // survive the component destroy during the map round-trip
@@ -1109,7 +1111,7 @@ export class PostPage implements OnDestroy {
       async ({ coords }) => {
         const { latitude: lat, longitude: lng } = coords;
         this.shared.updateCoordinates(lat, lng);
-        this.shared.updateText('Fetching location…');
+        this.shared.updateText('Fetching locationâ€¦');
         this.shared.locationType.set('pinpoint');
         this.locationErrorVisible.set(false);
 
@@ -1182,7 +1184,7 @@ export class PostPage implements OnDestroy {
       .subscribe((integration) => {
         this.instagramConnected.set(integration?.status === IntegrationStatus.Connected);
         // Media requirement may already be known by now; default the checkbox
-        // on for a connected business with media, off otherwise — never force
+        // on for a connected business with media, off otherwise â€” never force
         // a destination the business hasn't actively kept checked.
         if (!this.instagramConnected() || !this.hasPublishableMedia()) {
           this.publishToInstagram.set(false);
@@ -1190,9 +1192,50 @@ export class PostPage implements OnDestroy {
       });
   }
 
-  /** Instagram requires an image or video — a text-only post can't be published there. */
+  /** Instagram requires an image or video â€” a text-only post can't be published there. */
   hasPublishableMedia(): boolean {
     return this.mediaItems().length > 0;
+  }
+
+  /** Header back button â€” only on details (when the type can change) and preview. */
+  canGoBack(): boolean {
+    const s = this.step();
+    if (s === 'preview') return true;
+    if (s !== 'details') return false;
+    return this.postType() === 'business' || !this.businessCategoryLocked();
+  }
+
+  goBack(): void {
+    if (this.step() === 'preview') this.editPost();
+    else if (this.postType() === 'business') this.goToTemplatePicker();
+    else this.goToTagStep();
+  }
+
+  /** Small label shown above the step count in the header. */
+  stepLabel(): string {
+    switch (this.step()) {
+      case 'tag':
+        return 'Create post';
+      case 'template':
+        return 'Post type';
+      case 'preview':
+        return 'Preview';
+      default: {
+        const tpl = this.postType() === 'business' ? this.activeTemplate() : null;
+        if (tpl) return `${tpl.icon || 'ðŸ“'} ${tpl.label}`;
+        return this.formData.tag ? this.tagLabel(this.formData.tag as TagCategory) : 'Details';
+      }
+    }
+  }
+
+  /** Event toggle reveals date fields below the fold on mobile â€” bring them into view. */
+  onEventToggle(on: boolean): void {
+    if (!on) return;
+    setTimeout(() =>
+      document
+        .getElementById('post-event-times')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
   }
 
   editPost(): void {
@@ -1216,12 +1259,6 @@ export class PostPage implements OnDestroy {
       this.toast.show('Complete the required quick-fill fields.', 'warning');
       return false;
     }
-    if (!this.shared.coordinates()) {
-      this.locationErrorVisible.set(true);
-      this.triggerLocationShake();
-      this.toast.show('Choose a location before previewing.', 'warning');
-      return false;
-    }
     if (
       this.formData.isEvent &&
       this.formData.eventStart &&
@@ -1234,23 +1271,23 @@ export class PostPage implements OnDestroy {
     return true;
   }
 
-  // ── Submit ───────────────────────────────────────────────────────────────
+  // â”€â”€ Submit â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /** Personal posts' (ngSubmit) target and the native form-submit fallback for
-   *  business posts — both just publish immediately, same as before Step 5.A. */
+   *  business posts â€” both just publish immediately, same as before Step 5.A. */
   async onSubmit(): Promise<void> {
     if (this.step() !== 'preview') return;
     await this.publishNow();
   }
 
-  /** Preview screen action — publishes immediately (renamed from the old onSubmit body). */
+  /** Preview screen action â€” publishes immediately (renamed from the old onSubmit body). */
   async publishNow(): Promise<void> {
     if (this.step() !== 'preview') return;
     await this.persistPost('published');
   }
 
   /**
-   * Save Draft (Step 5.A) — deliberately the lightest of the three actions:
+   * Save Draft (Step 5.A) â€” deliberately the lightest of the three actions:
    * a draft only needs a post type, nothing else has to be "publicly complete".
    * Available from the details step (no preview needed) as well as preview.
    */
@@ -1270,14 +1307,14 @@ export class PostPage implements OnDestroy {
     this.showScheduleForm.set(false);
   }
 
-  /** Preview screen action — same completeness bar as Publish Now, just deferred. */
+  /** Preview screen action â€” same completeness bar as Publish Now, just deferred. */
   async confirmSchedule(): Promise<void> {
     if (!this.scheduleDate() || !this.scheduleTime()) {
       this.toast.show('Pick a publish date and time.', 'warning');
       return;
     }
     // new Date('YYYY-MM-DDTHH:MM') parses as local time in every evergreen
-    // browser — toISOString() below then stores the correct absolute instant
+    // browser â€” toISOString() below then stores the correct absolute instant
     // regardless of the author's timezone.
     const local = new Date(`${this.scheduleDate()}T${this.scheduleTime()}`);
     if (isNaN(local.getTime())) {
@@ -1316,7 +1353,7 @@ export class PostPage implements OnDestroy {
   }
 
   /**
-   * Core of Save Draft / Schedule / Publish Now — builds the same Tag shape
+   * Core of Save Draft / Schedule / Publish Now â€” builds the same Tag shape
    * either way and routes through the existing repository/mapper. Editing an
    * existing draft/scheduled post updates that row (editingPostId) instead of
    * creating a new one.
@@ -1347,7 +1384,8 @@ export class PostPage implements OnDestroy {
     if (!coords && !isDraft) {
       this.locationErrorVisible.set(true);
       this.triggerLocationShake();
-      this.toast.show('Choose a location from the Hood map before posting.', 'warning');
+      this.toast.show('Move the map to choose a location before posting.', 'warning');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -1373,13 +1411,13 @@ export class PostPage implements OnDestroy {
           uploadedUrls.push(await this.mediaService.uploadFile(path, file));
         } catch (err) {
           this.logger.error('Media upload failed', err);
-          this.toast.show('One file failed to upload — continuing without it.', 'warning');
+          this.toast.show('One file failed to upload â€” continuing without it.', 'warning');
         }
       }
 
       const isBusiness = currentUser.accountType === 'business';
       // Angular's number-input value accessor writes back an actual `number` (or ''
-      // when cleared), not always the `string` the formData field is typed as —
+      // when cleared), not always the `string` the formData field is typed as â€”
       // handle both instead of assuming .trim() is available.
       const toNumber = (v: string | number | undefined | null): number | undefined => {
         if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
@@ -1432,12 +1470,12 @@ export class PostPage implements OnDestroy {
         pollVotes: this.isPoll() ? {} : undefined,
         backgroundColor:
           this.postType() === 'personal' ? this.formData.backgroundColor || undefined : undefined,
-        // Step 5.A publishing state — expiresIn is anchored on published_at
+        // Step 5.A publishing state â€” expiresIn is anchored on published_at
         // (DB-side), not draft/schedule creation time.
         publishStatus: status,
         publishedAt: status === 'published' ? nowIso : null,
         scheduledFor: status === 'scheduled' ? scheduledFor : null,
-        // Step 1 template context — stored on every business post.
+        // Step 1 template context â€” stored on every business post.
         ...(this.postType() === 'business'
           ? (() => {
               const activeDef = this.activeTemplate();
@@ -1460,7 +1498,7 @@ export class PostPage implements OnDestroy {
         existingId ? this.tagRepo.update(existingId, tagObject) : this.tagRepo.create(tagObject),
       );
 
-      // Step 5.B: record only after the post itself successfully exists — a
+      // Step 5.B: record only after the post itself successfully exists â€” a
       // failed publish is never recorded as published. Business posts only;
       // personal posts have no template category to attribute the event to.
       if (this.postType() === 'business') {
@@ -1495,7 +1533,7 @@ export class PostPage implements OnDestroy {
             ? ['website', 'instagram']
             : ['website'];
         // Fire-and-forget: website recording is near-instant, and Instagram
-        // (if requested) runs in the background server-side — the post is
+        // (if requested) runs in the background server-side â€” the post is
         // already saved and shown either way, so a publish-tracking failure
         // here must never block or fail the post itself.
         this.publicationsApi.requestPublish(saved.id, destinations).catch((err: unknown) => {
@@ -1532,7 +1570,7 @@ export class PostPage implements OnDestroy {
     void this.router.navigate([AppRoute.Hood]);
   }
 
-  /** Delete the draft/scheduled post currently being edited — same repository
+  /** Delete the draft/scheduled post currently being edited â€” same repository
    *  deletion path as any other post, no separate drafts system. */
   async deleteCurrentPost(): Promise<void> {
     const id = this.editingPostId();
@@ -1550,7 +1588,7 @@ export class PostPage implements OnDestroy {
     }
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────────────
+  // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   private resetForm(): void {
     // Revoke all object URLs to avoid memory leaks.
@@ -1592,7 +1630,7 @@ export class PostPage implements OnDestroy {
     this.showScheduleForm.set(false);
     this.scheduleDate.set('');
     this.scheduleTime.set('');
-    // Back to the account's default post type, straight to the Tag step —
+    // Back to the account's default post type, straight to the Tag step â€”
     // same auto-skip logic as a fresh page load.
     this.postType.set(this.userSession.user()?.accountType ?? 'personal');
     this.step.set('tag');
@@ -1654,7 +1692,7 @@ export class PostPage implements OnDestroy {
    * A saved draft is only meant to survive the "pick location on the map"
    * round-trip (`onPickLocation`/`onSearchPlace` set `pickModeActive` right
    * before navigating away). If this component is destroyed for any other
-   * reason — closing the composer, tapping another nav item, browser back —
+   * reason â€” closing the composer, tapping another nav item, browser back â€”
    * `pickModeActive` is still false, so drop the draft. Otherwise the next
    * time someone opens /post it silently resumes here on the details step
    * instead of starting fresh on the tag step.

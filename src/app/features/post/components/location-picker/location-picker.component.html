@@ -1,0 +1,74 @@
+<div class="lp">
+  <div class="lp-map" #mapEl></div>
+
+  <!-- Fixed center pin: the map moves under it -->
+  <div class="lp-pin" [class.lp-pin--lift]="moving()" aria-hidden="true">
+    <i class="bi bi-geo-alt-fill"></i>
+    <span class="lp-pin-shadow"></span>
+  </div>
+
+  @if (searchOpen()) {
+  <!-- Inline search: bar across the top of the map, results drop down inside it -->
+  <div class="lp-search">
+    <div class="lp-search-bar">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input
+        #searchInput
+        type="search"
+        class="lp-search-input"
+        placeholder="Search area, street or landmark"
+        [value]="searchQuery()"
+        (input)="onSearchInput($any($event.target).value)"
+        (keydown.escape)="closeSearch()"
+        (keydown.enter)="onSearchEnter($event)"
+        autocomplete="off"
+        enterkeyhint="search"
+        aria-label="Search place"
+      />
+      <button type="button" class="lp-search-close" (click)="closeSearch()" aria-label="Close search">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    @if (searching() || results().length || searchQuery().trim().length >= 2) {
+    <div class="lp-search-results">
+      @if (searching()) {
+      <p class="lp-search-status">Searching…</p>
+      } @for (r of results(); track r.displayName) {
+      <button type="button" class="lp-search-row" (click)="pickResult(r)">
+        <i class="bi bi-geo-alt"></i>
+        <span>
+          <strong>{{ r.shortName }}</strong>
+          <small>{{ r.displayName }}</small>
+        </span>
+      </button>
+      } @if (!searching() && !results().length) {
+      <p class="lp-search-status">No places found.</p>
+      }
+    </div>
+    }
+  </div>
+  } @else {
+  <button type="button" class="lp-fab lp-fab--search" (click)="openSearch()" aria-label="Search place">
+    <i class="bi bi-search"></i>
+  </button>
+  <span class="lp-hint">Drag the map to move the pin</span>
+  }
+
+  <button
+    type="button"
+    class="lp-fab lp-fab--locate"
+    [class.lp-fab--busy]="locating()"
+    (click)="closeSearch(); locateMe()"
+    aria-label="Use current location"
+  >
+    <i class="bi bi-crosshair"></i>
+  </button>
+</div>
+
+<div class="lp-address">
+  <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+  <span class="lp-address-text">
+    @if (resolving() || locating()) { Locating… } @else { {{ shared.text() || 'Move the map to choose a location' }} }
+  </span>
+  <button type="button" class="lp-address-edit" (click)="openSearch()">Change</button>
+</div>

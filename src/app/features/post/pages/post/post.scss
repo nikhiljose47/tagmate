@@ -1208,7 +1208,56 @@
 }
 
 .composer-head .post-author {
+  flex: 1;
+  min-width: 0;
   padding: 0;
+}
+
+.composer-head {
+  gap: 10px;
+}
+
+.head-back {
+  flex-shrink: 0;
+  width: 36px; /* matches .author-avatar */
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--tm-bg);
+  color: var(--tm-text);
+  font-size: 16px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    background: color-mix(in srgb, var(--tm-text) 8%, var(--tm-bg));
+  }
+}
+
+.head-step {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  flex-shrink: 0;
+  max-width: 45%;
+  text-align: right;
+}
+
+.head-step-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tm-text);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.composer-head .step-count {
+  font-size: 10px;
+  line-height: 1;
 }
 
 .author-info span,
@@ -1624,5 +1673,35 @@
 
   .preview-step {
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  /* Keep the last actions clear of the fixed bottom nav so newly revealed
+     content (event times, schedule form) is always scrollable into view. */
+  .post-page {
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+}
+
+.preview-location {
+  padding: 18px 18px 0;
+}
+
+/* Kept rendered (with real size, so the map can load) but out of view. */
+.preview-location--hidden {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: min(560px, 100vw);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preview-location + .preview-step {
+  padding-top: 16px;
+}
+
+@media (max-width: 760px) {
+  .preview-location {
+    padding: 14px 14px 0;
   }
 }

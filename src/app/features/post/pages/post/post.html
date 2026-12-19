@@ -1,6 +1,11 @@
 <div class="post-page">
   <form #f="ngForm" (ngSubmit)="onSubmit()" class="post-form" novalidate>
     <header class="composer-head">
+      @if (canGoBack()) {
+      <button type="button" class="head-back" (click)="goBack()" aria-label="Back">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </button>
+      }
       <div class="post-author">
         <img src="assets/avatar/panda.png" alt="" class="author-avatar" width="36" height="36" />
         <div class="author-info">
@@ -8,7 +13,37 @@
           <span>{{ postType() === 'business' ? 'Business post' : 'Personal post' }}</span>
         </div>
       </div>
-      <span class="step-count"> {{ stepNumber() }} of {{ totalSteps() }} </span>
+      @if (step() === 'details' && postType() === 'personal' && helpSuggestions(); as help) {
+      <div
+        class="help-tips"
+        (mouseenter)="showHelpPanel.set(true)"
+        (mouseleave)="showHelpPanel.set(false)"
+      >
+        <button
+          type="button"
+          class="help-tips-toggle"
+          [class.help-tips-toggle--active]="showHelpPanel()"
+          (click)="toggleHelpPanel()"
+          aria-label="What to include"
+        >
+          <i class="bi bi-question-circle" aria-hidden="true"></i>
+        </button>
+        @if (showHelpPanel()) {
+        <div class="help-tips-panel">
+          <p class="help-tips-intro">{{ help.intro }}</p>
+          <ul class="help-tips-list">
+            @for (tip of help.tips; track tip) {
+            <li>{{ tip }}</li>
+            }
+          </ul>
+        </div>
+        }
+      </div>
+      }
+      <div class="head-step">
+        <span class="head-step-label">{{ stepLabel() }}</span>
+        <span class="step-count">{{ stepNumber() }}/{{ totalSteps() }}</span>
+      </div>
     </header>
 
     @if (businessCategoryMissing()) {
@@ -27,8 +62,6 @@
     <!-- ── Step 1a: Local / advertisement post type ────────────────────── -->
     @if (step() === 'tag') {
     <section class="step-tag">
-      <h1 class="step-title">Create a local post</h1>
-      <p class="step-subtitle">Share with your local feed, or advertise something nearby.</p>
 
       <div class="post-kind-switch-row">
         <span class="post-kind-label" [class.active]="availablePostMode()">
@@ -109,56 +142,6 @@
     <!-- ── Step 2: Details ──────────────────────────────────────────────── -->
     @if (step() === 'details') {
     <section class="details-step">
-      <div class="step-details-head">
-        @if (postType() === 'business') {
-        <button type="button" class="step-back" (click)="goToTemplatePicker()">
-          <i class="bi bi-arrow-left" aria-hidden="true"></i>
-          Change post type
-        </button>
-        <span class="step-details-tag">
-          @if (activeTemplate(); as tpl) { {{ tpl.icon || '📝' }} {{ tpl.label }} }
-        </span>
-        } @else if (!businessCategoryLocked()) {
-        <button
-          type="button"
-          class="step-back step-back--icon-only"
-          (click)="goToTagStep()"
-          aria-label="Change tag"
-        >
-          <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        </button>
-        <span class="step-details-tag">
-          {{ formData.tag | tagEmoji }} {{ tagLabel($any(formData.tag)) }}
-        </span>
-        } @if (postType() === 'personal' && helpSuggestions(); as help) {
-        <div
-          class="help-tips"
-          (mouseenter)="showHelpPanel.set(true)"
-          (mouseleave)="showHelpPanel.set(false)"
-        >
-          <button
-            type="button"
-            class="help-tips-toggle"
-            [class.help-tips-toggle--active]="showHelpPanel()"
-            (click)="toggleHelpPanel()"
-            aria-label="What to include"
-          >
-            <i class="bi bi-question-circle" aria-hidden="true"></i>
-          </button>
-          @if (showHelpPanel()) {
-          <div class="help-tips-panel">
-            <p class="help-tips-intro">{{ help.intro }}</p>
-            <ul class="help-tips-list">
-              @for (tip of help.tips; track tip) {
-              <li>{{ tip }}</li>
-              }
-            </ul>
-          </div>
-          }
-        </div>
-        }
-      </div>
-
       <!-- Business: template-driven form (replaces old intent chips + business fields) -->
       @if (postType() === 'business' && activeTemplate(); as tpl) {
       <app-template-form
@@ -346,49 +329,8 @@
       </div>
       }
 
-      <div
-        class="location-section"
-        [class.location-section--invalid]="locationErrorVisible() && !shared.coordinates()"
-        [class.shake-error]="shakeLocation()"
-      >
-        <div class="section-label-row">
-          <span class="field-title">Location</span>
-          <small>Required</small>
-        </div>
-        @if (shared.coordinates()) {
-        <div class="loc-selected">
-          <i class="bi bi-geo-alt-fill loc-selected-icon" aria-hidden="true"></i>
-          <div class="loc-selected-text">
-            <span class="loc-selected-name">{{ shared.text() || 'Location pinned on map' }}</span>
-            <span class="loc-selected-coords">Attached to this post</span>
-          </div>
-          <button
-            type="button"
-            class="loc-selected-clear"
-            (click)="clearLocation()"
-            aria-label="Remove location"
-          >
-            <i class="bi bi-x-lg"></i>
-          </button>
-        </div>
-        } @else {
-        <div class="loc-actions">
-          <button class="loc-action-btn" type="button" (click)="onSearchPlace()">
-            <i class="bi bi-search"></i>
-            <span class="loc-action-label">Search place</span>
-          </button>
-          <button class="loc-action-btn" type="button" (click)="onPickLocation()">
-            <i class="bi bi-pin-map-fill"></i>
-            <span class="loc-action-label">Pin on map</span>
-          </button>
-        </div>
-        } @if (locationErrorVisible() && !shared.coordinates()) {
-        <p class="field-help field-help--error">Attach a location before previewing.</p>
-        }
-      </div>
-
       @if (formData.isEvent) {
-      <div class="event-times">
+      <div class="event-times" id="post-event-times">
         <label
           ><span>Starts</span
           ><input
@@ -434,16 +376,17 @@
         ></app-dropdown>
         }
       </div>
-      } @if (postType() === 'business') {
-      <button type="button" class="post-as-personal-link" (click)="switchToPersonalMode()">
-        Post as personal instead
-      </button>
       }
 
       <div class="form-foot">
         <div class="foot-left">
           <label class="event-toggle event-toggle--foot">
-            <input type="checkbox" [(ngModel)]="formData.isEvent" name="isEvent" />
+            <input
+              type="checkbox"
+              [(ngModel)]="formData.isEvent"
+              (ngModelChange)="onEventToggle($event)"
+              name="isEvent"
+            />
             <span><i class="bi bi-calendar-event"></i> Event</span>
           </label>
           @if (!isHotNow() && postType() === 'personal') {
@@ -486,16 +429,27 @@
     </section>
     }
 
+    <!-- Map mounts during Details (hidden, off-screen) so it is already loaded
+         and located by the time the user reaches the preview. -->
+    @if (step() === 'details' || step() === 'preview') {
+    <div
+      class="preview-location"
+      [class.preview-location--hidden]="step() !== 'preview'"
+      [class.location-section--invalid]="locationErrorVisible() && !shared.coordinates()"
+      [class.shake-error]="shakeLocation()"
+      [attr.aria-hidden]="step() !== 'preview' ? 'true' : null"
+    >
+      <app-location-picker [visible]="step() === 'preview'" />
+      @if (locationErrorVisible() && !shared.coordinates()) {
+      <p class="field-help field-help--error">Choose a location before publishing.</p>
+      }
+    </div>
+    }
+
     <!-- ── Step 3: Preview ──────────────────────────────────────────────── -->
     @if (step() === 'preview') {
     <section class="preview-step">
-      <div class="preview-heading">
-        <button type="button" class="step-back" (click)="editPost()">
-          <i class="bi bi-arrow-left" aria-hidden="true"></i>
-          Edit post
-        </button>
-        <span>Feed preview</span>
-      </div>
+
 
       @if (editingPostId()) {
       <p class="editing-badge">
@@ -693,7 +647,6 @@
       </div>
       } } } @else {
       <div class="preview-actions">
-        <button type="button" class="secondary-btn" (click)="editPost()">Edit</button>
         <button type="submit" class="post-btn publish-btn" [disabled]="isSubmitting()">
           @if (isSubmitting()) {
           <span class="post-spinner"></span> Publishing } @else {
