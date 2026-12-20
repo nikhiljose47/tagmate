@@ -150,6 +150,7 @@ To prevent channel fragmentation and ensure maximum activity around core locatio
 - **Password Validation Hardening**: Enforces minimum length (8 characters), uppercase, lowercase, and numeric complexity constraints on account sign-up and update password forms.
 - **Authorization & Data-Layer Hardening**: Session-aware route guards wait for persisted auth restoration, admin routes require trusted Supabase `app_metadata`, database errors propagate to callers, and non-idempotent post writes are no longer automatically retried.
 - **Deployment Security Contract**: Adds a Supabase migration for case-insensitive username uniqueness and trusted-admin deletion, plus an operational checklist in `docs/SECURITY_DEPLOYMENT.md` for RLS, storage, Cloudflare rate limiting, and browser-key restrictions.
+- **Content Ingestion (not yet deployed)**: External/manual content lands in `ingested_items` as pending, is reviewed in the sibling `todbook-admin` app, and is published to `tags` by the atomic admin-only `approve_ingested_item()` under the Todbook system account. BLR Today is the first adapter (disabled by default). See `docs/ingestion.md`; tests: `npm run test:db`, `npm run test:ingest`.
 
 ---
 

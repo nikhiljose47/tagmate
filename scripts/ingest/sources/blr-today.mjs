@@ -35,7 +35,8 @@ export function mapEvent(row, now = new Date()) {
   const when = new Date(start).toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
   });
-  const summary = cleanText(e.description, 280);
+  // Some sources store literal "\n" sequences; turn them into real newlines.
+  const summary = cleanText(String(e.description ?? '').replace(/\\n/g, '\n'), 280);
   const highlight = [title, `🗓 ${when} IST`, venue && `📍 ${[venue, locality].filter(Boolean).join(', ')}`, summary]
     .filter(Boolean).join('\n');
 
@@ -59,6 +60,10 @@ export function mapEvent(row, now = new Date()) {
       event_start: start,
       event_end: end,
       product_link: link,
+      // Feed scopes filter on state/country/hood_id (client fills them from Nominatim).
+      state: cleanText(e.location?.address?.addressRegion, 100) || 'Karnataka',
+      country: 'India',
+      hood_id: [venue, locality, cleanText(e.location?.address?.postalCode, 12)].filter(Boolean).join(', ') || null,
     },
   };
 }

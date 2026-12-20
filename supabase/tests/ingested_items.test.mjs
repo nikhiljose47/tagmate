@@ -1,0 +1,163 @@
+// Regression test for the ingested_items migrations (20261220*).
+// Runs the migration on PGlite (real Postgres in WASM) with minimal stubs of
+// Supabase's auth schema, roles and the tags columns it writes.
+//   npm run test:db
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const MIGRATIONS = [
+  '../migrations/20261220000000_ingested_items.sql',
+  '../migrations/20261220010000_ingested_items_location_scope.sql',
+  '../migrations/20261220020000_ingest_admin_app_metadata.sql',
+].map((f) => new URL(f, import.meta.url));
+const A = '00000000-0000-0000-0000-00000000000a'; // admin
+const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
+const SYS = '00000000-0000-0000-0000-00000000000c'; // Todbook system account
+let db;
+
+before(async () => {
+  db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth;
+    create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+    grant usage on schema auth to anon, authenticated;
+    grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
+    create table public.tags(
+      id uuid primary key default gen_random_uuid(), user_id uuid not null, username text not null,
+      highlight text not null, title text, tag text not null, lat double precision not null,
+      lng double precision not null, expires_in integer not null, created_at timestamptz not null,
+      images text[] not null, event_start timestamptz, event_end timestamptz, product_link text,
+      post_type text, template_data jsonb, publish_status text not null default 'published',
+      published_at timestamptz, state text, country text, hood_id text);
+    grant usage on schema public to anon, authenticated;
+    insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
+  for (const m of MIGRATIONS) await db.exec(fs.readFileSync(m, 'utf8'));
+  await db.exec(`
+    insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook');`);
+});
+
+// Simulated JWT claims: admin A has trusted app_metadata.role; U tries
+// user_metadata.role, which users can set themselves and must be ignored.
+const CLAIMS = {
+  [A]: { sub: A, app_metadata: { role: 'admin' } },
+  [U]: { sub: U, app_metadata: {}, user_metadata: { role: 'admin' } },
+};
+async function as(uid, sql) {
+  const claims = JSON.stringify(CLAIMS[uid] ?? {});
+  await db.exec(`reset role; select set_config('request.uid', '${uid}', false);
+    select set_config('request.jwt.claims', '${claims}', false); set role authenticated;`);
+  try {
+    return { rows: (await db.query(sql)).rows };
+  } catch (e) {
+    return { error: e.message };
+  } finally {
+    await db.exec('reset role');
+  }
+}
+
+const N = { title: 'Jazz night', tag: 'event', lat: 12.97, lng: 77.59, expires_in: 1440,
+  state: 'Karnataka', country: 'India', hood_id: 'Indiranagar, Bengaluru, Karnataka, 560038, India' };
+function item(ext, normalized = N, expiresAt = null) {
+  return `insert into ingested_items (source, external_id, source_url, normalized, attribution, license, expires_at)
+    values ('blr_today', '${ext}', 'https://blr.today/e/${ext}', '${JSON.stringify(normalized).replace(/'/g, "''")}'::jsonb,
+    'BLR Today', 'ODbL', ${expiresAt ? `'${expiresAt}'` : 'null'}) returning id`;
+}
+async function newItem(ext, normalized, expiresAt) {
+  const r = await as(A, item(ext, normalized, expiresAt));
+  assert.ok(!r.error, r.error);
+  return r.rows[0].id;
+}
+const tagCount = async () => (await db.query('select count(*)::int c from tags')).rows[0].c;
+
+test('ordinary users cannot touch admin or ingest tables', async () => {
+  assert.ok((await as(U, item('x1'))).error, 'insert item');
+  assert.equal((await as(U, 'select public.is_admin() as a')).rows[0].a, false, 'user_metadata role ignored');
+  assert.equal((await as(A, 'select public.is_admin() as a')).rows[0].a, true, 'app_metadata admin');
+  assert.ok((await as(U, `update auth.users set id = id`)).error, 'cannot touch auth.users');
+  assert.equal((await db.query(`select to_regclass('public.admin_users') r`)).rows[0].r, null, 'single admin system');
+  assert.ok((await as(U, `update ingest_config set system_user_id = '${U}'`)).error, 'change system account');
+  assert.equal((await as(U, 'select * from ingested_items')).rows.length, 0);
+});
+
+test('only approve/reject functions change review state', async () => {
+  const id = await newItem('auth1');
+  assert.ok((await as(U, `select approve_ingested_item('${id}')`)).error, 'non-admin approve');
+  assert.ok((await as(U, `select reject_ingested_item('${id}', 'x')`)).error, 'non-admin reject');
+  assert.ok((await as(A, `update ingested_items set review_status = 'approved' where id = '${id}'`)).error);
+  assert.ok((await as(A, `delete from ingested_items where id = '${id}'`)).error, 'no hard delete');
+});
+
+test('duplicate (source, external_id) is prevented and reruns are no-ops', async () => {
+  await newItem('dup1');
+  assert.ok((await as(A, item('dup1'))).error);
+  const rerun = await as(A, item('dup1').replace(' returning id', ' on conflict (source, external_id) do nothing returning id'));
+  assert.equal(rerun.rows.length, 0);
+});
+
+test('approval atomically creates a tag owned by the system account', async () => {
+  const id = await newItem('ok1');
+  const r = await as(A, `select approve_ingested_item('${id}') as t`);
+  assert.ok(!r.error, r.error);
+  const [tag] = (await db.query(`select * from tags where id = '${r.rows[0].t}'`)).rows;
+  assert.equal(tag.user_id, SYS);
+  assert.equal(tag.username, 'todbook');
+  assert.equal(tag.expires_in, 1440);
+  assert.equal(tag.state, 'Karnataka');
+  assert.equal(tag.country, 'India');
+  assert.equal(tag.hood_id, N.hood_id);
+  assert.equal(tag.template_data.ingest.approved_by, A);
+  assert.equal(tag.template_data.ingest.source, 'blr_today');
+  const [it] = (await db.query(`select * from ingested_items where id = '${id}'`)).rows;
+  assert.equal(it.review_status, 'approved');
+  assert.equal(it.reviewed_by, A);
+  assert.equal(it.tag_id, tag.id);
+  assert.ok((await as(A, `select approve_ingested_item('${id}')`)).error, 'double approval');
+});
+
+test('expires_in is remaining validity at publication time', async () => {
+  const at = new Date(Date.now() + 90 * 60_000).toISOString(); // 90 min left
+  const id = await newItem('exp-pub', { ...N, expires_in: undefined }, at);
+  const t = (await as(A, `select approve_ingested_item('${id}') as t`)).rows[0].t;
+  const { expires_in } = (await db.query(`select expires_in from tags where id = '${t}'`)).rows[0];
+  assert.ok(expires_in >= 89 && expires_in <= 91, `got ${expires_in}`);
+  // A normalized duration longer than the remaining time is capped.
+  const id2 = await newItem('exp-cap', N, at);
+  const t2 = (await as(A, `select approve_ingested_item('${id2}') as t`)).rows[0].t;
+  assert.ok((await db.query(`select expires_in from tags where id = '${t2}'`)).rows[0].expires_in <= 91);
+});
+
+test('invalid content is rejected without creating a tag', async () => {
+  const before = await tagCount();
+  for (const [ext, n] of [
+    ['bad-link', { ...N, product_link: 'javascript:alert(1)' }],
+    ['bad-html', { ...N, title: '<script>x</script>' }],
+    ['bad-loc', { ...N, lat: null }],
+    ['bad-exp', { ...N, expires_in: 0 }],
+    ['no-tag', { ...N, tag: '' }],
+  ]) {
+    const id = await newItem(ext, n);
+    assert.ok((await as(A, `select approve_ingested_item('${id}')`)).error, ext);
+  }
+  assert.equal(await tagCount(), before);
+});
+
+test('reject records reason; expired items are marked expired, not published', async () => {
+  const id = await newItem('rej1');
+  assert.ok(!(await as(A, `select reject_ingested_item('${id}', 'off-topic')`)).error);
+  const [it] = (await db.query(`select * from ingested_items where id = '${id}'`)).rows;
+  assert.equal(it.review_status, 'rejected');
+  assert.equal(it.rejection_reason, 'off-topic');
+
+  const before = await tagCount();
+  const old = await newItem('old1', N, new Date(Date.now() - 86400_000).toISOString());
+  await as(A, `select approve_ingested_item('${old}')`);
+  assert.equal((await db.query(`select review_status from ingested_items where id = '${old}'`)).rows[0].review_status, 'expired');
+  assert.equal(await tagCount(), before);
+});
