@@ -98,3 +98,15 @@ Safety: 50 MB download cap, 30–120 s timeouts, 3 bounded retries, workflow `co
 - [ ] Set GitHub secrets/variable; run workflow in `dry-run`, then `write`.
 - [ ] Uncomment the cron schedule.
 - [ ] Host `todbook-admin` (e.g. Cloudflare Pages, access-restricted).
+
+## Scheduling (disabled by default)
+Cron `30 0 * * *` is declared but the job is skipped unless repo variable `INGEST_SCHEDULE_ENABLED=true`. Scheduled runs are dry-run unless `INGEST_SCHEDULE_MODE=write` (also needs `INGEST_BLR_TODAY_ENABLED=true` and the secrets). Manual dispatch always works. To change cadence, edit the cron line.
+
+## Manual source types
+`manual_business`, `manual_job`, `manual_scheme`, `manual_gov`, `manual_event`, `manual_civic`. No migration needed: `source` only has a regex check (`^[a-z0-9_-]{2,40}$`).
+
+## Cuelinks (DISABLED — no adapter until publisher access)
+Needed once approved: publisher account + API key from cuelinks.com/publishers, campaign/rights confirmation, a real redacted offers response to map. Env names (server-side/GitHub secrets only): `CUELINKS_API_KEY`, `INGEST_CUELINKS_ENABLED`. Planned cadence 12h; map offer id, merchant, title, discount, coupon, validity, affiliate link, disclosure text.
+
+## Government / OSM (disabled; licensing unverified)
+No adapter built. Known general terms (to be confirmed per dataset by owner): data.gov.in datasets are typically under GODL-India with attribution, but each dataset states its own licence; OSM data is ODbL 1.0 (attribution + share-alike, Overpass usage limits). Required before building: the specific dataset/resource URLs and their licence text.
