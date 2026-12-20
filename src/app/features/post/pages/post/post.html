@@ -422,7 +422,8 @@
           </button>
           }
           <button type="button" class="post-btn" (click)="openPreview(f)">
-            Preview <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            <i class="bi bi-geo-alt" aria-hidden="true"></i> Set location
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -621,7 +622,7 @@
         >
           @if (isSubmitting()) {
           <span class="post-spinner"></span> Publishing } @else {
-          <i class="bi bi-send-fill"></i> Publish now }
+          <i class="bi bi-send-fill"></i> Post }
         </button>
       </div>
       @if (editingPostId()) {
@@ -636,21 +637,13 @@
           Move back to draft
         </button>
         }
-        <button
-          type="button"
-          class="text-action text-action--danger"
-          [disabled]="isSubmitting()"
-          (click)="deleteCurrentPost()"
-        >
-          Delete
-        </button>
       </div>
       } } } @else {
       <div class="preview-actions">
         <button type="submit" class="post-btn publish-btn" [disabled]="isSubmitting()">
           @if (isSubmitting()) {
           <span class="post-spinner"></span> Publishing } @else {
-          <i class="bi bi-send-fill"></i> Publish }
+          <i class="bi bi-send-fill"></i> Post }
         </button>
       </div>
       }

@@ -2,7 +2,8 @@
   <div
     class="fb-pull-indicator"
     [class.settling]="isPullSettling()"
-    [style.height.px]="pullDistance()"
+    [style.transform]="'translateY(' + (pullDistance() - PULL_THRESHOLD) + 'px)'"
+    [style.opacity]="pullDistance() > 0 || refreshing() ? 1 : 0"
     aria-hidden="true"
   >
     <span

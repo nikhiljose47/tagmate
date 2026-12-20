@@ -683,6 +683,16 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
   // ---------- private ----------
 
+  /** "Open on map" from a post sets SharedState coordinates before navigating here. */
+  private focusSharedCoordinates(): void {
+    const c = this.state.coordinates();
+    if (!c || this.pickMode()) return;
+    const [lat, lng] = c;
+    if (!this.isValidCoordinate(lat, lng)) return;
+    this.map?.jumpTo({ center: [lng, lat], zoom: 15 });
+    this.setTemporaryMarker(lng, lat);
+  }
+
   private async initializeMap(): Promise<void> {
     if (!this.maplibre || !this.mapContainer?.nativeElement) return;
 
@@ -711,6 +721,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
       this.resizeObserver = new ResizeObserver(() => this.map?.resize());
       this.resizeObserver.observe(this.mapContainer.nativeElement);
+      this.focusSharedCoordinates();
       return;
     }
 
@@ -759,6 +770,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
     this.resizeObserver = new ResizeObserver(() => this.map?.resize());
     this.resizeObserver.observe(this.mapContainer.nativeElement);
+    this.focusSharedCoordinates();
   }
 
   /** The Streets option uses the shared, pre-fetched, clutter-trimmed Liberty

@@ -416,15 +416,26 @@
 
 /* ── Pull-to-refresh indicator ────────────────────────────────── */
 
+/* Overlay (not in flow): growing it in flow made scroll-snap re-snap the
+   scroller to scrollTop > 0 mid-gesture, which cancelled the pull. */
 .fb-pull-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  height: 64px;
   display: grid;
   place-items: center;
-  height: 0;
-  overflow: hidden;
+  pointer-events: none;
   scroll-snap-align: none;
+  transform: translateY(-64px);
+  opacity: 0;
 
   &.settling {
-    transition: height 0.25s ease;
+    transition:
+      transform 0.25s ease,
+      opacity 0.25s ease;
   }
 }
 

@@ -167,7 +167,8 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   private touchEndListener?: (event: TouchEvent) => void;
 
   private offset = 0;
-  private readonly PAGE_SIZE = 25;
+  /** Size of the last page requested — offsets advance by this, since size varies with bandwidth. */
+  private lastPageSize = 6;
   private readonly destroy$ = new Subject<void>();
 
   /** Area (state+country) the currently-loaded page of posts is scoped to — `null` before the very first, unscoped discovery load. */
@@ -421,7 +422,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
           !this.isLoadingMore() &&
           !this.isLoading()
         ) {
-          this.offset += this.PAGE_SIZE;
+          this.offset += this.lastPageSize;
           this.loadPosts();
         }
       },
@@ -912,11 +913,12 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     if (this.refreshing()) return;
     this.refreshing.set(true);
     this.offset = 0;
+    const size = this.nextPageSize();
 
-    this.tagRepo.getPaginated(this.PAGE_SIZE, 0, undefined, this.currentScopeFilter()).subscribe({
+    this.tagRepo.getPaginated(size, 0, undefined, this.currentScopeFilter()).subscribe({
       next: (newPosts) => {
         this.posts.set(newPosts);
-        this.hasMore.set(newPosts.length === this.PAGE_SIZE);
+        this.hasMore.set(newPosts.length === size);
         this.refreshing.set(false);
         this.isPullSettling.set(true);
         this.pullDistance.set(0);
@@ -931,7 +933,28 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /** 3–6 posts per page depending on connection quality / data-saver; records it for offset math. */
+  private nextPageSize(): number {
+    const conn =
+      typeof navigator !== 'undefined'
+        ? (
+            navigator as Navigator & {
+              connection?: { effectiveType?: string; saveData?: boolean };
+            }
+          ).connection
+        : undefined;
+    let size = 6;
+    if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') {
+      size = 3;
+    } else if (conn?.effectiveType === '3g') {
+      size = 4;
+    }
+    this.lastPageSize = size;
+    return size;
+  }
+
   private loadPosts(reset = false): void {
+    const size = this.nextPageSize();
     if (reset) {
       this.isLoading.set(true);
       this.posts.set([]);
@@ -941,7 +964,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     this.loadError.set(false);
 
     this.tagRepo
-      .getPaginated(this.PAGE_SIZE, this.offset, undefined, this.currentScopeFilter())
+      .getPaginated(size, this.offset, undefined, this.currentScopeFilter())
       .subscribe({
         next: (newPosts) => {
           if (reset) {
@@ -955,7 +978,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
               ];
             });
           }
-          this.hasMore.set(newPosts.length === this.PAGE_SIZE);
+          this.hasMore.set(newPosts.length === size);
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
         },
