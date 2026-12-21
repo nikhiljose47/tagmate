@@ -57,6 +57,15 @@ If the app keeps a `users`/profile row per account, create one for the system ac
 
 `cp config.example.js config.js`, fill the **public** Supabase URL and anon key (same as the Angular client), serve statically (`npx serve .`). Sign in with an admin account. Views: Pending (edit, approve & publish, reject with reason), Approved, Rejected, Expired, New submission (manual business/job/scheme/government entries). No service-role key in browser code; all checks are in Postgres.
 
+## Admin operations (20261221 migration)
+
+- **Sources** tab: `public.ingest_sources` registry (admin-only RLS). Add new sources; tick *Licensed* then *Enabled*. Automatic sources cannot be enabled until licensed (DB check). Cuelinks is listed but has no adapter.
+- **Fetch latest content** (Pending tab): the admin app POSTs to `/api/admin/ingest` (Tagmate Pages function) with the user's session. The function checks `is_admin()` and `ingest_sources.enabled/licensed`, inserts a queued `public.ingest_runs` row and dispatches `ingest.yml` (`mode=write`, `run_id`). The runner updates that row with counts (new = `inserted`, duplicates, expired, invalid = `rejected`, errors). The admin app polls and shows the last 5 runs.
+  Pages env: `GITHUB_TOKEN` (fine-grained, Actions read/write on this repo only), `GITHUB_REPO` (`owner/repo`), optional `GITHUB_REF` (default `main`), `ADMIN_ORIGIN` (admin app origin, CORS). Admin `config.js`: `apiBase` = Tagmate site origin.
+- **Add content**: manual events/jobs/business offers/schemes/notices/civic items, with location lookup (OSM Nominatim, on click), source URL (required), expiry, license and up to 4 permitted https image URLs. Validated client-side and duplicate-checked (same source URL or title) before insert.
+- **Review**: per-item *Preview & edit* shows the post as it will look in Todbook. Bulk *Approve selected* only allows items opened in this session that pass validation; each is still approved through `approve_ingested_item()`.
+- `approve_ingested_item()` now also copies `normalized.images` (https only, max 4, requires `license`) and refuses a duplicate of a live published post (same source URL, or same title within ~100 m).
+
 ## Ingestion runner
 
 ```sh
@@ -93,7 +102,7 @@ Safety: 50 MB download cap, 30–120 s timeouts, 3 bounded retries, workflow `co
 ## Deployment checklist (owner)
 
 - [ ] Accept BLR Today ODbL share-alike (or keep disabled).
-- [ ] Apply the three `20261220*` migrations to staging; run admin flow end-to-end; then production.
+- [ ] Apply the `20261220*` and `20261221*` migrations to staging; run admin flow end-to-end; then production.
 - [ ] Create a dedicated Todbook system account + `ingest_config` row (deferred to staging); set `app_metadata.role = 'admin'` for admins.
 - [ ] Set GitHub secrets/variable; run workflow in `dry-run`, then `write`.
 - [ ] Uncomment the cron schedule.

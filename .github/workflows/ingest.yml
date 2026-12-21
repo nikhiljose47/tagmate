@@ -11,6 +11,10 @@ on:
         default: dry-run
         type: choice
         options: [dry-run, write]
+      run_id:
+        description: 'ingest_runs id (set by the admin Fetch button)'
+        required: false
+        default: ''
   schedule:
     - cron: '30 0 * * *' # 06:00 IST daily; inert unless vars.INGEST_SCHEDULE_ENABLED == 'true'
 
@@ -37,4 +41,5 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           INGEST_BLR_TODAY_ENABLED: ${{ vars.INGEST_BLR_TODAY_ENABLED }}
-        run: node scripts/ingest/run.mjs blr_today ${{ (inputs.mode == 'write' || (github.event_name == 'schedule' && vars.INGEST_SCHEDULE_MODE == 'write')) && '--write' || '' }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: node scripts/ingest/run.mjs blr_today ${{ (inputs.mode == 'write' || (github.event_name == 'schedule' && vars.INGEST_SCHEDULE_MODE == 'write')) && '--write' || '' }} ${{ inputs.run_id && '--run-id' || '' }} $RUN_ID

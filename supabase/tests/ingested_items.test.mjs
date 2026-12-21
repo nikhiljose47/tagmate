@@ -11,6 +11,7 @@ const MIGRATIONS = [
   '../migrations/20261220000000_ingested_items.sql',
   '../migrations/20261220010000_ingested_items_location_scope.sql',
   '../migrations/20261220020000_ingest_admin_app_metadata.sql',
+  '../migrations/20261221000000_ingest_operations.sql',
 ].map((f) => new URL(f, import.meta.url));
 const A = '00000000-0000-0000-0000-00000000000a'; // admin
 const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
@@ -123,12 +124,12 @@ test('approval atomically creates a tag owned by the system account', async () =
 
 test('expires_in is remaining validity at publication time', async () => {
   const at = new Date(Date.now() + 90 * 60_000).toISOString(); // 90 min left
-  const id = await newItem('exp-pub', { ...N, expires_in: undefined }, at);
+  const id = await newItem('exp-pub', { ...N, title: 'Exp pub', expires_in: undefined }, at);
   const t = (await as(A, `select approve_ingested_item('${id}') as t`)).rows[0].t;
   const { expires_in } = (await db.query(`select expires_in from tags where id = '${t}'`)).rows[0];
   assert.ok(expires_in >= 89 && expires_in <= 91, `got ${expires_in}`);
   // A normalized duration longer than the remaining time is capped.
-  const id2 = await newItem('exp-cap', N, at);
+  const id2 = await newItem('exp-cap', { ...N, title: 'Exp cap' }, at);
   const t2 = (await as(A, `select approve_ingested_item('${id2}') as t`)).rows[0].t;
   assert.ok((await db.query(`select expires_in from tags where id = '${t2}'`)).rows[0].expires_in <= 91);
 });
@@ -160,4 +161,35 @@ test('reject records reason; expired items are marked expired, not published', a
   await as(A, `select approve_ingested_item('${old}')`);
   assert.equal((await db.query(`select review_status from ingested_items where id = '${old}'`)).rows[0].review_status, 'expired');
   assert.equal(await tagCount(), before);
+});
+
+test('approval refuses a duplicate of a live published post', async () => {
+  const n = { ...N, title: 'Dup show' };
+  const a = await newItem('dupA', n);
+  assert.ok(!(await as(A, `select approve_ingested_item('${a}')`)).error);
+  const b = await newItem('dupB', n);
+  const r = await as(A, `select approve_ingested_item('${b}')`);
+  assert.match(r.error ?? '', /duplicate/);
+});
+
+test('permitted images are published; unsafe or unlicensed ones refused', async () => {
+  const n = { ...N, title: 'Img ok', images: ['https://cdn.example.com/a.jpg'] };
+  const id = await newItem('img1', n);
+  const t = (await as(A, `select approve_ingested_item('${id}') as t`)).rows[0].t;
+  assert.deepEqual((await db.query(`select images from tags where id = '${t}'`)).rows[0].images, ['https://cdn.example.com/a.jpg']);
+  const bad = await newItem('img2', { ...N, title: 'Img bad', images: ['http://x/a.jpg'] });
+  assert.match((await as(A, `select approve_ingested_item('${bad}')`)).error ?? '', /unsafe image/);
+  const r = await as(A, `insert into ingested_items (source, external_id, normalized) values ('manual_event', 'img3',
+    '${JSON.stringify({ ...N, title: 'Img nolic', images: ['https://x.com/a.jpg'] })}'::jsonb) returning id`);
+  assert.match((await as(A, `select approve_ingested_item('${r.rows[0].id}')`)).error ?? '', /license/);
+});
+
+test('sources and runs are admin-only; automatic sources need licensing to enable', async () => {
+  assert.equal((await as(U, 'select * from ingest_sources')).rows?.length ?? 0, 0);
+  assert.ok((await as(U, `insert into ingest_sources (key, name) values ('x_src', 'X')`)).error);
+  assert.ok((await as(A, `select * from ingest_sources where key = 'blr_today'`)).rows.length === 1);
+  assert.ok((await as(A, `update ingest_sources set enabled = true where key = 'cuelinks'`)).error, 'unlicensed auto source');
+  assert.ok(!(await as(A, `insert into ingest_sources (key, name) values ('manual_news', 'News')`)).error);
+  assert.ok((await as(A, `insert into ingest_runs (source) values ('blr_today')`)).error, 'runs written by service role only');
+  assert.equal((await as(U, 'select * from ingest_runs')).rows?.length ?? 0, 0);
 });
