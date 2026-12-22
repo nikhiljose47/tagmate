@@ -16,6 +16,14 @@ Decided by the owner on 2026-12-22. Implemented in
 
 A post expires at `created_at + expires_in` minutes. Deletion is permanent.
 
+**Protected accounts:** posts by users listed in `public.retention_exempt_users` are **never** deleted (owner decision 2026-12-22: two accounts). Manage in the SQL editor:
+
+```sql
+select * from public.retention_exempt_users;
+insert into public.retention_exempt_users (user_id, note) values ('<user uuid>', 'why');
+delete from public.retention_exempt_users where user_id = '<user uuid>';
+```
+
 ## Schedule
 
 All jobs run inside Supabase with **pg_cron**. pg_cron is included in every Supabase plan, so there is **no extra cost**. On the Free plan, jobs stop while a project is paused for inactivity.
@@ -48,7 +56,8 @@ select
   count(*) filter (where user_id = (select system_user_id::text from ingest_config where id)
                    and created_at + make_interval(mins => expires_in) + interval '1 day' < now()) as system_posts,
   count(*) filter (where user_id is distinct from (select system_user_id::text from ingest_config where id)
-                   and created_at + make_interval(mins => expires_in) + interval '90 days' < now()) as user_posts
+                   and created_at + make_interval(mins => expires_in) + interval '90 days' < now()
+                   and user_id not in (select user_id from retention_exempt_users)) as user_posts
 from public.tags;
 
 -- Change a retention period: re-schedule with explicit arguments, e.g. keep user posts 180 days
