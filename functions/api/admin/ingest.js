@@ -13,7 +13,7 @@ import { isRateLimited, json, readJson } from '../auth/_shared.js';
 import { serviceRoleRest } from '../integrations/_shared.js';
 
 // Sources with an automatic adapter → workflow file. Cuelinks: none until authorized.
-const ADAPTERS = { blr_today: 'ingest.yml' };
+const ADAPTERS = { blr_today: 'ingest.yml', ai_research: 'research.yml' };
 
 function cors(env, response) {
   if (env.ADMIN_ORIGIN) {

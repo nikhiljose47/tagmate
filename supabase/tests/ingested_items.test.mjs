@@ -12,6 +12,7 @@ const MIGRATIONS = [
   '../migrations/20261220010000_ingested_items_location_scope.sql',
   '../migrations/20261220020000_ingest_admin_app_metadata.sql',
   '../migrations/20261221000000_ingest_operations.sql',
+  '../migrations/20261222000000_ingest_regions.sql',
 ].map((f) => new URL(f, import.meta.url));
 const A = '00000000-0000-0000-0000-00000000000a'; // admin
 const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
@@ -192,4 +193,14 @@ test('sources and runs are admin-only; automatic sources need licensing to enabl
   assert.ok(!(await as(A, `insert into ingest_sources (key, name) values ('manual_news', 'News')`)).error);
   assert.ok((await as(A, `insert into ingest_runs (source) values ('blr_today')`)).error, 'runs written by service role only');
   assert.equal((await as(U, 'select * from ingest_runs')).rows?.length ?? 0, 0);
+});
+
+test('regions are admin-managed; ai_research source starts disabled', async () => {
+  assert.equal((await as(U, 'select * from ingest_regions')).rows?.length ?? 0, 0);
+  assert.ok((await as(U, `insert into ingest_regions (key, name, state) values ('goa', 'Goa', 'Goa')`)).error);
+  assert.equal((await as(A, 'select key from ingest_regions order by key')).rows.map((r) => r.key).join(), 'bengaluru,delhi,haryana,kerala');
+  assert.ok(!(await as(A, `insert into ingest_regions (key, name, state, cities) values ('goa', 'Goa', 'Goa', 'Panaji, Margao')`)).error);
+  assert.ok((await as(A, `insert into ingest_regions (key, name, state, items_per_day) values ('x1', 'X', 'X', 500)`)).error, 'per-day cap');
+  const [src] = (await as(A, `select enabled, licensed from ingest_sources where key = 'ai_research'`)).rows;
+  assert.deepEqual(src, { enabled: false, licensed: false });
 });
