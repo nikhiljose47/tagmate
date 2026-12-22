@@ -14,6 +14,7 @@ const MIGRATIONS = [
   '../migrations/20261221000000_ingest_operations.sql',
   '../migrations/20261222000000_ingest_regions.sql',
   '../migrations/20261223000000_ingest_daily_log.sql',
+  '../migrations/20261224000000_cleanup_expired_content.sql',
 ].map((f) => new URL(f, import.meta.url));
 const A = '00000000-0000-0000-0000-00000000000a'; // admin
 const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
@@ -214,4 +215,30 @@ test('daily log is admin-only and one row per day+region', async () => {
   assert.ok((await as(A, `insert into ingest_daily_log (day, region_key) values ('2026-12-23', 'kerala')`)).error, 'unique per day+region');
   assert.ok(!(await as(A, `insert into ingest_daily_log (day, region_key) values ('2026-12-23', 'kerala') on conflict (day, region_key) do update set done = false`)).error, 'upsert toggles');
   assert.equal((await as(U, 'select * from ingest_daily_log')).rows?.length ?? 0, 0);
+});
+
+test('cleanup deletes expired posts per retention policy', async () => {
+  const ins = (user, hoursAgo, mins, title) => db.query(`insert into tags (user_id, username, highlight, title, tag, lat, lng, expires_in, created_at, images)
+    values ('${user}', 'x', 'h', '${title}', 'event', 1, 1, ${mins}, now() - interval '${hoursAgo} hours', '{}') returning id`);
+  await db.exec(`delete from tags`);
+  await ins(SYS, 50, 60, 'sys-expired-2d');      // expired ~49h ago -> deleted (grace 1 day)
+  await ins(SYS, 10, 60, 'sys-expired-9h');      // within 1 day grace -> kept
+  await ins(SYS, 1, 600, 'sys-live');            // still live -> kept
+  await ins(U, 24 * 100, 60, 'user-expired-100d'); // -> deleted (grace 90 days)
+  await ins(U, 24 * 10, 60, 'user-expired-10d');   // shown as expired on profile -> kept
+  const linked = { id: await newItem('cleanup-linked', { ...N, title: 'Cleanup linked' }) };
+  assert.ok(!(await as(A, `select approve_ingested_item('${linked.id}')`)).error);
+  await db.query(`update tags set created_at = now() - interval '5 days', expires_in = 60 where id = (select tag_id from ingested_items where id = '${linked.id}')`);
+  await db.exec(`insert into ingested_items (source, external_id, normalized, review_status, reviewed_at) values
+    ('manual_event', 'old-rej', '{}', 'rejected', now() - interval '40 days'),
+    ('manual_event', 'new-rej', '{}', 'rejected', now() - interval '5 days')`);
+  assert.ok((await as(A, 'select public.cleanup_expired_content()')).error, 'not callable by app users');
+  const r = (await db.query('select public.cleanup_expired_content() as r')).rows[0].r;
+  assert.equal(r.system_posts, 2); assert.equal(r.user_posts, 1); assert.equal(r.queue_items, 1);
+  const left = (await db.query('select title from tags order by title')).rows.map((x) => x.title);
+  assert.ok(left.includes('sys-expired-9h') && left.includes('sys-live') && left.includes('user-expired-10d'));
+  assert.ok(!left.includes('sys-expired-2d') && !left.includes('user-expired-100d'));
+  const it = (await db.query(`select review_status, tag_id from ingested_items where id = '${linked.id}'`)).rows[0];
+  assert.equal(it.review_status, 'approved'); assert.equal(it.tag_id, null, 'approved record kept, link cleared');
+  assert.equal((await db.query(`select count(*)::int c from ingested_items where external_id in ('old-rej','new-rej')`)).rows[0].c, 1);
 });
