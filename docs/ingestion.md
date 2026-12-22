@@ -128,3 +128,6 @@ Needed once approved: publisher account + API key from cuelinks.com/publishers, 
 
 ## Government / OSM (disabled; licensing unverified)
 No adapter built. Known general terms (to be confirmed per dataset by owner): data.gov.in datasets are typically under GODL-India with attribution, but each dataset states its own licence; OSM data is ODbL 1.0 (attribution + share-alike, Overpass usage limits). Required before building: the specific dataset/resource URLs and their licence text.
+
+## Cleanup of expired content
+See [data-retention.md](data-retention.md): imported posts are deleted 1 day after expiry, user posts 90 days after expiry (profile shows them as expired meanwhile), rejected/expired review items after 30 days. Daily pg_cron job `cleanup-expired-content`, no extra Supabase cost.
