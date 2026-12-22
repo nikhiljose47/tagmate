@@ -131,3 +131,25 @@ No adapter built. Known general terms (to be confirmed per dataset by owner): da
 
 ## Cleanup of expired content
 See [data-retention.md](data-retention.md): imported posts are deleted 1 day after expiry, user posts 90 days after expiry (profile shows them as expired meanwhile), rejected/expired review items after 30 days. Daily pg_cron job `cleanup-expired-content`, no extra Supabase cost.
+
+## Production foundation (revision file 01) — handoff for files 02–04
+
+Migration `supabase/migrations/20261226000000_ingest_production_foundation.sql` (additive; NOT yet applied to production — owner runs it in the SQL editor after 20261225). Tested on PGlite: `npm run test:db` (15 pass).
+
+**Repo map.** Admin = `C:\nikhil\web\todbook-admin` (`app.js`, single page, tabs; existing collection calendar is the Daily tab `drawCalendar`, ~line 592 — file 04 extends it in place, no new calendar). Backend/DB/runner = this repo: `scripts/ingest/{contract.mjs,run.mjs,research.mjs,sources/*}`, `.github/workflows/{ingest,research}.yml` (cron `30 0 * * *`, gated by `vars.INGEST_SCHEDULE_ENABLED`). Client = Angular in `src/`; published posts are rows in `public.tags` (author = `ingest_config.system_user_id`).
+
+**Mapping of canonical fields** → `ingested_items`: `source`=source_id, `external_id`, `source_url`, `collected_at`=fetched_at, `last_seen_at`, `source_published_at`, `source_updated_at`, `expires_at`, `normalized` (title, highlight, tag=content_type/category, lat, lng, state, country, hood_id, event_start/end, product_link, images, expires_in = category_payload), `attribution`, `license`, `permission_state` (unknown|source_licence|first_party_consent|official_public|blocked), `area_key` → `ingest_areas` (13 canonical areas + aliases), `region_scope`, `location_precision`, `content_hash` (generated md5 of normalized), `revision` (auto +1 when normalized changes), `run_id`, `review_status` (pending|rights_blocked|approved=published|rejected|expired|withdrawn), `first_published_at`, `first_publish_method` (manual|auto|unknown), `withdrawn_at`.
+
+**Source register** `ingest_sources` new columns: `rights_state` (pending_credentials|pending_permission|enabled|paused|error), `approval_mode` (manual|auto), `auto_since`, `policy_version` (auto-bumped by trigger on policy changes), `allowed_tags[]`, `allowed_regions[]` (area keys), `permitted_fields[]`, `terms_url`, `rights_evidence`, `verified_at`, `attribution_text/url`, `ttl_hours`, `cost_note`, `credential_status` (never key values), `health` jsonb. Trigger refuses `approval_mode='auto'` unless kind=automatic, licensed, rights_state=enabled, allowed_tags non-empty.
+
+**Publication (one atomic core `_publish_ingested_item`, no client grant):**
+- `approve_ingested_item(uuid)` — admin, unchanged signature; now also blocks when source rights are not confirmed (unregistered source, unlicensed automatic source, or `permission_state='blocked'`).
+- `auto_publish_ingested_item(p_item_id uuid, p_run_id uuid)` — **service_role only**; returns tag id or null (not eligible → stays pending). Eligibility enforced inside: source auto + enabled + licensed, item collected/updated after `auto_since` (legacy rows never auto-published), permission_state not unknown/blocked, tag in allowed_tags, area in allowed_regions (if set). Runner (file 03) must set `permission_state` and `run_id` on insert, then call this via `POST /rest/v1/rpc/auto_publish_ingested_item` with the service key.
+- `reject_ingested_item(uuid,text)`, `withdraw_ingested_item(uuid,text)` (admin; ends the tag's visibility via expires_in; withdrawn never resurrects).
+- Ledger `ingest_publication_events` (immutable, admin select only): item_id, tag_id, action (published|updated|withdrawn|restored|rejected|expired|rights_blocked), method (manual|auto|system|unknown), actor (null for auto — system never impersonates an admin), policy_version, revision, run_id, reason; unique (item_id, action, revision) so retries don't duplicate. Historic approvals backfilled as manual (reviewed_by evidence) or unknown.
+
+**Runs** `ingest_runs` + `trigger` (scheduled|manual), `started_at`, `source_results` jsonb; `counts` jsonb keys for file 03: fetched,new,duplicate,blocked,pending,auto_published,manual_published,failed.
+
+**Calendar (file 04 renders, admin only, IST):** `rpc('admin_calendar_month', {p_month:'YYYY-MM-01', p_source?, p_method?})` → per day: first_published, auto_published, manual_published, unknown_published, ingested, pending, blocked, updated, runs, run_failures, by_tag. `rpc('admin_calendar_day', {p_day, p_limit, p_offset})` → `{items:[…], runs:[…]}`.
+
+**Blockers (external):** migration not applied to prod (owner); no automatic source is licensed yet (BLR Today needs ODbL acceptance; Cuelinks needs publisher access); `ANTHROPIC_API_KEY` absent so `ai_research` stays off; budget INR 0.
