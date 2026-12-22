@@ -117,8 +117,18 @@ export async function ingest(items, { env, dryRun = true, now = new Date(), log 
   const insertedIds = [];
   if (dryRun || rows.length === 0) return { counts, rows, insertedIds };
 
-  for (let i = 0; i < rows.length; i += 100) {
-    const batch = rows.slice(i, i + 100);
+  // PostgREST bulk insert needs identical keys in every object (PGRST102), and optional
+  // provenance columns vary per item. Group by key set so omitted columns keep their defaults.
+  const groups = new Map();
+  for (const r of rows) {
+    const sig = Object.keys(r).sort().join(',');
+    if (!groups.has(sig)) groups.set(sig, []);
+    groups.get(sig).push(r);
+  }
+  const batches = [];
+  for (const g of groups.values()) for (let i = 0; i < g.length; i += 100) batches.push(g.slice(i, i + 100));
+
+  for (const batch of batches) {
     try {
       // ON CONFLICT (source, external_id) DO NOTHING — atomic, safe for overlapping runs.
       const res = await fetchWithRetry(
