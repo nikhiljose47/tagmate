@@ -520,8 +520,19 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
 
   private locationDrawerTrigger: HTMLElement | null = null;
 
+  protected toggleLocation(slide: BetaSlide): void {
+    if (this.mapSlide()?.key === slide.key) {
+      this.closeLocation();
+      return;
+    }
+    this.openLocation(slide);
+  }
+
   protected openLocation(slide: BetaSlide): void {
     if (!this.hasCoordinates(slide.post)) return;
+    // The map lives inside the post card, so a map open on another card is
+    // attached to a container that is about to be removed: detach it first.
+    if (this.mapSlide()) this.destroyDrawerMap();
     this.locationDrawerTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.mapSlide.set(slide);

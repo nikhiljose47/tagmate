@@ -863,7 +863,8 @@
     height: auto;
   }
 
-  .fb-media {
+  .fb-media,
+  .fb-map-canvas {
     flex: none;
     aspect-ratio: 4 / 5;
     max-height: 70vh;
@@ -1049,7 +1050,10 @@
 
 .fb-map-canvas {
   position: relative;
-  min-height: 0;
+  overflow: hidden;
+  /* Fills the post body it replaces; min-height guarantees MapLibre a
+     non-zero canvas even where the card has no fixed height. */
+  min-height: 320px;
   flex: 1 1 auto;
   background: color-mix(in srgb, var(--tm-muted) 12%, var(--tm-surface));
 }

@@ -123,16 +123,20 @@
         <button
           class="fb-card-map"
           type="button"
-          (click)="openLocation(slide)"
+          (click)="toggleLocation(slide)"
           [disabled]="!hasCoordinates(slide.post)"
-          [attr.aria-label]="'Open map for ' + slide.location"
+          [class.active]="mapSlide()?.key === slide.key"
+          [attr.aria-pressed]="mapSlide()?.key === slide.key"
+          [attr.aria-label]="(mapSlide()?.key === slide.key ? 'Hide map for ' : 'Show map for ') + slide.location"
         >
-          <i class="bi bi-map" aria-hidden="true"></i>
-          <span>View Map</span>
+          <i class="bi" [class.bi-map]="mapSlide()?.key !== slide.key" [class.bi-x-lg]="mapSlide()?.key === slide.key" aria-hidden="true"></i>
+          <span>Map</span>
         </button>
       </header>
 
-      @if (slide.post.postType === 'business') {
+      @if (mapSlide()?.key === slide.key) {
+      <div class="fb-map-canvas" #drawerMap [attr.aria-label]="'Map for ' + slide.location"></div>
+      } @else if (slide.post.postType === 'business') {
       <!-- Business post: content-first listing card — description reads as the
                  main body, photos (if any) sit inline within the same content block
                  rather than as a full-bleed hero. Shown alongside personal-style posts
@@ -336,33 +340,3 @@
 </div>
 }
 
-@if (mapSlide(); as mapped) {
-<button
-  class="fb-map-backdrop"
-  type="button"
-  (click)="closeLocation()"
-  aria-label="Close location map"
-></button>
-<aside
-  class="fb-map-drawer"
-  role="dialog"
-  aria-modal="true"
-  [attr.aria-label]="'Map for ' + mapped.location"
->
-  <header class="fb-map-drawer-header">
-    <div>
-      <span class="fb-map-drawer-kicker">Post location</span>
-      <h2>{{ mapped.location }}</h2>
-      <p>{{ mapped.post.highlight || '#' + mapped.post.tag }}</p>
-    </div>
-    <button type="button" (click)="closeLocation()" aria-label="Close location map" autofocus>
-      <i class="bi bi-x-lg" aria-hidden="true"></i>
-    </button>
-  </header>
-  <div class="fb-map-canvas" #drawerMap aria-label="Interactive post location map"></div>
-  <footer class="fb-map-drawer-footer">
-    <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
-    <span>{{ coordinatesLabel(mapped.post) }}</span>
-  </footer>
-</aside>
-}
