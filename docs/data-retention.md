@@ -45,9 +45,9 @@ select public.cleanup_expired_content();
 
 -- Preview how many rows the next run would delete (no changes)
 select
-  count(*) filter (where user_id = (select system_user_id from ingest_config where id)
+  count(*) filter (where user_id = (select system_user_id::text from ingest_config where id)
                    and created_at + make_interval(mins => expires_in) + interval '1 day' < now()) as system_posts,
-  count(*) filter (where user_id is distinct from (select system_user_id from ingest_config where id)
+  count(*) filter (where user_id is distinct from (select system_user_id::text from ingest_config where id)
                    and created_at + make_interval(mins => expires_in) + interval '90 days' < now()) as user_posts
 from public.tags;
 
