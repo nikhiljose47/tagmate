@@ -114,6 +114,13 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   private static readonly mapLibrePromise = import('maplibre-gl');
   /** Pool key this drawer's map is stored/restored under (see MapInstancePoolService). */
   private static readonly MAP_POOL_KEY = 'feed-drawer';
+  /** Zoom level the inline post map opens at. */
+  /** Furthest the user can zoom in, so the post map never shows street-level detail. */
+  private static readonly POST_MAP_MAX_ZOOM = 14;
+  /** Opening zoom: this many steps out from the max zoom. */
+  private static readonly POST_MAP_ZOOM = FeedBetaPage.POST_MAP_MAX_ZOOM - 2;
+  /** Furthest the user can zoom out. */
+  private static readonly POST_MAP_MIN_ZOOM = 3;
 
   private readonly tagRepo = inject(TAG_REPOSITORY);
   private readonly logger = inject(LoggerService);
@@ -603,7 +610,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     if (!container || lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
     if (this.drawerMap) {
-      this.drawerMap.easeTo({ center: [lng, lat], zoom: 15, duration: 350 });
+      this.drawerMap.easeTo({ center: [lng, lat], zoom: FeedBetaPage.POST_MAP_ZOOM, duration: 350 });
       this.drawerMarker?.setLngLat([lng, lat]);
       this.drawerMap.resize();
       return;
@@ -640,8 +647,10 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         if (pooled) {
           this.drawerMap = pooled.map;
           container.appendChild(pooled.container);
+          this.drawerMap.setMinZoom(FeedBetaPage.POST_MAP_MIN_ZOOM);
+          this.drawerMap.setMaxZoom(FeedBetaPage.POST_MAP_MAX_ZOOM);
           this.drawerMap.resize();
-          this.drawerMap.jumpTo({ center: [lng, lat], zoom: 15 });
+          this.drawerMap.jumpTo({ center: [lng, lat], zoom: FeedBetaPage.POST_MAP_ZOOM });
         } else {
           const hostEl = document.createElement('div');
           hostEl.className = 'tm-pooled-map';
@@ -650,9 +659,9 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
             container: hostEl,
             style,
             center: [lng, lat],
-            zoom: 15,
-            minZoom: 3,
-            maxZoom: 19,
+            zoom: FeedBetaPage.POST_MAP_ZOOM,
+            minZoom: FeedBetaPage.POST_MAP_MIN_ZOOM,
+            maxZoom: FeedBetaPage.POST_MAP_MAX_ZOOM,
             attributionControl: { compact: true },
             dragRotate: false,
             pitchWithRotate: false,
