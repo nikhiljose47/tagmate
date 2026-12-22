@@ -13,6 +13,7 @@ const MIGRATIONS = [
   '../migrations/20261220020000_ingest_admin_app_metadata.sql',
   '../migrations/20261221000000_ingest_operations.sql',
   '../migrations/20261222000000_ingest_regions.sql',
+  '../migrations/20261223000000_ingest_daily_log.sql',
 ].map((f) => new URL(f, import.meta.url));
 const A = '00000000-0000-0000-0000-00000000000a'; // admin
 const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
@@ -203,4 +204,14 @@ test('regions are admin-managed; ai_research source starts disabled', async () =
   assert.ok((await as(A, `insert into ingest_regions (key, name, state, items_per_day) values ('x1', 'X', 'X', 500)`)).error, 'per-day cap');
   const [src] = (await as(A, `select enabled, licensed from ingest_sources where key = 'ai_research'`)).rows;
   assert.deepEqual(src, { enabled: false, licensed: false });
+});
+
+test('daily log is admin-only and one row per day+region', async () => {
+  assert.ok((await as(U, `insert into ingest_daily_log (day, region_key) values ('2026-12-23', 'kerala')`)).error);
+  assert.ok(!(await as(A, `insert into ingest_daily_log (day, region_key) values ('2026-12-23', 'kerala')`)).error);
+  const [row] = (await as(A, `select done, done_by from ingest_daily_log where region_key = 'kerala'`)).rows;
+  assert.equal(row.done, true); assert.equal(row.done_by, A);
+  assert.ok((await as(A, `insert into ingest_daily_log (day, region_key) values ('2026-12-23', 'kerala')`)).error, 'unique per day+region');
+  assert.ok(!(await as(A, `insert into ingest_daily_log (day, region_key) values ('2026-12-23', 'kerala') on conflict (day, region_key) do update set done = false`)).error, 'upsert toggles');
+  assert.equal((await as(U, 'select * from ingest_daily_log')).rows?.length ?? 0, 0);
 });
