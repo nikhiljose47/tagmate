@@ -23,7 +23,7 @@ import type {
   Popup as MapLibrePopup,
 } from 'maplibre-gl';
 import type { Feature, Point } from 'geojson';
-import { Tag } from '../../../../core/models/tag.model';
+import { Tag, hasGeo } from '../../../../core/models/tag.model';
 import { MAP_PERF_OPTIONS } from '../../../../core/map/map-defaults';
 import { MapStyleService } from '../../../../core/map/map-style.service';
 import { AppRoute } from '../../../../core/enums/route.enum';
@@ -690,6 +690,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     const target = post ?? this.neighborhoodPosts()[0];
     if (!target) return;
 
+    if (target.lat === null || target.lng === null) return;
     this.shared.updateCoordinates(target.lat, target.lng);
     this.shared.updateText(target.hoodId || this.name);
     void this.router.navigate([AppRoute.Hood]);
@@ -745,8 +746,10 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     }
     this.hoodMaplib = (mod.default ?? mod) as typeof import('maplibre-gl');
     const ml = this.hoodMaplib;
-    const centerLat = posts.reduce((s, p) => s + p.lat, 0) / posts.length;
-    const centerLng = posts.reduce((s, p) => s + p.lng, 0) / posts.length;
+    const located = posts.filter(hasGeo);
+    if (!located.length) return;
+    const centerLat = located.reduce((s, p) => s + p.lat, 0) / located.length;
+    const centerLng = located.reduce((s, p) => s + p.lng, 0) / located.length;
 
     this.ngZone.runOutsideAngular(() => {
       this.hoodMap = new ml.Map({
@@ -958,7 +961,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     if (!this.hoodMap) return;
     const source = this.hoodMap.getSource(NBHD_POSTS_SOURCE) as GeoJSONSource | undefined;
     if (!source) return;
-    const posts = this.neighborhoodPosts().filter((p) => p.lat && p.lng);
+    const posts = this.neighborhoodPosts().filter(hasGeo);
     source.setData({
       type: 'FeatureCollection',
       features: posts.map((post) => ({
@@ -971,8 +974,10 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
 
   private fitHoodBounds(posts: Tag[]): void {
     if (!this.hoodMap || posts.length < 2) return;
-    const lngs = posts.map((p) => p.lng);
-    const lats = posts.map((p) => p.lat);
+    const located = posts.filter(hasGeo);
+    if (located.length < 2) return;
+    const lngs = located.map((p) => p.lng);
+    const lats = located.map((p) => p.lat);
     this.hoodMap.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],

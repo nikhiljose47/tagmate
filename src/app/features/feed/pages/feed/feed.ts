@@ -344,6 +344,7 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
   }
 
   protected openMap(post: Tag): void {
+    if (post.lat === null || post.lng === null) return;
     this.shared.updateCoordinates(post.lat, post.lng);
     this.shared.updateText(post.highlight || post.hoodId || 'Selected post');
     void this.router.navigate([AppRoute.Hood]);
@@ -417,6 +418,8 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
     const fallbackLat = this.hood()?.coords?.lat ?? 0;
     const fallbackLng = this.hood()?.coords?.lng ?? 0;
     const [lat, lng] = this.proximityCoords() ?? [fallbackLat, fallbackLng];
+    // Unlocated posts (state/national/online) sort after every located post.
+    if (post.lat === null || post.lng === null) return Number.POSITIVE_INFINITY;
     return Math.pow(post.lat - lat, 2) + Math.pow(post.lng - lng, 2);
   }
 

@@ -175,9 +175,11 @@
           <button type="button" (click)="sharePost(post)" aria-label="Share post">
             <i class="bi bi-send" aria-hidden="true"></i>
           </button>
+          @if (post.lat !== null && post.lng !== null) {
           <button type="button" class="push-right" (click)="openMap(post)" aria-label="Open on map">
             <i class="bi bi-map" aria-hidden="true"></i>
           </button>
+          }
           <button
             type="button"
             [class.active]="social.isSaved(post)"
@@ -283,10 +285,12 @@
           >{{ social.likeCount(post) }} likes / {{ social.commentCount(post) }} comments</strong
         >
       </div>
-      <div>
-        <span>Coordinates</span>
-        <strong>{{ post.lat | number: '1.4-4' }}, {{ post.lng | number: '1.4-4' }}</strong>
-      </div>
+      @if (post.lat !== null && post.lng !== null) {
+        <div>
+          <span>Coordinates</span>
+          <strong>{{ post.lat | number: '1.4-4' }}, {{ post.lng | number: '1.4-4' }}</strong>
+        </div>
+      }
     </section>
 
     <section class="ai-summary">

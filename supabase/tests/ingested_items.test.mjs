@@ -16,6 +16,7 @@ const MIGRATIONS = [
   '../migrations/20261223000000_ingest_daily_log.sql',
   '../migrations/20261224000000_cleanup_expired_content.sql',
   '../migrations/20261225000000_retention_exempt_users.sql',
+  '../migrations/20261226000000_ingest_production_foundation.sql',
 ].map((f) => new URL(f, import.meta.url));
 const A = '00000000-0000-0000-0000-00000000000a'; // admin
 const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
@@ -25,15 +26,17 @@ let db;
 before(async () => {
   db = new PGlite();
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role;
     create schema auth;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     create function auth.jwt() returns jsonb language sql stable as
       $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
-    grant usage on schema auth to anon, authenticated;
-    grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
+    create function auth.role() returns text language sql stable as
+      $$ select auth.jwt()->>'role' $$;
+    grant usage on schema auth to anon, authenticated, service_role;
+    grant execute on function auth.uid(), auth.jwt(), auth.role() to anon, authenticated, service_role;
     create table public.tags(
       id uuid primary key default gen_random_uuid(), user_id text not null, username text not null,
       highlight text not null, title text, tag text not null, lat double precision not null,
@@ -44,6 +47,7 @@ before(async () => {
     grant usage on schema public to anon, authenticated;
     insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
   for (const m of MIGRATIONS) await db.exec(fs.readFileSync(m, 'utf8'));
+  await db.exec(`insert into ingest_sources (key, name, kind, licensed, rights_state, license) values ('test_feed', 'Test feed', 'automatic', true, 'enabled', 'test');`);
   await db.exec(`
     insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook');`);
 });
@@ -71,7 +75,7 @@ const N = { title: 'Jazz night', tag: 'event', lat: 12.97, lng: 77.59, expires_i
   state: 'Karnataka', country: 'India', hood_id: 'Indiranagar, Bengaluru, Karnataka, 560038, India' };
 function item(ext, normalized = N, expiresAt = null) {
   return `insert into ingested_items (source, external_id, source_url, normalized, attribution, license, expires_at)
-    values ('blr_today', '${ext}', 'https://blr.today/e/${ext}', '${JSON.stringify(normalized).replace(/'/g, "''")}'::jsonb,
+    values ('test_feed', '${ext}', 'https://blr.today/e/${ext}', '${JSON.stringify(normalized).replace(/'/g, "''")}'::jsonb,
     'BLR Today', 'ODbL', ${expiresAt ? `'${expiresAt}'` : 'null'}) returning id`;
 }
 async function newItem(ext, normalized, expiresAt) {
@@ -118,7 +122,7 @@ test('approval atomically creates a tag owned by the system account', async () =
   assert.equal(tag.country, 'India');
   assert.equal(tag.hood_id, N.hood_id);
   assert.equal(tag.template_data.ingest.approved_by, A);
-  assert.equal(tag.template_data.ingest.source, 'blr_today');
+  assert.equal(tag.template_data.ingest.source, 'test_feed');
   const [it] = (await db.query(`select * from ingested_items where id = '${id}'`)).rows;
   assert.equal(it.review_status, 'approved');
   assert.equal(it.reviewed_by, A);
@@ -255,4 +259,25 @@ test('cleanup never deletes posts of exempt users', async () => {
   assert.equal(r.user_posts, 1);
   assert.deepEqual((await db.query('select title from tags')).rows.map((x) => x.title), ['exempt-old']);
   assert.equal((await as(A, 'select * from retention_exempt_users')).error?.includes('permission denied'), true, 'not readable by app users');
+});
+
+test('auto publish: service role only, policy-gated, no legacy backfill; audit + calendar', async () => {
+  await db.exec(`update ingest_sources set kind = 'automatic', licensed = true, rights_state = 'enabled' where key = 'test_feed'`);
+  const [{ id: legacy }] = (await db.query(item('auto-legacy', { ...N, title: 'legacy' }))).rows;
+  await db.exec(`update ingested_items set permission_state = 'source_licence', collected_at = now() - interval '1 day', updated_at = now() - interval '1 day' where id = '${legacy}'`);
+  await db.exec(`update ingest_sources set approval_mode = 'auto', allowed_tags = '{event}' where key = 'test_feed'`);
+  const [{ id }] = (await db.query(item('auto-new', { ...N, title: 'auto new', lat: 10.1 }))).rows;
+  await db.exec(`update ingested_items set permission_state = 'source_licence' where id = '${id}'`);
+  assert.match((await as(A, `select auto_publish_ingested_item('${id}')`)).error, /permission denied|not authorized/);
+  const svc = async (sql) => { await db.exec(`select set_config('request.jwt.claims', '{"role":"service_role"}', false); set role service_role;`); try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); } };
+  assert.equal((await svc(`select auto_publish_ingested_item('${legacy}') as t`))[0].t, null, 'legacy pending not auto-published');
+  assert.ok((await svc(`select auto_publish_ingested_item('${id}') as t`))[0].t);
+  const [ev] = (await db.query(`select * from ingest_publication_events where item_id = '${id}'`)).rows;
+  assert.equal(ev.method, 'auto'); assert.equal(ev.action, 'published'); assert.equal(ev.actor, null);
+  const m = (await as(A, `select * from admin_calendar_month(current_date) where auto_published > 0`)).rows;
+  assert.equal(m.length, 1);
+  assert.match((await as(U, `select * from admin_calendar_month(current_date)`)).error, /not authorized/);
+  assert.equal((await as(A, `select withdraw_ingested_item('${id}', 'test')`)).error, undefined);
+  await db.exec(`update ingest_sources set rights_state = 'pending_permission', approval_mode = 'manual' where key = 'test_feed'`);
+  assert.match((await as(A, `select approve_ingested_item('${legacy}')`)).error, /rights not confirmed/);
 });

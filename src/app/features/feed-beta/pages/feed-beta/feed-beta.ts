@@ -543,7 +543,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return this.drawerMapElement?.nativeElement ?? null;
   }
 
-  protected hasCoordinates(post: Tag): boolean {
+  protected hasCoordinates(post: Tag): post is Tag & { lat: number; lng: number } {
     return Number.isFinite(post.lat) && Number.isFinite(post.lng);
   }
 
@@ -589,7 +589,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   private async renderDrawerMap(slide: BetaSlide): Promise<void> {
     const container = await this.waitForDrawerElement();
     const { lat, lng } = slide.post;
-    if (!container || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (!container || lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
     if (this.drawerMap) {
       this.drawerMap.easeTo({ center: [lng, lat], zoom: 15, duration: 350 });
@@ -1159,7 +1159,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     // Fallback for legacy posts written before the country column was populated.
     // Four numeric comparisons per post — negligible; runs inside the existing
     // slides() computed, no new reactive graph work.
-    if (!post || !Number.isFinite(post.lat) || !Number.isFinite(post.lng)) return '';
+    if (!post || post.lat === null || post.lng === null || !Number.isFinite(post.lat) || !Number.isFinite(post.lng)) return '';
     if (post.lat >= 6 && post.lat <= 38 && post.lng >= 68 && post.lng <= 98) return 'India';
     if (post.lat >= 24 && post.lat <= 50 && post.lng >= -125 && post.lng <= -66) {
       return 'United States';
@@ -1196,7 +1196,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
    */
   private mapTilesFor(post: Tag): readonly MapTile[] {
     const { lat, lng } = post;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
     if (lat <= -85 || lat >= 85) return [];
 
     const scale = 2 ** MAP_ZOOM;

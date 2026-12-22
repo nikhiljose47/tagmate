@@ -41,9 +41,9 @@ describe('POST /api/admin/ingest', () => {
     assert.equal((await onRequestPost({ request: req({ source: 'blr_today' }, ''), env })).status, 403);
   });
 
-  test('refuses sources without an adapter (Cuelinks) or not licensed', async () => {
+  test('refuses sources without an adapter (Jooble) or not licensed', async () => {
     mockFetch();
-    assert.equal((await onRequestPost({ request: req({ source: 'cuelinks' }), env })).status, 400);
+    assert.equal((await onRequestPost({ request: req({ source: 'jooble' }), env })).status, 400);
     mockFetch({ source: { enabled: true, licensed: false } });
     assert.equal((await onRequestPost({ request: req({ source: 'blr_today' }), env })).status, 409);
   });
@@ -56,7 +56,7 @@ describe('POST /api/admin/ingest', () => {
     assert.deepEqual(await res.json(), { runId: 'run-1' });
     const gh = calls.find((c) => c.u.includes('api.github.com'));
     assert.match(gh.u, /repos\/o\/r\/actions\/workflows\/ingest\.yml\/dispatches/);
-    assert.deepEqual(JSON.parse(gh.init.body).inputs, { mode: 'write', run_id: 'run-1' });
+    assert.deepEqual(JSON.parse(gh.init.body).inputs, { mode: 'write', run_id: 'run-1', source: 'blr_today' });
     const runInsert = calls.find((c) => c.u.includes('ingest_runs') && c.init.method === 'POST');
     assert.equal(JSON.parse(runInsert.init.body).requested_by, 'admin-1');
   });

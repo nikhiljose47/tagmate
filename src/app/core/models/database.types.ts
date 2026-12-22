@@ -60,8 +60,8 @@ export interface Database {
           username: string;
           highlight: string;
           tag: string;
-          lat: number;
-          lng: number;
+          lat: number | null;
+          lng: number | null;
           expires_in: number;
           created_at: string;
           hood_id: string | null;

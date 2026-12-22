@@ -76,8 +76,21 @@ export async function fetchWithRetry(url, init = {}, { retries = 3, timeoutMs = 
   throw lastError;
 }
 
+/** Foundation (20261226) columns; only sent when the adapter supplied them. */
+function provenance(item, runId) {
+  const p = {};
+  if (item.permissionState) p.permission_state = item.permissionState;
+  if (item.areaKey) p.area_key = item.areaKey;
+  if (item.regionScope) p.region_scope = item.regionScope;
+  if (item.locationPrecision) p.location_precision = item.locationPrecision;
+  if (item.sourcePublishedAt) p.source_published_at = item.sourcePublishedAt;
+  if (item.sourceUpdatedAt) p.source_updated_at = item.sourceUpdatedAt;
+  if (runId) p.run_id = runId;
+  return p;
+}
+
 /** Validate, dedupe and (unless dryRun) insert as pending. Returns per-run counts. */
-export async function ingest(items, { env, dryRun = true, now = new Date(), log = console.log } = {}) {
+export async function ingest(items, { env, dryRun = true, now = new Date(), log = console.log, runId = null } = {}) {
   const counts = { fetched: 0, valid: 0, rejected: 0, duplicate: 0, inserted: 0, expired: 0, errors: 0 };
   const seen = new Set();
   const rows = [];
@@ -98,9 +111,11 @@ export async function ingest(items, { env, dryRun = true, now = new Date(), log 
       normalized: item.normalized,
       attribution: item.attribution ?? null,
       license: item.license ?? null,
+      ...provenance(item, runId),
     });
   }
-  if (dryRun || rows.length === 0) return { counts, rows };
+  const insertedIds = [];
+  if (dryRun || rows.length === 0) return { counts, rows, insertedIds };
 
   for (let i = 0; i < rows.length; i += 100) {
     const batch = rows.slice(i, i + 100);
@@ -120,7 +135,9 @@ export async function ingest(items, { env, dryRun = true, now = new Date(), log 
         },
       );
       if (!res.ok) throw new Error(`insert HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      const inserted = (await res.json()).length;
+      const insertedRows = await res.json();
+      const inserted = insertedRows.length;
+      for (const r of insertedRows) if (r.id) insertedIds.push(r.id);
       counts.inserted += inserted;
       counts.duplicate += batch.length - inserted;
     } catch (e) {
@@ -128,5 +145,5 @@ export async function ingest(items, { env, dryRun = true, now = new Date(), log 
       log('insert error', e.message);
     }
   }
-  return { counts, rows };
+  return { counts, rows, insertedIds };
 }
