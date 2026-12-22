@@ -1,0 +1,60 @@
+name: ai-research
+
+# Daily AI research (Claude + web search) for every enabled region in
+# public.ingest_regions → ingested_items (pending review only).
+# Runs from the admin "Fetch latest content" button (workflow_dispatch) and,
+# once vars.RESEARCH_SCHEDULE_ENABLED == 'true', every morning.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run or write'
+        default: dry-run
+        type: choice
+        options: [dry-run, write]
+      run_id:
+        description: 'ingest_runs id (set by the admin Fetch button)'
+        required: false
+        default: ''
+      region:
+        description: 'only this region key (optional)'
+        required: false
+        default: ''
+  schedule:
+    - cron: '0 1 * * *' # 06:30 IST daily; inert unless vars.RESEARCH_SCHEDULE_ENABLED == 'true'
+
+concurrency:
+  group: ingest-ai-research
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: github.event_name == 'workflow_dispatch' || vars.RESEARCH_SCHEDULE_ENABLED == 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Installed for this job only: keeps package.json / the Pages build untouched.
+      - name: Install Anthropic SDK
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @anthropic-ai/sdk@1.24.0
+      - name: Research regions
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INGEST_AI_RESEARCH_ENABLED: ${{ vars.INGEST_AI_RESEARCH_ENABLED }}
+          MAX_RUN_USD: ${{ vars.RESEARCH_MAX_RUN_USD || '3' }}
+          RUN_ID: ${{ inputs.run_id }}
+          REGION: ${{ inputs.region }}
+          MODE: ${{ (inputs.mode == 'write' || github.event_name == 'schedule') && '--write' || '' }}
+        run: |
+          set -- $MODE
+          [ -n "$RUN_ID" ] && set -- "$@" --run-id "$RUN_ID"
+          [ -n "$REGION" ] && set -- "$@" --region "$REGION"
+          node scripts/ingest/research.mjs "$@"

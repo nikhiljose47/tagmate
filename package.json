@@ -11,7 +11,7 @@
     "test:coverage": "ng test --watch=false --browsers=ChromeHeadlessNoGpu --code-coverage",
     "test:functions": "node scripts/run-functions-tests.mjs",
     "test:db": "node --test supabase/tests/ingested_items.test.mjs",
-    "test:ingest": "node --test scripts/ingest/ingest.test.mjs",
+    "test:ingest": "node --test scripts/ingest/ingest.test.mjs scripts/ingest/ai-research.test.mjs",
     "ingest:dry-run": "node scripts/ingest/run.mjs blr_today",
     "lint": "eslint \"src/**/*.{ts,html}\" \"functions/**/*.js\" \"e2e/**/*.ts\"",
     "format": "prettier --write \"src/**/*.{ts,html,scss}\" \"functions/**/*.js\" \"*.{json,md}\" \".github/**/*.yml\"",

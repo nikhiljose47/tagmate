@@ -66,6 +66,15 @@ If the app keeps a `users`/profile row per account, create one for the system ac
 - **Review**: per-item *Preview & edit* shows the post as it will look in Todbook. Bulk *Approve selected* only allows items opened in this session that pass validation; each is still approved through `approve_ingested_item()`.
 - `approve_ingested_item()` now also copies `normalized.images` (https only, max 4, requires `license`) and refuses a duplicate of a live published post (same source URL, or same title within ~100 m).
 
+## Regions and daily AI research (20261222 migration)
+
+- `public.ingest_regions` (admin-only RLS): one row per target region (`name`, `state`, `cities`, `items_per_day`, `enabled`). Seeded: Bengaluru, Delhi NCR, Haryana, Kerala. **Adding a state = adding a row in the admin Regions tab**; no code change.
+- `scripts/ingest/sources/ai-research.mjs` + `scripts/ingest/research.mjs`: for each enabled region, Claude (`claude-opus-5-5`, effort `medium`, server-side fallbacks `default`) uses `web_search_20260209` (max 8 searches, `user_location` = region state) and returns a JSON array. `pause_turn` is resumed (max 4). Rows are sanitized/validated with the shared contract, geocoded with OSM Nominatim (1 req/s), deduped by stable id (sha256 of source URL + title) and against the region's recent URLs, then inserted as `source = ai_research` **pending** items. Nothing is published without admin approval.
+- Cost guard: run stops starting new regions once the estimate reaches `MAX_RUN_USD` (repo variable `RESEARCH_MAX_RUN_USD`, default 3). Each run's counts include `usd` and are shown in the admin run table.
+- Workflow `.github/workflows/research.yml`: manual dispatch (admin "Fetch latest content" with source *AI research*) or daily 06:30 IST when `RESEARCH_SCHEDULE_ENABLED=true`. The SDK (`@anthropic-ai/sdk`) is installed inside the job only; package.json is unchanged.
+- Enable: GitHub secret `ANTHROPIC_API_KEY`, variable `INGEST_AI_RESEARCH_ENABLED=true`; admin Sources → *AI research (daily)* → Licensed + Enabled. Try `mode=dry-run` first from the Actions tab.
+- Manual fallback: admin Regions tab → *Manual research prompt* (generated from enabled regions) → any AI assistant → paste JSON into *+ Add content → Import many*.
+
 ## Ingestion runner
 
 ```sh
@@ -102,7 +111,7 @@ Safety: 50 MB download cap, 30–120 s timeouts, 3 bounded retries, workflow `co
 ## Deployment checklist (owner)
 
 - [ ] Accept BLR Today ODbL share-alike (or keep disabled).
-- [ ] Apply the `20261220*` and `20261221*` migrations to staging; run admin flow end-to-end; then production.
+- [ ] Apply the `20261220*`, `20261221*` and `20261222*` migrations to staging; run admin flow end-to-end; then production.
 - [ ] Create a dedicated Todbook system account + `ingest_config` row (deferred to staging); set `app_metadata.role = 'admin'` for admins.
 - [ ] Set GitHub secrets/variable; run workflow in `dry-run`, then `write`.
 - [ ] Uncomment the cron schedule.
