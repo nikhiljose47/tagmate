@@ -15,6 +15,7 @@ const MIGRATIONS = [
   '../migrations/20261222000000_ingest_regions.sql',
   '../migrations/20261223000000_ingest_daily_log.sql',
   '../migrations/20261224000000_cleanup_expired_content.sql',
+  '../migrations/20261225000000_retention_exempt_users.sql',
 ].map((f) => new URL(f, import.meta.url));
 const A = '00000000-0000-0000-0000-00000000000a'; // admin
 const U = '00000000-0000-0000-0000-00000000000b'; // ordinary user
@@ -241,4 +242,17 @@ test('cleanup deletes expired posts per retention policy', async () => {
   const it = (await db.query(`select review_status, tag_id from ingested_items where id = '${linked.id}'`)).rows[0];
   assert.equal(it.review_status, 'approved'); assert.equal(it.tag_id, null, 'approved record kept, link cleared');
   assert.equal((await db.query(`select count(*)::int c from ingested_items where external_id in ('old-rej','new-rej')`)).rows[0].c, 1);
+});
+
+test('cleanup never deletes posts of exempt users', async () => {
+  await db.exec(`delete from tags; delete from retention_exempt_users;
+    insert into retention_exempt_users (user_id, note) values ('${U}', 'keep');`);
+  const ins = (user, title) => db.query(`insert into tags (user_id, username, highlight, title, tag, lat, lng, expires_in, created_at, images)
+    values ('${user}', 'x', 'h', '${title}', 'event', 1, 1, 60, now() - interval '400 days', '{}')`);
+  await ins(U, 'exempt-old');
+  await ins(A, 'normal-old');
+  const r = (await db.query('select public.cleanup_expired_content() as r')).rows[0].r;
+  assert.equal(r.user_posts, 1);
+  assert.deepEqual((await db.query('select title from tags')).rows.map((x) => x.title), ['exempt-old']);
+  assert.equal((await as(A, 'select * from retention_exempt_users')).error?.includes('permission denied'), true, 'not readable by app users');
 });
