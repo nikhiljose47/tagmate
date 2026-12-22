@@ -421,9 +421,22 @@ export class PostDetailPage implements OnInit {
     this.social.sendMessage(post, text);
   }
 
+  /** Attribution for imported (licensed/official) posts; null for ordinary user posts. Links are https-only. */
+  protected ingestSource(post: Tag): { text: string; url: string | null } | null {
+    const ing = post.templateData?.['ingest'] as
+      | { attribution?: unknown; source_url?: unknown }
+      | undefined;
+    if (!ing || typeof ing !== 'object' || typeof ing.attribution !== 'string') return null;
+    const url =
+      typeof ing.source_url === 'string' && ing.source_url.startsWith('https://')
+        ? ing.source_url
+        : null;
+    return { text: ing.attribution.slice(0, 300), url };
+  }
+
   protected openMap(): void {
     const post = this.post();
-    if (!post) return;
+    if (!post || post.lat === null || post.lng === null) return;
     this.shared.updateCoordinates(post.lat, post.lng);
     this.shared.updateText(post.highlight || post.hoodId || 'Selected post');
     void this.router.navigate([AppRoute.Hood]);
@@ -431,7 +444,7 @@ export class PostDetailPage implements OnInit {
 
   protected openDirections(mode: 'driving' | 'walking'): void {
     const post = this.post();
-    if (!post || typeof window === 'undefined') return;
+    if (!post || post.lat === null || post.lng === null || typeof window === 'undefined') return;
     const profile = mode === 'walking' ? 'foot' : 'car';
     const url = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_${profile}&route=;${post.lat},${post.lng}`;
     window.open(url, '_blank', 'noopener,noreferrer');

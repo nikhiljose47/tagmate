@@ -17,8 +17,8 @@ export interface TagRow {
   product_link?: string | null;
   user_id: string;
   highlight: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   expires_in: number;
   tag: string;
   created_at: string;

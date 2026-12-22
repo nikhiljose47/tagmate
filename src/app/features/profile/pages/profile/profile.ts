@@ -970,7 +970,7 @@ export class ProfilePage implements OnInit {
    * re-uploadable local files) — the owner re-attaches them if needed.
    */
   private prefillFromPost(tag: Tag, resumeStep: 'details' | 'preview'): void {
-    this.shared.updateCoordinates(tag.lat, tag.lng);
+    if (tag.lat !== null && tag.lng !== null) this.shared.updateCoordinates(tag.lat, tag.lng);
     this.shared.updateText(tag.hoodId || tag.highlight || 'Selected post');
     this.shared.updateRegion(tag.state ?? '', tag.country ?? '');
     this.shared.locationType.set(tag.locationType ?? 'pinpoint');
@@ -1006,6 +1006,7 @@ export class ProfilePage implements OnInit {
   }
 
   viewOnMap(tag: Tag): void {
+    if (tag.lat === null || tag.lng === null) return; // no genuine position: nothing to show on the map
     this.shared.updateCoordinates(tag.lat, tag.lng);
     this.shared.updateText(tag.highlight || tag.hoodId || 'Selected post');
     void this.router.navigate([AppRoute.Hood]);

@@ -12,8 +12,12 @@
 import { isRateLimited, json, readJson } from '../auth/_shared.js';
 import { serviceRoleRest } from '../integrations/_shared.js';
 
-// Sources with an automatic adapter → workflow file. Cuelinks: none until authorized.
-const ADAPTERS = { blr_today: 'ingest.yml', ai_research: 'research.yml' };
+// Sources with an automatic adapter → workflow file. Each source is still gated by its own
+// ingest_sources row (enabled + licensed), so an unauthorized source (e.g. cuelinks) just refuses.
+const ADAPTERS = {
+  blr_today: 'ingest.yml', techsnap: 'ingest.yml', kerala_psc: 'ingest.yml', kerala_iprd: 'ingest.yml', cuelinks: 'ingest.yml',
+  ai_research: 'research.yml',
+};
 
 function cors(env, response) {
   if (env.ADMIN_ORIGIN) {
@@ -83,7 +87,7 @@ export async function onRequestPost({ request, env }) {
       'User-Agent': 'todbook-admin',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ ref: env.GITHUB_REF || 'main', inputs: { mode: 'write', run_id: run.id } }),
+    body: JSON.stringify({ ref: env.GITHUB_REF || 'main', inputs: workflow === 'ingest.yml' ? { mode: 'write', run_id: run.id, source } : { mode: 'write', run_id: run.id } }),
   });
   if (!gh.ok) {
     const error = `Workflow dispatch failed (HTTP ${gh.status}).`;

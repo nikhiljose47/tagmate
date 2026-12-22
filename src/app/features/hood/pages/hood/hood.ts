@@ -1134,7 +1134,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     return {
       type: 'FeatureCollection',
       features: posts
-        .filter((p) => this.isValidCoordinate(p.lat, p.lng))
+        .filter((p): p is typeof p & { lat: number; lng: number } => this.isValidCoordinate(p.lat, p.lng))
         .map((p, i) => ({
           type: 'Feature',
           properties: {
@@ -1282,6 +1282,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     if (!this.countryMode()) return true;
     const selected = this.hood().country || 'India';
     if (post.country) return post.country.toLowerCase() === selected.toLowerCase();
+    // No position and no stated country: cannot be placed in a country, keep it visible in lists.
+    if (post.lat === null || post.lng === null) return true;
     return this.isInCountryBounds(post.lat, post.lng, selected);
   }
 
@@ -1295,7 +1297,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
   private postIsInsideViewport(post: Tag): boolean {
     const b = this.map?.getBounds();
-    if (!b) return false;
+    if (!b || post.lat === null || post.lng === null) return false;
     return (
       post.lng >= b.getWest() &&
       post.lng <= b.getEast() &&
@@ -1439,7 +1441,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     }
   }
 
-  private isValidCoordinate(lat: number, lng: number): boolean {
+  private isValidCoordinate(lat: number | null, lng: number | null): boolean {
+    if (lat === null || lng === null) return false;
     return (
       Number.isFinite(lat) &&
       Number.isFinite(lng) &&

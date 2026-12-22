@@ -1,3 +1,10 @@
+/** True when the post has a genuine map position (ingested state/national/online posts may not). */
+export function hasGeo<T extends { lat: number | null; lng: number | null }>(
+  p: T,
+): p is T & { lat: number; lng: number } {
+  return Number.isFinite(p.lat) && Number.isFinite(p.lng);
+}
+
 export interface Tag {
   id?: string;
   username: string;
@@ -24,8 +31,8 @@ export interface Tag {
   productLink?: string;
   userId: string;
   highlight: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   expiresIn: number;
   tag: string;
   createdAt: string;

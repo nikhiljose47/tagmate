@@ -158,6 +158,8 @@ export class InMemoryTagRepository implements ITagRepository {
       map((all) =>
         all.filter(
           (t) =>
+            t.lng !== null &&
+            t.lat !== null &&
             t.lng >= box.minLng &&
             t.lng <= box.maxLng &&
             t.lat >= box.minLat &&

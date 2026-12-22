@@ -455,7 +455,7 @@ export class PostPage implements OnDestroy {
       }
     }
 
-    if (Number.isFinite(post.lat) && Number.isFinite(post.lng) && (post.lat || post.lng)) {
+    if (post.lat !== null && post.lng !== null && Number.isFinite(post.lat) && Number.isFinite(post.lng) && (post.lat || post.lng)) {
       this.shared.updateCoordinates(post.lat, post.lng);
     }
     if (post.hoodId) this.shared.updateText(post.hoodId);

@@ -108,9 +108,11 @@
           <button type="button" (click)="sharePost()" aria-label="Share post">
             <i class="bi bi-send" aria-hidden="true"></i>
           </button>
+          @if (post.lat !== null && post.lng !== null) {
           <button type="button" class="push-right" (click)="openMap()" aria-label="Open on map">
             <i class="bi bi-map" aria-hidden="true"></i>
           </button>
+          }
           @if (post.userId !== platform.myUid() && !platform.isBlocked(post.userId)) {
           <button
             type="button"
@@ -194,6 +196,17 @@
           >
           <span class="post-body">{{ post.highlight || 'Untitled post' }}</span>
         </p>
+        } @if (ingestSource(post); as src) {
+        <p class="post-source">
+          <small
+            >Source:
+            @if (src.url) {
+            <a [href]="src.url" target="_blank" rel="noopener noreferrer">{{ src.text }}</a>
+            } @else {
+            {{ src.text }}
+            }</small
+          >
+        </p>
         } @if (post.pollOptions?.length) {
         <div class="poll-container mt-3 mb-2 flex flex-col gap-2">
           @for (opt of post.pollOptions; track $index) { @let voted = hasVotedPoll($index); @let pct
@@ -229,6 +242,7 @@
         </div>
         }
 
+        @if (post.lat !== null && post.lng !== null) {
         <div class="directions-row">
           <button type="button" (click)="openDirections('walking')">
             <i class="bi bi-person-walking"></i> Walk
@@ -237,6 +251,7 @@
             <i class="bi bi-car-front"></i> Drive
           </button>
         </div>
+        }
 
         @if (showMessageBox()) {
         <form class="message-form" (ngSubmit)="sendMessage()">

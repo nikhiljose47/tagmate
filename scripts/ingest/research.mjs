@@ -50,7 +50,7 @@ async function report(patch) {
 // OSM Nominatim: max 1 request/second, identify the app.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function geocode(q) {
-  await sleep(1100);
+  await sleep(15500); // Nominatim policy: scheduled scripts <= 4 requests/minute
   const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`, {
     headers: { 'User-Agent': 'TodbookIngest/1.0 (content review pipeline)' },
   });
