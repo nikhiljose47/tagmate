@@ -34,7 +34,7 @@ before(async () => {
     grant usage on schema auth to anon, authenticated;
     grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
     create table public.tags(
-      id uuid primary key default gen_random_uuid(), user_id uuid not null, username text not null,
+      id uuid primary key default gen_random_uuid(), user_id text not null, username text not null,
       highlight text not null, title text, tag text not null, lat double precision not null,
       lng double precision not null, expires_in integer not null, created_at timestamptz not null,
       images text[] not null, event_start timestamptz, event_end timestamptz, product_link text,

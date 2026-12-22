@@ -35,13 +35,13 @@ begin
 
   if v_system is not null then
     delete from public.tags
-      where user_id = v_system
+      where user_id::text = v_system::text
         and created_at + make_interval(mins => expires_in) + p_system_grace < now();
     get diagnostics v_system_posts = row_count;
   end if;
 
   delete from public.tags
-    where user_id is distinct from v_system
+    where user_id::text is distinct from v_system::text
       and created_at + make_interval(mins => expires_in) + p_user_grace < now();
   get diagnostics v_user_posts = row_count;
 
