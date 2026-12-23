@@ -615,12 +615,22 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected retryMap(slide: FeedSlide): void {
+    // Discard the failed map rather than pooling it, so the retry starts clean.
+    const failedMap = this.drawerMap;
     this.destroyDrawerMap();
+    if (failedMap) {
+      this.mapPool.take(HomePage.MAP_POOL_KEY);
+      failedMap.remove();
+    }
     this.mapState.set('loading');
     void this.renderDrawerMap(slide);
   }
 
-  /** Shows the map once its first view is fully drawn; gives up after a timeout. */
+  /**
+   * Shows the map as soon as its first tile arrives — waiting for `idle` alone
+   * needs every tile, font and icon, which slow mobile connections can't always
+   * finish before the timeout. A map that loads after the timeout still recovers.
+   */
   private trackMapLoad(slide: FeedSlide): void {
     const map = this.drawerMap;
     if (!map) return;
@@ -631,7 +641,16 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       this.ngZone.run(() => this.mapState.set(state));
     };
     this.mapLoadTimer = setTimeout(() => settle('error'), HomePage.POST_MAP_TIMEOUT_MS);
-    map.once('idle', () => settle('ready'));
+    const onReady = () => {
+      map.off('sourcedata', onSourceData);
+      map.off('idle', onReady);
+      settle('ready');
+    };
+    const onSourceData = (event: { tile?: unknown }) => {
+      if (event.tile) onReady();
+    };
+    map.on('sourcedata', onSourceData);
+    map.on('idle', onReady);
   }
 
   /** Google Maps link — opens the Maps app on mobile and the website on desktop. */

@@ -670,7 +670,7 @@
           </div>
           } @else {
           <div class="field-group">
-            <label class="field-label">Birthday</label>
+            <label class="field-label">Birthday <span class="required">*</span></label>
             <div class="birthday-row">
               <app-dropdown
                 [options]="monthOptions"
@@ -694,6 +694,9 @@
                 placeholder="Year"
               ></app-dropdown>
             </div>
+            @if (!birthMonth() || !birthDay() || !birthYear()) {
+            <span class="field-hint">Select month, day and year to continue.</span>
+            }
           </div>
           }
 
@@ -758,6 +761,8 @@
               </button>
             </div>
             <span class="field-hint">You can change this once every 30 days.</span>
+            } @else {
+            <span class="field-hint">Search, then pick a location from the list to continue.</span>
             }
           </div>
 

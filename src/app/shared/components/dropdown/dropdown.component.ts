@@ -21,6 +21,8 @@ export interface DropdownOption {
   label: string;
   value: string;
   disabled?: boolean;
+  /** Shown with a lock badge; can't be selected — tapping it emits `lockedSelect` instead. */
+  lockedLabel?: string;
 }
 
 let nextDropdownId = 0;
@@ -59,6 +61,7 @@ export class DropdownComponent implements ControlValueAccessor, OnDestroy {
     return this._value();
   }
   @Output() readonly valueChange = new EventEmitter<string>();
+  @Output() readonly lockedSelect = new EventEmitter<DropdownOption>();
 
   protected readonly _value = signal<string | null>(null);
   protected readonly open = signal(false);
@@ -133,6 +136,11 @@ export class DropdownComponent implements ControlValueAccessor, OnDestroy {
 
   select(option: DropdownOption): void {
     if (option.disabled) return;
+    if (option.lockedLabel) {
+      this.close();
+      this.lockedSelect.emit(option);
+      return;
+    }
     this._value.set(option.value);
     this.close();
     this.valueChange.emit(option.value);

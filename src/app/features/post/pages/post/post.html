@@ -347,7 +347,7 @@
       </div>
       } @if (!isHotNow() && postType() === 'business') {
       <div class="quick-expiry">
-        <span class="field-title">Visible for</span>
+        <span class="field-title">Post expires after</span>
         <div class="quick-expiry-chips">
           @for (option of quickExpiryOptions; track option.value) {
           <button
@@ -369,9 +369,11 @@
           [options]="expiryDropdownOptions"
           [value]="formData.expiresIn + ''"
           (valueChange)="onExpiryChange($event)"
-          aria-label="Custom post lifetime"
+          (lockedSelect)="onLockedExpiry($event)"
+          aria-label="Custom post expiry time"
         ></app-dropdown>
         }
+        <p class="expiry-note">Your post disappears automatically after this time.</p>
       </div>
       }
 
@@ -389,12 +391,14 @@
           @if (!isHotNow() && postType() === 'personal') {
           <div class="expiry-pill expiry-pill--dropdown">
             <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <span>Expires in</span>
             <app-dropdown
               [compact]="true"
               [options]="expiryDropdownOptions"
               [value]="formData.expiresIn + ''"
               (valueChange)="onExpiryChange($event)"
-              aria-label="Post lifetime"
+              (lockedSelect)="onLockedExpiry($event)"
+              aria-label="Post expiry time"
             ></app-dropdown>
           </div>
           }
@@ -410,12 +414,17 @@
             Save draft
           </button>
           }
-          <button type="button" class="post-btn" (click)="openPreview(f)">
+          <button type="button" class="post-btn step-action-btn" (click)="openPreview(f)">
             <i class="bi bi-geo-alt" aria-hidden="true"></i> Where?
             <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </button>
         </div>
       </div>
+      @if (!isHotNow() && postType() === 'personal') {
+      <p class="expiry-note expiry-note--foot">
+        Your post disappears automatically after the time you choose.
+      </p>
+      }
     </section>
     }
 
@@ -504,8 +513,8 @@
           }
           <div class="preview-meta">
             <span
-              ><i class="bi bi-clock"></i> {{ isHotNow() ? '2 hours' : (formData.expiresIn / 60 |
-              number: '1.0-1') + ' hours' }}</span
+              ><i class="bi bi-clock"></i> Expires in {{ isHotNow() ? '2 hours' :
+              (formData.expiresIn / 60 | number: '1.0-1') + ' hours' }}</span
             >
             @if (formData.isEvent) {
             <span><i class="bi bi-calendar-event"></i> Event</span>
@@ -603,7 +612,7 @@
         </button>
         <button
           type="button"
-          class="post-btn publish-btn"
+          class="post-btn publish-btn step-action-btn"
           [disabled]="isSubmitting()"
           (click)="publishNow()"
         >
@@ -627,7 +636,11 @@
       </div>
       } } } @else {
       <div class="preview-actions">
-        <button type="submit" class="post-btn publish-btn" [disabled]="isSubmitting()">
+        <button
+          type="submit"
+          class="post-btn publish-btn step-action-btn"
+          [disabled]="isSubmitting()"
+        >
           @if (isSubmitting()) {
           <span class="post-spinner"></span> Publishing } @else {
           <i class="bi bi-send-fill"></i> Post }

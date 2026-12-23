@@ -37,15 +37,26 @@ export class MapStyleService {
   /** The optimized Liberty style, fetched once and reused for every map. */
   getLibertyStyle(): Promise<StyleSpecification> {
     if (!this.stylePromise) {
-      this.stylePromise = this.loadAndOptimize();
+      this.stylePromise = this.loadAndOptimize().catch((error: unknown) => {
+        // Never cache a failure — one dropped request would break every map
+        // (and every retry) until the page is reloaded.
+        this.stylePromise = null;
+        throw error;
+      });
     }
     return this.stylePromise;
   }
 
+  private async fetchJson<T>(url: string): Promise<T> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Map style request failed (${response.status}): ${url}`);
+    return (await response.json()) as T;
+  }
+
   private async loadAndOptimize(): Promise<StyleSpecification> {
     const [style, tileJson] = await Promise.all([
-      fetch(LIBERTY_STYLE_URL).then((r) => r.json() as Promise<StyleSpecification>),
-      fetch(PLANET_TILEJSON_URL).then((r) => r.json() as Promise<TileJson>),
+      this.fetchJson<StyleSpecification>(LIBERTY_STYLE_URL),
+      this.fetchJson<TileJson>(PLANET_TILEJSON_URL),
     ]);
 
     // Inline the TileJSON directly into the vector source so MapLibre doesn't

@@ -556,19 +556,25 @@ export class PostPage implements OnDestroy {
   });
 
   /** Post lifetime presets â€” `expiresIn` is minutes app-wide (see LifespanPipe). */
-  readonly expiryOptions = [
+  readonly expiryOptions: { label: string; value: number; premium?: boolean }[] = [
     { label: '30 min', value: 30 },
     { label: '2 hours', value: 120 },
     { label: '1 day', value: 1440 },
     { label: '3 days', value: 4320 },
-    { label: '7 days', value: 10080 },
-    { label: '30 days', value: 43200 },
+    { label: '7 days', value: 10080, premium: true },
+    { label: '30 days', value: 43200, premium: true },
   ];
 
   readonly expiryDropdownOptions: DropdownOption[] = this.expiryOptions.map((o) => ({
     label: o.label,
     value: String(o.value),
+    lockedLabel: o.premium ? 'Premium' : undefined,
   }));
+
+  /** UI-only lock — there is no Premium plan or server-side check yet. */
+  onLockedExpiry(option: DropdownOption): void {
+    this.toast.show(`${option.label} needs Premium. Premium is coming soon.`, 'info');
+  }
 
   onExpiryChange(value: string): void {
     this.formData.expiresIn = Number(value);

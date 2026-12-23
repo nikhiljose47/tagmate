@@ -1630,6 +1630,29 @@
   border-radius: 6px;
 }
 
+/* "Where?" (details) and "Post" (preview) share one fixed size. */
+.post-form .step-action-btn {
+  box-sizing: border-box;
+  flex: none;
+  justify-content: center;
+  width: 132px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.expiry-note {
+  margin: 6px 0 0;
+  color: var(--tm-text-secondary);
+  font-size: 12px;
+}
+
+.expiry-note--foot {
+  margin: 0;
+  padding: 0 14px 12px;
+}
+
 @media (max-width: 520px) {
   .composer-head {
     position: sticky;
@@ -1658,11 +1681,7 @@
 
   .foot-right {
     flex: 1;
-  }
-
-  .foot-right .post-btn {
-    flex: 1;
-    justify-content: center;
+    justify-content: flex-end;
   }
 
   .preview-step {

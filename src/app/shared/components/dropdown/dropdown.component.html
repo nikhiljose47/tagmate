@@ -28,12 +28,18 @@
       type="button"
       class="tm-dropdown-option"
       [class.tm-dropdown-option--selected]="option.value === value"
+      [class.tm-dropdown-option--locked]="option.lockedLabel"
       [disabled]="option.disabled"
+      [attr.aria-disabled]="option.lockedLabel ? true : null"
       role="option"
       [attr.aria-selected]="option.value === value"
       (click)="select(option)"
     >
-      {{ option.label }}
+      {{ option.label }} @if (option.lockedLabel) {
+      <span class="tm-dropdown-badge"
+        ><i class="bi bi-lock-fill" aria-hidden="true"></i> {{ option.lockedLabel }}</span
+      >
+      }
     </button>
     }
   </div>
