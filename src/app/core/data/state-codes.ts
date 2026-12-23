@@ -48,7 +48,7 @@ export const INDIAN_STATES: readonly {
   { code: 'RJ', name: 'Rajasthan' },
   { code: 'SK', name: 'Sikkim' },
   { code: 'TN', name: 'Tamil Nadu' },
-  { code: 'TS', name: 'Telangana', aliases: ['TG'] },
+  { code: 'TS', name: 'Telangana', aliases: ['TG', 'Telengana'] },
   { code: 'TR', name: 'Tripura' },
   { code: 'UP', name: 'Uttar Pradesh' },
   { code: 'UK', name: 'Uttarakhand', aliases: ['UT', 'Uttaranchal'] },

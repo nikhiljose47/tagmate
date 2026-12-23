@@ -24,6 +24,7 @@ before(async () => {
     insert into users values ('u','Kerala','India');`);
   await db.exec(sql);
   await db.exec(sql); // re-running is harmless
+  await db.exec(read('../migrations/20261231000000_state_alias_telengana.sql'));
 });
 
 test('existing rows are converted without tripping the home-hood limit', async () => {
@@ -34,6 +35,7 @@ test('existing rows are converted without tripping the home-hood limit', async (
 test('old clients writing the full name are converted, and the limit still works', async () => {
   const r = await db.query(`insert into tags(state, country) values ('New Delhi','India') returning state`);
   assert.equal(r.rows[0].state, 'DL');
+  assert.equal((await db.query(`insert into tags(state, country) values ('Telengana','India') returning state`)).rows[0].state, 'TS');
   await db.query(`update users set home_state = 'Kerala'`);
   await assert.rejects(db.query(`update users set home_state = 'Goa'`), /HOME_HOOD_COOLDOWN/);
 });

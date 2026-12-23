@@ -2,14 +2,18 @@
 // posts without having to scroll the feed.
 import { fetchPosts, isIndexable, SITE_URL } from './_seo.js';
 
-export async function onRequestGet({ env }) {
+export async function onRequest({ env, request }) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+
   let posts = [];
   let maxAge = 3600;
   try {
     const rows = await fetchPosts(
       env,
-      'publish_status=eq.published&order=created_at.desc&limit=1000&select=id,tag,created_at,' +
-        'published_at,updated_at,expires_in,event_start,event_end,current_status',
+      // All columns: naming one the live table lacks makes the whole query fail.
+      'publish_status=eq.published&order=created_at.desc&limit=1000&select=*',
     );
     posts = rows.filter((row) => isIndexable(row));
   } catch (error) {

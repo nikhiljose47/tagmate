@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describePost, isIndexable, structuredData } from './_seo.js';
 import { STATE_NAMES } from './_states.js';
-import { onRequestGet as sitemap } from './sitemap.xml.js';
+import { onRequest as sitemap } from './sitemap.xml.js';
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const now = Date.now();
@@ -44,7 +44,7 @@ test('events get Event data, everything else a forum post', () => {
 });
 
 test('the sitemap still answers when the database does not', async () => {
-  const response = await sitemap({ env: {} });
+  const response = await sitemap({ env: {}, request: new Request('https://todbook.com/sitemap.xml') });
   assert.equal(response.status, 200);
   assert.match(await response.text(), /<loc>https:\/\/todbook\.com\/<\/loc>/);
 });
