@@ -1,6 +1,7 @@
 // Ingestion runner. Dry-run by default; pass --write to insert pending items.
+//   node scripts/ingest/run.mjs <source|all> [--export candidates.json]   # dry run, saved for admin import
 //   node scripts/ingest/run.mjs <source|all> [--write] [--scheduled] [--db path/to/events.db] [--run-id <uuid>]
-// Sources: blr_today, techsnap, kerala_psc, kerala_iprd, cuelinks.
+// Sources: blr_today, techsnap, kerala_psc, kerala_iprd, kerala_districts, technopark, asap_kerala, bic_bengaluru, cuelinks.
 // Each source has its own kill-switch env flag (INGEST_<NAME>_ENABLED=true) so a blocked or
 // unauthorized source never affects the others. Write mode also requires the source to be
 // enabled AND licensed (and rights_state 'enabled') in public.ingest_sources.
@@ -16,11 +17,19 @@ import * as techsnap from './sources/techsnap.mjs';
 import * as keralaPsc from './sources/kerala-psc.mjs';
 import * as keralaIprd from './sources/kerala-iprd.mjs';
 import * as cuelinks from './sources/cuelinks.mjs';
+import * as technopark from './sources/technopark.mjs';
+import * as asapKerala from './sources/asap-kerala.mjs';
+import * as keralaDistricts from './sources/kerala-districts.mjs';
+import * as bic from './sources/bic.mjs';
+import { toImport } from './export.mjs';
 
 const args = process.argv.slice(2);
 const source = args[0];
 const write = args.includes('--write');
 const dbArg = args.includes('--db') ? args[args.indexOf('--db') + 1] : null;
+const exportTo = args.includes('--export') ? args[args.indexOf('--export') + 1] : null;
+if (exportTo && write) throw new Error('--export is a dry run; do not combine it with --write');
+const exported = [];
 const runIdArg = args.includes('--run-id') ? args[args.indexOf('--run-id') + 1] : null;
 const argRunId = /^[0-9a-f-]{36}$/i.test(runIdArg ?? '') ? runIdArg : null;
 const trigger = args.includes('--scheduled') ? 'scheduled' : 'manual';
@@ -31,6 +40,10 @@ const ADAPTERS = {
   [techsnap.SOURCE]: { flag: techsnap.ENV_FLAG, read: () => techsnap.read(), enrich: techsnap.enrich },
   [keralaPsc.SOURCE]: { flag: keralaPsc.ENV_FLAG, read: () => keralaPsc.read() },
   [keralaIprd.SOURCE]: { flag: keralaIprd.ENV_FLAG, read: () => keralaIprd.read() },
+  [keralaDistricts.SOURCE]: { flag: keralaDistricts.ENV_FLAG, read: () => keralaDistricts.read() },
+  [technopark.SOURCE]: { flag: technopark.ENV_FLAG, read: () => technopark.read() },
+  [asapKerala.SOURCE]: { flag: asapKerala.ENV_FLAG, read: () => asapKerala.read() },
+  [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
 
@@ -131,7 +144,8 @@ async function runSource(key, { explicit }) {
     if (changed.length) console.log(`changed at source, please re-check in admin: ${changed.slice(0, 20).join(' ')}`);
     if (write && reg.row.approval_mode === 'auto') await autoPublish(insertedIds, runId, counts);
     else counts.pending = counts.inserted;
-    if (!write) for (const r of rows.slice(0, 3)) console.log(JSON.stringify(r.normalized).slice(0, 300));
+    if (exportTo) exported.push(...rows.map(toImport));
+    else if (!write) for (const r of rows.slice(0, 3)) console.log(JSON.stringify(r.normalized).slice(0, 300));
     console.log(JSON.stringify({ source: key, mode: write ? 'write' : 'dry-run', ...counts }));
     await finishRun(runId, { status: counts.failed ? 'failed' : 'succeeded', counts });
     return { source: key, status: counts.failed ? 'failed' : 'succeeded', counts };
@@ -155,4 +169,8 @@ async function main() {
   if (r.status === 'failed') process.exitCode = 1;
 }
 
-main();
+main().then(() => {
+  if (!exportTo) return;
+  fs.writeFileSync(exportTo, JSON.stringify(exported, null, 1));
+  console.log(`${exported.length} candidate(s) saved for admin import: ${exportTo}`);
+});

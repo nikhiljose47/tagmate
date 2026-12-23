@@ -32,6 +32,15 @@ export async function getText(url, { headers = {}, timeoutMs = 30000, maxBytes =
   return text;
 }
 
+/** "GAUDE BUSINESS" -> "Gaude Business"; short acronyms and mixed-case text are left alone. */
+export function calmCase(s) {
+  const words = String(s).split(' ');
+  const shouting = words.filter((w) => /^[^a-z]*$/.test(w) && /[A-Z]{4,}/.test(w)).length;
+  return shouting && shouting >= words.filter((w) => /[A-Za-z]{4,}/.test(w)).length / 2
+    ? words.map((w) => (/^[^a-z]*$/.test(w) && /[A-Z]{4,}/.test(w) ? w[0] + w.slice(1).toLowerCase() : w)).join(' ')
+    : String(s);
+}
+
 export function decodeEntities(s) {
   return String(s)
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))

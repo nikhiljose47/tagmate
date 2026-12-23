@@ -31,6 +31,51 @@ export function parseRows(html) {
   return rows;
 }
 
+/** Department notes that are not part of the job title: quota rounds and recruitment parts. */
+const stripNotes = (s) => s
+  .replace(/\([^()]*\bNCA\b[^()]*\)/gi, ' ')
+  .replace(/\(?\s*\bPart\s*-?\s*I+\b\s*(?:\(\s*(?:Grl\.?|General|Society)\s*\.?\s*Category\s*\))?\s*\)?/gi, ' ')
+  .replace(/\s+/g, ' ').trim();
+
+/** The individual vacancy notices on one gazette page: [{ url, post, dept, cat, reserved }]. */
+export function parsePosts(html) {
+  return [...html.matchAll(/<a[^>]+href="([^"]+\.pdf)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => {
+    const label = decodeEntities(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const cat = label.match(/\(\s*Cat\.?\s*No\.?\s*([^)]+)\)\s*$/i);
+    if (!cat) return null;
+    // "Post - Department": the dash has a space after it, unlike the one in "Co-operative".
+    const [post, ...rest] = stripNotes(label.slice(0, cat.index)).split(/\s*[-–]\s+/).filter(Boolean);
+    const url = safeHttpsUrl(new URL(m[1], BASE).toString().replace(/^http:/, 'https:'));
+    if (!url || !rest.length) return null;
+    return { url, post: post.replace(/[\s(-]+$/, ''), dept: rest.join(' - ').replace(/\.$/, '').trim(), cat: cat[1].trim(), reserved: /\bNCA\b/i.test(label) };
+  }).filter(Boolean);
+}
+
+/** One vacancy. NCA notices are reserved for named communities, so that is said up front. */
+export function mapPost(p, row) {
+  const expiresAt = istEndOfDay(row.lastDate);
+  if (!expiresAt) return null;
+  const post = cleanText(p.post, 120);
+  const last = new Date(Date.parse(expiresAt)).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
+  return {
+    source: SOURCE, externalId: `cat-${p.cat.replace(/\s+/g, '')}`, sourceUrl: p.url, expiresAt, attribution: ATTRIBUTION, license: LICENSE,
+    permissionState: PERMISSION, areaKey: null, regionScope: 'state', locationPrecision: 'state',
+    normalized: {
+      title: `Kerala PSC: ${post}, ${cleanText(p.dept, 80)}${p.reserved ? ` (reserved vacancy, ${p.cat})` : ''}`,
+      highlight: [
+        `Kerala PSC invites applications for ${post} in ${cleanText(p.dept, 100)} (category no. ${p.cat}).`,
+        p.reserved && 'This notice is only for candidates of the communities named in it.',
+        `Last date to apply: ${last}. Apply through the official Kerala PSC One Time Registration portal.`,
+        ATTRIBUTION,
+      ].filter(Boolean).join('\n'),
+      tag: 'job', lat: null, lng: null, product_link: p.url, state: 'Kerala', country: 'India',
+      hood_id: 'Kerala Public Service Commission, Pattom, Thiruvananthapuram, Kerala',
+      employer: 'Kerala Public Service Commission', last_date: row.lastDate, reserved: p.reserved,
+    },
+  };
+}
+
+/** A whole gazette batch: used only when its page lists no separate notices. */
 export function mapRow(r) {
   const url = safeHttpsUrl(new URL(r.href, BASE).toString());
   const expiresAt = istEndOfDay(r.lastDate);
@@ -63,12 +108,17 @@ export function mapRow(r) {
   };
 }
 
-export async function read({ pages = 2 } = {}) {
+export async function read({ pages = 2, now = new Date(), get = getText } = {}) {
   const out = [];
   for (let p = 0; p < pages; p++) {
-    const rows = parseRows(await getText(`${LIST_URL}?tid=All&page=${p}`));
+    const rows = parseRows(await get(`${LIST_URL}?tid=All&page=${p}`));
     if (!rows.length) { if (p === 0) throw new Error('no rows parsed (page layout changed?)'); break; }
-    for (const r of rows) { const it = mapRow(r); if (it) out.push(it); }
+    for (const r of rows) {
+      const batch = mapRow(r);
+      if (!batch || Date.parse(batch.expiresAt) <= now.getTime()) continue; // closed: do not fetch its page
+      const posts = parsePosts(await get(batch.sourceUrl)).map((x) => mapPost(x, r)).filter(Boolean);
+      out.push(...(posts.length ? posts : [batch]));
+    }
   }
   return out;
 }

@@ -15,7 +15,7 @@ on:
         description: 'source adapter'
         default: blr_today
         type: choice
-        options: [blr_today, techsnap, kerala_psc, kerala_iprd, cuelinks]
+        options: [blr_today, techsnap, kerala_psc, kerala_iprd, kerala_districts, technopark, asap_kerala, bic_bengaluru, cuelinks]
       run_id:
         description: 'ingest_runs id (set by the admin Fetch button)'
         required: false
@@ -51,6 +51,10 @@ jobs:
           INGEST_KERALA_PSC_ENABLED: ${{ vars.INGEST_KERALA_PSC_ENABLED }}
           INGEST_KERALA_IPRD_ENABLED: ${{ vars.INGEST_KERALA_IPRD_ENABLED }}
           INGEST_CUELINKS_ENABLED: ${{ vars.INGEST_CUELINKS_ENABLED }}
+          INGEST_KERALA_DISTRICTS_ENABLED: ${{ vars.INGEST_KERALA_DISTRICTS_ENABLED }}
+          INGEST_TECHNOPARK_ENABLED: ${{ vars.INGEST_TECHNOPARK_ENABLED }}
+          INGEST_ASAP_KERALA_ENABLED: ${{ vars.INGEST_ASAP_KERALA_ENABLED }}
+          INGEST_BIC_BENGALURU_ENABLED: ${{ vars.INGEST_BIC_BENGALURU_ENABLED }}
           RUN_ID: ${{ inputs.run_id }}
           SOURCE: ${{ inputs.source }}
           # Writes only ever run from the default branch; a review branch can dry-run.

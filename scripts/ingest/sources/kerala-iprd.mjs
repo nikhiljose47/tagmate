@@ -9,7 +9,8 @@
 // none is auto-published (File 03 policy: uncertain -> manual review).
 import crypto from 'node:crypto';
 import { cleanText, safeHttpsUrl } from '../contract.mjs';
-import { decodeEntities, getText } from './common.mjs';
+import { decodeEntities, getText, istEndOfDay } from './common.mjs';
+import { classify as actionable, lastDate } from './kerala-districts.mjs';
 
 export const SOURCE = 'kerala_iprd';
 export const ENV_FLAG = 'INGEST_KERALA_IPRD_ENABLED';
@@ -57,7 +58,9 @@ export function mapCard(c) {
   const url = safeHttpsUrl(c.href);
   if (!url) return null;
   const published = new Date(`${c.date}T00:00:00+05:30`);
-  const expiresAt = new Date(published.getTime() + (TTL_DAYS + 1) * 86400_000).toISOString();
+  // A closing date named in the text beats the default lifetime.
+  const last = lastDate(`${c.title} ${c.body}`, c.date);
+  const expiresAt = (last && last > c.date && istEndOfDay(last)) || new Date(published.getTime() + (TTL_DAYS + 1) * 86400_000).toISOString();
   const title = cleanText(c.title, 200);
   const cls = classify(c.title, c.body);
   const highlight = [title, cleanText(c.body, 600), `Published ${c.date}`, ATTRIBUTION].filter(Boolean).join('\n');
@@ -86,5 +89,6 @@ export function mapCard(c) {
 export async function read() {
   const cards = parseCards(await getText(LIST_URL));
   if (!cards.length) throw new Error('no cards parsed (page layout changed?)');
-  return cards.map(mapCard).filter(Boolean);
+  // Tenders and reports of official meetings give a reader nothing to do.
+  return cards.filter((c) => actionable(c.title, c.body)).map(mapCard).filter(Boolean);
 }
