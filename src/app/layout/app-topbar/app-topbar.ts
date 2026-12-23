@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   computed,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -231,6 +232,14 @@ export class AppTopbarComponent implements OnDestroy {
   private wasUserMenuOpen = false;
 
   /** The trigger is a single, always-the-same button, so closing just refocuses it directly. */
+  private readonly openRequestedAreaPicker = effect(() => {
+    if (!this.workspace.areaPickerRequested()) return;
+    untracked(() => {
+      this.workspace.areaPickerRequested.set(false);
+      this.openHoodModal();
+    });
+  });
+
   private readonly restoreUserMenuFocus = effect(() => {
     const isOpen = this.userMenuOpen();
     const wasOpen = this.wasUserMenuOpen;
@@ -260,6 +269,7 @@ export class AppTopbarComponent implements OnDestroy {
 
   constructor() {
     void this.restoreUserMenuFocus;
+    void this.openRequestedAreaPicker;
     this.routerEvents = this.router.events.subscribe((event) => {
       if (!(event instanceof NavigationEnd)) return;
       this.closeSearchPanels();

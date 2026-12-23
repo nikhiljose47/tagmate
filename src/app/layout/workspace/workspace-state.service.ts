@@ -33,6 +33,9 @@ export class WorkspaceStateService {
   readonly availableMode = signal(false);
   readonly availableCategory = signal<string | null>(null);
 
+  /** Set by a page to ask the top bar to open its area picker; the top bar clears it. */
+  readonly areaPickerRequested = signal(false);
+
   selectPost(post: Tag | null): void {
     this.selectedPost.set(post);
   }

@@ -20,7 +20,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
-import { Subject, Subscription, takeUntil } from 'rxjs';
+import { Subject, Subscription, interval, takeUntil } from 'rxjs';
 import { selectHood } from '../../../../store/user-preferences/user-preference.selectors';
 import { Tag } from '../../../../core/models/tag.model';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
@@ -81,6 +81,7 @@ interface FeedSlide {
 const EAGER_SLIDES = 3;
 /** When a page holds only expired posts, look this many pages further before giving up. */
 const MAX_EXPIRED_PAGES = 6;
+const EXPIRY_CHECK_MS = 60_000;
 const EXPIRED_SKIP_PAGE_SIZE = 40;
 /** Most posts a refresh re-reads from the top; anything older that is already loaded is kept. */
 const MAX_REFRESH_SIZE = 40;
@@ -160,6 +161,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   protected readonly isLoadingMore = signal(false);
   protected readonly loadError = signal(false);
   protected readonly hasMore = signal(true);
+  /** The bounded scan past expired posts stopped early: older current posts may still exist. */
+  protected readonly scanCapped = signal(false);
+  private lastFillKey = '';
 
   // ── Pull-to-refresh ──────────────────────────────────────────────────────
   // `.fb-scroller` suppresses scroll-chaining (`overscroll-behavior-y: contain`)
@@ -363,7 +367,33 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       }));
   });
 
+  /** Current posts in this area hidden by the ads/services switch, so an empty view can say so. */
+  protected readonly otherModeCount = computed(() => {
+    const scope = this.workspace.feedScope();
+    const adsOn = this.workspace.availableMode();
+    if (!scope) return 0;
+    return this.feedCandidates().filter(
+      (post) =>
+        isPostLive(post) && this.areaIdFor(post) === scope.areaId && isAvailablePost(post) !== adsOn,
+    ).length;
+  });
+
+  /** Switching ads/services or category filters loaded posts only; look further if that leaves nothing. */
+  private readonly fillEmptyView = effect(() => {
+    const scope = this.workspace.feedScope();
+    const key = `${scope?.areaId}:${scope?.category}:${this.workspace.availableMode()}:${this.workspace.availableCategory()}`;
+    if (!scope || key === this.lastFillKey) return;
+    const first = !this.lastFillKey;
+    this.lastFillKey = key;
+    if (first) return;
+    untracked(() => {
+      const idle = !this.isLoading() && !this.isLoadingMore() && !this.replacing;
+      if (idle && this.posts().length && !this.slides().length && this.hasMore()) this.keepLooking();
+    });
+  });
+
   constructor() {
+    void this.fillEmptyView;
     void this.syncFeedScope;
     void this.scopedReload;
     void this.scrollScopeToTop;
@@ -373,6 +403,12 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     this.social.activateRealtime();
     if (!this.restoreFeed()) this.loadPosts(true);
+
+    if (typeof window !== 'undefined') {
+      interval(EXPIRY_CHECK_MS)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe(() => this.dropExpiredAhead());
+    }
 
     this.tagRepo
       .liveTags()
@@ -853,6 +889,41 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.loadPosts(true);
   }
 
+  /** Continues the scan for current posts from where it stopped. */
+  protected keepLooking(): void {
+    this.isLoading.set(true);
+    this.offset += this.lastPageSize;
+    this.loadPosts(false, 1);
+  }
+
+  protected changeArea(): void {
+    this.workspace.areaPickerRequested.set(true);
+  }
+
+  protected showAllCategories(): void {
+    this.workspace.availableCategory.set(null);
+  }
+
+  /** Would this post show in the current view? Before an area is settled, any current post counts. */
+  private isWanted(post: Tag): boolean {
+    const scope = this.workspace.feedScope();
+    return isPostLive(post) && (!scope || !!scope.freeform || this.matchesScope(post, scope));
+  }
+
+  /**
+   * Drops posts that ended while the feed is open, but only below the one being read: removing
+   * it, or anything above it, would move the page under the reader.
+   */
+  private dropExpiredAhead(): void {
+    const slides = this.slides();
+    const current = slides.findIndex((slide) => slide.key === this.activeKey());
+    const ended = new Set(
+      slides.slice(Math.max(0, current) + 1).filter((s) => !isPostLive(s.post)).map((s) => s.key),
+    );
+    if (!ended.size) return;
+    this.posts.update((posts) => posts.filter((post) => !ended.has(this.social.postKey(post))));
+  }
+
   protected clearHotNowFilter(): void {
     const current = this.workspace.feedScope();
     if (!current) return;
@@ -1109,7 +1180,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
           }
           this.hasMore.set(newPosts.length === size);
           // Nothing live on this page would leave the feed empty with no scroll to load more.
-          if (this.hasMore() && expiredPages < MAX_EXPIRED_PAGES && !newPosts.some((p) => isPostLive(p))) {
+          const foundNothing = this.hasMore() && !newPosts.some((p) => this.isWanted(p));
+          this.scanCapped.set(foundNothing && !this.posts().some((p) => this.isWanted(p)));
+          if (foundNothing && expiredPages < MAX_EXPIRED_PAGES) {
             // Nothing to show yet: a skeleton, not a brief "no posts" message.
             if (reset) this.isLoading.set(true);
             this.offset += this.lastPageSize;

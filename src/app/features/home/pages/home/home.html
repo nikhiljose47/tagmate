@@ -50,19 +50,47 @@
         >
       </div>
     </div>
-    } @else if (workspace.feedScope()?.freeform) {
-    <div class="fb-first-post">
-      <span class="fb-first-post-icon">📍</span>
-      <strong>No posts in {{ workspace.feedScope()!.location }} yet</strong>
-      <p>Be the first to add a post to this place!</p>
-      <a class="fb-first-post-btn" routerLink="/post">Add first post</a>
-    </div>
     } @else {
-    <tm-empty-state
-      icon="~"
-      title="No posts in this scope"
-      subtitle="Change the location or category from the top bar."
-    />
+    <div class="fb-first-post" role="status">
+      <span class="fb-first-post-icon" aria-hidden="true">📍</span>
+      @if (scanCapped()) {
+      <strong>Nothing current found so far</strong>
+      <p>We checked the newest posts here. Older ones may still be open.</p>
+      } @else {
+      <strong
+        >No current {{ workspace.availableMode() ? 'ads or services' : 'posts' }} in
+        {{ workspace.feedScope()?.location || 'this area' }}</strong
+      >
+      <p>Check again or choose another area.</p>
+      } @if (otherModeCount(); as n) {
+      <p>
+        @if (workspace.availableMode()) { Community posts available here: {{ n }}. Turn off the
+        switch at the top to see them. } @else { Ads and services available here: {{ n }}. Turn on
+        the switch at the top to see them. }
+      </p>
+      }
+      <div class="fb-first-post-actions">
+        @if (scanCapped()) {
+        <button type="button" class="fb-first-post-btn" (click)="keepLooking()">Keep looking</button>
+        } @else {
+        <button type="button" class="fb-first-post-btn" (click)="retry()">Refresh</button>
+        }
+        <button type="button" class="fb-first-post-btn fb-first-post-btn--clear" (click)="changeArea()">
+          Change area
+        </button>
+        @if (workspace.availableMode() && workspace.availableCategory()) {
+        <button
+          type="button"
+          class="fb-first-post-btn fb-first-post-btn--clear"
+          (click)="showAllCategories()"
+        >
+          Show all categories
+        </button>
+        } @if (isLoggedIn()) {
+        <a class="fb-first-post-btn fb-first-post-btn--clear" routerLink="/post">Add a post</a>
+        }
+      </div>
+    </div>
     }
   </div>
   } @else { @if (workspace.feedScope()?.category === 'hot-now') {

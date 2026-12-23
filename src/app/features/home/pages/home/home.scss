@@ -1177,7 +1177,7 @@
 
 .fb-first-post-btn--clear {
   background: transparent !important;
-  border: 1.5px solid var(--tm-border);
+  border-color: var(--tm-border) !important;
   color: var(--tm-text) !important;
   cursor: pointer;
 
@@ -1215,11 +1215,15 @@
   }
 
   .fb-first-post-btn {
-    margin-top: 8px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    min-width: min(100%, 220px);
+    min-height: 48px;
     padding: 10px 24px;
+    border: 1.5px solid transparent;
+    cursor: pointer;
     border-radius: 999px;
     background: var(--tm-primary);
     color: #fff;
