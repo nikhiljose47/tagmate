@@ -16,7 +16,7 @@ describe('SeoService', () => {
 
   it('indexes the home page under one address, ignoring query strings', () => {
     visit('/?utm=x');
-    expect(document.title).toBe('Todbook — Your Neighbourhood, Live');
+    expect(document.title).toBe('Todbook — Local News, Events & Offers Near You');
     expect(robots()).toBe('index, follow');
     expect(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(
       'https://todbook.com/',
@@ -40,6 +40,8 @@ describe('SeoService', () => {
     } as unknown as Tag);
     expect(document.title).toBe('Fresh bread today – Kerala | Todbook');
     expect(robots()).toBe('index, follow');
+    service.setPost({ highlight: 'Hi', tag: 'dating', images: [] } as unknown as Tag);
+    expect(robots()).toBe('noindex');
     service.setPost(null);
     expect(robots()).toBe('noindex');
   });

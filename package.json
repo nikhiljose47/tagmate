@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "scripts": {
     "ng": "ng",
-    "start": "npm run build && node -e \"require('fs').copyFileSync('dist/browser/index.csr.html', 'dist/browser/index.html')\" && wrangler pages dev dist/browser --compatibility-date=2026-07-05",
+    "start": "npm run build && wrangler pages dev dist/browser --compatibility-date=2026-07-05",
     "build": "ng build",
+    "postbuild": "node scripts/make-pages-entry.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadlessNoGpu",

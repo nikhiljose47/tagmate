@@ -9,6 +9,7 @@
   } @else if (post(); as post) {
   <section class="detail-shell">
     <article class="detail-card">
+      <h1 class="sr-only">{{ post.title || post.highlight || 'Local post' }}</h1>
       <header class="detail-header">
         <a
           class="avatar-link"
@@ -47,7 +48,7 @@
         } @else {
         <img
           [src]="image"
-          alt="Tag post media"
+          [alt]="post.title || post.highlight || 'Post photo'"
           loading="eager"
           decoding="async"
           fetchpriority="high"

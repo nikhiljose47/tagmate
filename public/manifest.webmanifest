@@ -1,6 +1,11 @@
 {
-  "name": "todbook",
-  "short_name": "todbook",
+  "name": "Todbook",
+  "short_name": "Todbook",
+  "description": "See what is happening near you: local news, events, offers, jobs and safety alerts, posted by people in your neighbourhood.",
+  "lang": "en-IN",
+  "theme_color": "#2563eb",
+  "background_color": "#ffffff",
+  "categories": ["social", "news", "lifestyle"],
   "display": "standalone",
   "scope": "./",
   "start_url": "./",
