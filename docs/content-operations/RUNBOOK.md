@@ -1,11 +1,13 @@
 # Content operations
 
 ## Every day
-1. Admin app, **Collect** tab, **Content supply**: pick the area. Check active now, ending soon, ready to approve, test posts showing, and each source's last run.
-2. A source says *failed* or *blocked*: read the reason. "0 new" and "failed" are different things.
-3. **Review pending**. For each item open the original link and check date, area, licence and duplicate warning. Approve or reject. Nothing is published without this step.
-4. Short in a category: **Add one item** with facts the organiser or owner has confirmed.
-5. **Count again**, then look at the feed and the map with the default filters.
+Admin app, **Collect** tab, **Content supply**: pick the state and follow the four steps under **Today**.
+1. **Open a file**: choose the candidate file. Items already in the queue are skipped, so opening it twice is safe.
+2. **Fix them**: add the missing place, date or text. A place is left empty when it could not be found exactly; never guess it.
+3. **Check and publish**: open the source link of each item. Is the date the same? Is the place right? Is it still open? Tick the good ones and press **Publish ready**. Reject the rest.
+4. **Count again**. If a source says *failed* or *blocked*, read the reason and tell the owner. "0 new" is not a failure.
+
+Check first the items that end soonest. Short in a category: **Add one item** with facts the organiser has confirmed.
 
 Pending items are not visible to users and never count towards the goal of 50.
 
@@ -15,7 +17,8 @@ Pending items are not visible to users and never count towards the goal of 50.
 | What visitors can see now | `npm run ingest:inventory` | no |
 | Same, as JSON | `npm run ingest:inventory -- --json` | no |
 | Save a test-post review list (private, never commit) | `npm run ingest:inventory -- --candidates <path outside the repo>` | no |
-| Try one source | `npm run ingest:dry-run -- kerala_psc` (or `kerala_iprd`, `techsnap`, `cuelinks`, `blr_today`) | no |
+| Try one source | `npm run ingest:dry-run -- kerala_psc` (or `kerala_iprd`, `kerala_districts`, `technopark`, `asap_kerala`, `bic_bengaluru`, `techsnap`, `cuelinks`, `blr_today`) | no |
+| Save one source as a file for the admin app | `npm run ingest:dry-run -- technopark --export <path outside the repo>.json` | no |
 | Fill the review queue, **after owner approval** | `node scripts/ingest/run.mjs <source> --write` | pending rows only |
 
 Write mode also needs the service key, `INGEST_<SOURCE>_ENABLED=true`, and the source marked licensed and enabled in the admin app. In GitHub Actions it only runs from the default branch.

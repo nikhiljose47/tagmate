@@ -1,5 +1,7 @@
 # Release consolidation and content supply (2026-12-23)
 
+Later the same day: [candidates and sources for Karnataka and Kerala](SUPPLY-2026-12-23.md), which replaces the source table below.
+
 Poster results: [R2.1](../poster-review/r2.1/RESULTS.md). Daily routine: [RUNBOOK](RUNBOOK.md).
 
 ## Git
