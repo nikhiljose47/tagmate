@@ -8,7 +8,7 @@
     <div>
       <p>Neighborhood</p>
       <h1>{{ name }}</h1>
-      <span>{{ neighborhoodPosts().length }} posts · {{ tagCounts().length }} active tags</span>
+      <span>{{ livePosts().length }} posts · {{ tagCounts().length }} active tags</span>
     </div>
     <div class="hood-header-actions">
       <button class="tm-btn" type="button" (click)="toggleHoodFollow()">
@@ -37,7 +37,7 @@
   <!-- MAP TAB — kept in DOM via [hidden] so MapLibre canvas stays alive across tab switches -->
   <section class="hood-map-section" [hidden]="activeTab() !== 'map'" aria-label="Neighborhood Map">
     <div #hoodMapEl class="hood-mini-map"></div>
-    @if (!isLoading() && !neighborhoodPosts().length) {
+    @if (!isLoading() && !livePosts().length) {
     <div class="tm-panel text-center py-8" style="color: var(--tm-muted)">
       <i class="bi bi-geo-alt" style="font-size: 2rem; opacity: 0.4"></i>
       <p style="margin: 0.5rem 0 0; font-weight: 700; font-size: 0.875rem">
@@ -51,7 +51,7 @@
   @if (activeTab() === 'overview') {
   <section class="hood-stats" aria-label="Neighborhood stats">
     <div class="tm-panel">
-      <strong>{{ neighborhoodPosts().length }}</strong>
+      <strong>{{ livePosts().length }}</strong>
       <span>Posts</span>
     </div>
     <div class="tm-panel">
@@ -94,7 +94,7 @@
   <section class="hood-feed" aria-label="Neighborhood posts">
     @if (isLoading()) {
     <div class="skeleton-box h-24"></div>
-    } @else { @for (post of neighborhoodPosts(); track social.postKey(post)) {
+    } @else { @for (post of livePosts(); track social.postKey(post)) {
     <article class="hood-post">
       <div class="hood-post-media" [style.background]="post.tag | tagGradient">
         @if (post.images[0]) {

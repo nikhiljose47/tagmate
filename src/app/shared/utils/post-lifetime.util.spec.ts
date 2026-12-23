@@ -1,4 +1,4 @@
-import { isPostLive } from './post-lifetime.util';
+import { isPostLive, postEndsAt } from './post-lifetime.util';
 
 const NOW = Date.parse('2026-06-01T12:00:00Z');
 const at = (hours: number) => new Date(NOW + hours * 3_600_000).toISOString();
@@ -26,6 +26,25 @@ describe('isPostLive', () => {
   it('falls back to the time limit once an event without an end has started', () => {
     expect(live({ eventStart: at(-0.5) })).toBeTrue();
     expect(live({ createdAt: at(-9), eventStart: at(-2) })).toBeFalse();
+  });
+
+  it('ends exactly at the limit, not a moment later', () => {
+    const post = { createdAt: '2026-06-01T10:00:00Z', expiresIn: 120 };
+    expect(isPostLive(post, NOW - 1)).toBeTrue();
+    expect(isPostLive(post, NOW)).toBeFalse();
+    expect(isPostLive(post, NOW + 1)).toBeFalse();
+  });
+
+  it('reads offsets, so IST and UTC forms of one moment agree', () => {
+    const utc = { createdAt: at(-9), expiresIn: 1, eventEnd: '2026-06-01T12:30:00Z' };
+    const ist = { ...utc, eventEnd: '2026-06-01T18:00:00+05:30' };
+    expect(postEndsAt(ist)).toBe(postEndsAt(utc));
+    expect(isPostLive(ist, NOW)).toBeTrue();
+  });
+
+  it('reports no end when there is no usable date', () => {
+    expect(postEndsAt({ createdAt: 'garbage', expiresIn: 60 })).toBeNull();
+    expect(postEndsAt({ createdAt: at(-1), expiresIn: 0 })).toBeNull();
   });
 
   it('hides posts their owner has ended', () => {

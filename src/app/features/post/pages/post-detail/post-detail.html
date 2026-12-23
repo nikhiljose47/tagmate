@@ -27,9 +27,8 @@
             (post.username || 'Anonymous') }}</a
           >
           <a class="detail-location" [routerLink]="['/neighborhood', neighborhoodSlug(post)]">
-            {{ post.hoodId || 'Nearby' }} - {{ post.createdAt | timeAgo }} @if (post.expiresIn) {
-            <app-lifespan-badge [createdAt]="post.createdAt" [expiresIn]="post.expiresIn" />
-            }
+            {{ post.hoodId || 'Nearby' }} - {{ post.createdAt | timeAgo }}
+            <app-lifespan-badge [post]="post" />
           </a>
           <span class="trust-badge"
             >{{ social.trustBadge(post.userId) }} - {{ social.trustScore(post.userId) }} pts</span

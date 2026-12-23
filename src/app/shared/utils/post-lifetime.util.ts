@@ -1,4 +1,4 @@
-import { Tag } from '../../core/models/tag.model';
+import type { Tag } from '../../core/models/tag.model';
 
 type PostLifetime = Pick<
   Tag,
@@ -6,6 +6,21 @@ type PostLifetime = Pick<
 >;
 
 const time = (iso?: string | null): number => (iso ? new Date(iso).getTime() : NaN);
+
+/**
+ * When a post stops being current, in epoch ms. `null` = no known limit (missing or unreadable
+ * dates). An event without an end time keeps its time limit, but never ends before it starts.
+ */
+export function postEndsAt(post: PostLifetime): number | null {
+  const end = time(post.eventEnd);
+  if (!Number.isNaN(end)) return end;
+
+  const anchor = time(post.publishedAt ?? post.createdAt);
+  if (Number.isNaN(anchor) || !(post.expiresIn > 0)) return null;
+  const limit = anchor + post.expiresIn * 60_000;
+  const start = time(post.eventStart);
+  return Number.isNaN(start) ? limit : Math.max(limit, start);
+}
 
 /**
  * The one rule for whether a post still belongs in active discovery. Expired posts are only
@@ -20,12 +35,6 @@ const time = (iso?: string | null): number => (iso ? new Date(iso).getTime() : N
  */
 export function isPostLive(post: PostLifetime, now = Date.now()): boolean {
   if (post.currentStatus && post.currentStatus !== 'active') return false;
-
-  const end = time(post.eventEnd);
-  if (!Number.isNaN(end)) return end > now;
-  if (time(post.eventStart) > now) return true;
-
-  const anchor = time(post.publishedAt ?? post.createdAt);
-  if (Number.isNaN(anchor) || !(post.expiresIn > 0)) return true;
-  return anchor + post.expiresIn * 60_000 > now;
+  const endsAt = postEndsAt(post);
+  return endsAt === null || endsAt > now;
 }

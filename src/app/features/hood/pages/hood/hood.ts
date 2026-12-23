@@ -17,6 +17,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import {
+  interval,
   catchError,
   debounceTime,
   distinctUntilChanged,
@@ -27,6 +28,7 @@ import {
   take,
   takeUntil,
 } from 'rxjs';
+import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson';
 import type {
   GeoJSONSource,
@@ -83,6 +85,7 @@ const COUNTRY_BOUNDS: Record<string, CountryBounds> = {
 
 // MapLibre source/layer IDs kept as module-level constants for clarity.
 const POSTS_SOURCE = 'posts-source';
+const EXPIRY_CHECK_MS = 60_000;
 const CLUSTERS_LAYER = 'post-clusters';
 const CLUSTER_COUNT_LAYER = 'post-cluster-count';
 const INDIVIDUAL_POSTS_LAYER = 'individual-posts';
@@ -433,6 +436,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
     this.registerViewportRequests();
     this.registerLivePosts();
+    this.watchExpiry();
     this.registerPlaceSuggestions();
     const maplibreModule = await HoodPage._maplibrePromise;
     this.maplibre = (maplibreModule.default ?? maplibreModule) as typeof import('maplibre-gl');
@@ -1057,6 +1061,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
           if (
             !this.map ||
             !this.postIsInsideViewport(post) ||
+            !this.isCurrent(post) ||
             !this.matchesActiveFilters(post as MapPost)
           )
             return;
@@ -1069,19 +1074,14 @@ export class HoodPage implements AfterViewInit, OnDestroy {
       .liveTagUpdates()
       .pipe(takeUntil(this.destroy$))
       .subscribe((post) => {
-        if (
-          !this.map ||
-          !this.postIsInsideViewport(post) ||
-          !this.matchesActiveFilters(post as MapPost)
-        )
-          return;
+        if (!this.map) return;
+        const key = this.social.postKey(post);
+        const others = this.currentPosts.filter((item) => this.social.postKey(item) !== key);
+        const inView = this.postIsInsideViewport(post);
+        if (!inView && others.length === this.currentPosts.length) return;
         this.postsCache.clear();
-        this.updatePostSource([
-          post as MapPost,
-          ...this.currentPosts.filter(
-            (item) => this.social.postKey(item) !== this.social.postKey(post),
-          ),
-        ]);
+        // An update can also end, unpublish or move a post, so its old marker always goes first.
+        this.updatePostSource(inView ? [post as MapPost, ...others] : others);
       });
   }
 
@@ -1123,7 +1123,9 @@ export class HoodPage implements AfterViewInit, OnDestroy {
   private updatePostSource(posts: MapPost[]): void {
     const source = this.map?.getSource(POSTS_SOURCE) as GeoJSONSource | undefined;
     const heatmapSource = this.map?.getSource('posts-heatmap-source') as GeoJSONSource | undefined;
-    this.currentPosts = posts.filter((post) => this.matchesActiveFilters(post));
+    // Single gate for markers, clusters, heatmap and counts, whatever the source (server, cache,
+    // preload or realtime), using the same lifetime rule as the feed.
+    this.currentPosts = posts.filter((post) => this.isCurrent(post) && this.matchesActiveFilters(post));
     this.visibleMapPosts.set(this.currentPosts);
     const geoJson = this.convertPostsToGeoJson(this.currentPosts);
     source?.setData(geoJson);
@@ -1293,6 +1295,21 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     if (!this.matchesCountryMode(post)) return false;
     const categories = this.selectedMapCategories();
     return categories.length === 0 || categories.includes(post.tag || '');
+  }
+
+  private isCurrent(post: Tag): boolean {
+    return (!post.publishStatus || post.publishStatus === 'published') && isPostLive(post);
+  }
+
+  /** Takes a post off the map when it ends while the map is open. */
+  private watchExpiry(): void {
+    if (typeof window === 'undefined') return;
+    interval(EXPIRY_CHECK_MS)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        if (this.currentPosts.some((post) => !this.isCurrent(post)))
+          this.updatePostSource(this.currentPosts);
+      });
   }
 
   private postIsInsideViewport(post: Tag): boolean {

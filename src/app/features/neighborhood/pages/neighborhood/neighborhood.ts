@@ -39,6 +39,7 @@ import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.s
 import { SocialPlatformService } from '../../../../core/services/social-platform.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FeatureFlagsService } from '../../../../core/services/feature-flags.service';
+import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 
 // MapLibre source/layer IDs for the clustered post markers on this page's map tab.
 const NBHD_POSTS_SOURCE = 'nbhd-posts-source';
@@ -311,13 +312,17 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
       .filter((post) => this.slugFor(post.hoodId || 'nearby') === this.slug)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
   );
+  /** What is on now. Totals per contributor keep counting past posts as well. */
+  protected readonly livePosts = computed(() =>
+    this.neighborhoodPosts().filter((post) => isPostLive(post)),
+  );
   protected readonly followHoodId = computed(
     () => this.neighborhoodPosts()[0]?.hoodId || this.name,
   );
 
   protected readonly tagCounts = computed(() => {
     const counts = new Map<string, number>();
-    for (const post of this.neighborhoodPosts()) {
+    for (const post of this.livePosts()) {
       counts.set(post.tag, (counts.get(post.tag) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
@@ -350,7 +355,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
 
     effect(() => {
       if (this.activeTab() !== 'map') return;
-      const hasPosts = this.neighborhoodPosts().some((p) => p.lat && p.lng);
+      const hasPosts = this.livePosts().some((p) => p.lat && p.lng);
       if (this.hoodMapInitialized) {
         setTimeout(() => {
           this.hoodMap?.resize();
@@ -497,7 +502,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
   private generateAiResponse(text: string): void {
     const query = text.toLowerCase();
     const words = query.split(/\W+/).filter(Boolean);
-    const activePosts = this.neighborhoodPosts();
+    const activePosts = this.livePosts();
     let replyText = '';
     let foundPost: Tag | undefined = undefined;
 
@@ -687,7 +692,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
   }
 
   protected openMap(post?: Tag): void {
-    const target = post ?? this.neighborhoodPosts()[0];
+    const target = post ?? this.livePosts()[0];
     if (!target) return;
 
     if (target.lat === null || target.lng === null) return;
@@ -732,7 +737,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     const el = this.hoodMapEl?.nativeElement;
     if (!el) return;
 
-    const posts = this.neighborhoodPosts().filter((p) => p.lat && p.lng);
+    const posts = this.livePosts().filter((p) => p.lat && p.lng);
     if (!posts.length) return;
 
     this.initializingHoodMap = true;
@@ -961,7 +966,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     if (!this.hoodMap) return;
     const source = this.hoodMap.getSource(NBHD_POSTS_SOURCE) as GeoJSONSource | undefined;
     if (!source) return;
-    const posts = this.neighborhoodPosts().filter(hasGeo);
+    const posts = this.livePosts().filter(hasGeo);
     source.setData({
       type: 'FeatureCollection',
       features: posts.map((post) => ({
