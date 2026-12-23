@@ -1,4 +1,5 @@
 // Ingestion runner. Dry-run by default; pass --write to insert pending items.
+//   npm run ingest:daily                                       # permitted sources -> ../todbook-private/daily/<date>.json
 //   node scripts/ingest/run.mjs <source|all> [--export candidates.json]   # dry run, saved for admin import
 //   node scripts/ingest/run.mjs <source|all> [--write] [--scheduled] [--db path/to/events.db] [--run-id <uuid>]
 // Sources: blr_today, techsnap, kerala_psc, kerala_iprd, kerala_districts, technopark, asap_kerala, bic_bengaluru, cuelinks.
@@ -27,8 +28,9 @@ const args = process.argv.slice(2);
 const source = args[0];
 const write = args.includes('--write');
 const dbArg = args.includes('--db') ? args[args.indexOf('--db') + 1] : null;
-const exportTo = args.includes('--export') ? args[args.indexOf('--export') + 1] : null;
-if (exportTo && write) throw new Error('--export is a dry run; do not combine it with --write');
+const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10); // IST
+const exportTo = args.includes('--export') ? args[args.indexOf('--export') + 1] : source === 'daily' ? path.resolve('..', 'todbook-private', 'daily', `${today}.json`) : null;
+if (exportTo && write) throw new Error('--export and daily are dry runs; do not combine them with --write');
 const exported = [];
 const runIdArg = args.includes('--run-id') ? args[args.indexOf('--run-id') + 1] : null;
 const argRunId = /^[0-9a-f-]{36}$/i.test(runIdArg ?? '') ? runIdArg : null;
@@ -46,6 +48,9 @@ const ADAPTERS = {
   [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
+
+// Sources whose pages allow collection and that need no key or licence decision beyond facts plus a link.
+const DAILY = [keralaPsc, keralaIprd, keralaDistricts, technopark, asapKerala, bic].map((a) => a.SOURCE);
 
 const restHeaders = () => ({
   apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -157,10 +162,10 @@ async function runSource(key, { explicit }) {
 }
 
 async function main() {
-  if (source === 'all') {
+  if (source === 'all' || source === 'daily') {
     // Scheduled path: every source independently; one failing/blocked source never stops the rest.
     const results = [];
-    for (const key of Object.keys(ADAPTERS)) results.push(await runSource(key, { explicit: false }));
+    for (const key of source === 'daily' ? DAILY : Object.keys(ADAPTERS)) results.push(await runSource(key, { explicit: false }));
     console.log(JSON.stringify(results.map((r) => ({ source: r.source, status: r.status, reason: r.reason, error: r.error }))));
     if (results.some((r) => r.status === 'failed')) process.exitCode = 1;
     return;
@@ -171,6 +176,7 @@ async function main() {
 
 main().then(() => {
   if (!exportTo) return;
+  fs.mkdirSync(path.dirname(path.resolve(exportTo)), { recursive: true });
   fs.writeFileSync(exportTo, JSON.stringify(exported, null, 1));
   console.log(`${exported.length} candidate(s) saved for admin import: ${exportTo}`);
 });

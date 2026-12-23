@@ -64,7 +64,10 @@ test('kerala psc: separate vacancies, hyphenated names stay whole, reserved noti
 test('export: admin import shape keeps source, dates, attribution and never asks for a guessed pin', async () => {
   const { rows } = await ingest([technopark.mapJob(job())], { dryRun: true, now: NOW, runId: 'r', log: () => {} });
   const out = toImport(rows[0]);
-  assert.deepEqual([out.type, out.category, out.find_location], ['job', 'job', false]);
+  assert.deepEqual([out.id, out.type, out.category], ['technopark:1', 'job', 'job']);
+  assert.ok(out.lat > 8.5 && out.lng > 76.8 && !('find_location' in out)); // fixed office
+  const elsewhere = toImport({ ...rows[0], normalized: { ...rows[0].normalized, hood_id: 'Some hall, Kollam' } });
+  assert.deepEqual([elsewhere.lat, elsewhere.find_location], [null, false]);
   assert.equal(out.source_url, 'https://technopark.in/job-details/1');
   assert.ok(out.expires_at && out.attribution && out.license);
   assert.ok(!('review_status' in out));

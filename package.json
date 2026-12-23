@@ -13,6 +13,7 @@
     "test:db": "node --test supabase/tests/ingested_items.test.mjs supabase/tests/ingest_automation.test.mjs supabase/tests/state_codes.test.mjs",
     "test:ingest": "node --test scripts/ingest/supply-sources.test.mjs scripts/ingest/inventory.test.mjs scripts/ingest/ingest.test.mjs scripts/ingest/ai-research.test.mjs scripts/ingest/sources.test.mjs",
     "ingest:dry-run": "node scripts/ingest/run.mjs",
+    "ingest:daily": "node scripts/ingest/run.mjs daily",
     "ingest:inventory": "node scripts/ingest/inventory.mjs",
     "lint": "eslint \"src/**/*.{ts,html}\" \"functions/**/*.js\" \"e2e/**/*.ts\"",
     "format": "prettier --write \"src/**/*.{ts,html,scss}\" \"functions/**/*.js\" \"*.{json,md}\" \".github/**/*.yml\"",
