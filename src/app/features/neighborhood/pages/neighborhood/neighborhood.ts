@@ -896,8 +896,10 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
 
   private registerHoodMapEvents(): void {
     if (!this.hoodMap) return;
-    this.hoodMap.on('click', NBHD_CLUSTERS_LAYER, (event) =>
-      void this.handleHoodClusterClick(event),
+    this.hoodMap.on(
+      'click',
+      NBHD_CLUSTERS_LAYER,
+      (event) => void this.handleHoodClusterClick(event),
     );
     this.hoodMap.on('click', NBHD_POINTS_LAYER, (event) => this.handleHoodPointClick(event));
     this.hoodMap.on('mouseenter', NBHD_CLUSTERS_LAYER, () => this.setHoodCursor('pointer'));

@@ -1,12 +1,7 @@
 <header class="app-topbar">
   <!-- ── Brand (left) ── -->
   <div class="topbar-left">
-    <a
-      class="topbar-brand"
-      routerLink="/"
-      (click)="onHomeClick()"
-      aria-label="Todbook home"
-    >
+    <a class="topbar-brand" routerLink="/" (click)="onHomeClick()" aria-label="Todbook home">
       <img
         class="topbar-wordmark topbar-wordmark--text"
         src="assets/brand/todbook_text_logo.svg"
@@ -404,7 +399,10 @@
           <em class="home-district-hood-badge">(Home)</em>
           }
         </strong>
-        <small>{{ areaDetail({ label: place.address.state || '', country: place.address.country || '' }) }}</small>
+        <small
+          >{{ areaDetail({ label: place.address.state || '', country: place.address.country || '' })
+          }}</small
+        >
       </span>
       @if (isPendingNominatim(place.place_id)) {
       <i class="bi bi-check-circle-fill hood-modal-check" aria-hidden="true"></i>

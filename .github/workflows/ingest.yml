@@ -15,7 +15,18 @@ on:
         description: 'source adapter'
         default: blr_today
         type: choice
-        options: [blr_today, techsnap, kerala_psc, kerala_iprd, kerala_districts, technopark, asap_kerala, bic_bengaluru, cuelinks]
+        options:
+          [
+            blr_today,
+            techsnap,
+            kerala_psc,
+            kerala_iprd,
+            kerala_districts,
+            technopark,
+            asap_kerala,
+            bic_bengaluru,
+            cuelinks,
+          ]
       run_id:
         description: 'ingest_runs id (set by the admin Fetch button)'
         required: false

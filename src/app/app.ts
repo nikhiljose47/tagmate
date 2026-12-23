@@ -84,9 +84,7 @@ export class App {
     return !url.startsWith('/login') && !url.startsWith('/island');
   });
 
-  protected readonly showNav = computed(
-    () => this.showTopbar() && this.isLoggedIn(),
-  );
+  protected readonly showNav = computed(() => this.showTopbar() && this.isLoggedIn());
 
   protected toastIcon(tone: ToastTone): string {
     switch (tone) {

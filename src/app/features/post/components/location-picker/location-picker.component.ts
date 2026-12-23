@@ -84,7 +84,8 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
     // No geolocation call here: device location is requested only via locateMe().
     const c = this.shared.coordinates();
     const h = this.hood()?.coords;
-    const hasHood = !!h && Number.isFinite(h.lat) && Number.isFinite(h.lng) && (h.lat !== 0 || h.lng !== 0);
+    const hasHood =
+      !!h && Number.isFinite(h.lat) && Number.isFinite(h.lng) && (h.lat !== 0 || h.lng !== 0);
     const center: [number, number] = c ? [c[1], c[0]] : hasHood ? [h!.lng, h!.lat] : INDIA_CENTER;
     const zoom = c ? 16 : hasHood ? HOOD_ZOOM : INDIA_ZOOM;
 
@@ -252,4 +253,3 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
     this.flyTo(r.lat, r.lng, r.shortName);
   }
 }
-

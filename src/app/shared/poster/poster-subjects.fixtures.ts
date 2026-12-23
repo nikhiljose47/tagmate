@@ -22,19 +22,43 @@ const f = (
 export const SUBJECT_FIXTURES: readonly SubjectFixture[] = [
   // One plainly stated subject
   f('clear', 'event', 'Weekend Book Swap', 'Bring one book, take one home.', 'books.exchange'),
-  f('clear', 'event', 'Sunday reading club at the library', 'This month: short stories.', 'books.reading'),
+  f(
+    'clear',
+    'event',
+    'Sunday reading club at the library',
+    'This month: short stories.',
+    'books.reading',
+  ),
   f('clear', 'event', 'Community Pottery Morning', 'Clay and tools are provided.', 'craft.pottery'),
-  f('clear', 'learn', 'Tailoring course for beginners', 'Machines available on site.', 'craft.sewing'),
+  f(
+    'clear',
+    'learn',
+    'Tailoring course for beginners',
+    'Machines available on site.',
+    'craft.sewing',
+  ),
   f('clear', 'event', 'Old town photo walk', 'Any camera or phone is fine.', 'craft.photo'),
   f('clear', 'event', 'Free Yoga in the Park', 'Please bring a mat.', 'movement.yoga'),
   f('clear', 'fitness', 'Morning workout group', 'Meet at the gate at 6.', 'movement.fitness'),
   f('clear', 'game', 'Five-a-side football on Saturday', 'Two players short.', 'sport.football'),
   f('clear', 'game', 'Colony cricket tournament', 'Register your team by Friday.', 'sport.cricket'),
   f('clear', 'event', 'Sunday cycling loop', 'Helmets are required.', 'sport.cycling'),
-  f('clear', 'event', 'Neighbourhood Music Night', 'Local musicians play acoustic sets.', 'music.live'),
+  f(
+    'clear',
+    'event',
+    'Neighbourhood Music Night',
+    'Local musicians play acoustic sets.',
+    'music.live',
+  ),
   f('clear', 'event', 'Bharatanatyam performance', 'Students of the local academy.', 'music.dance'),
   f('clear', 'food', 'Fresh filter coffee every morning', 'From 6 am.', 'food.coffee'),
-  f('clear', 'food', 'Home style lunch, monthly plan', 'Vegetarian and non-vegetarian.', 'food.meal'),
+  f(
+    'clear',
+    'food',
+    'Home style lunch, monthly plan',
+    'Vegetarian and non-vegetarian.',
+    'food.meal',
+  ),
   f('clear', 'job', 'Flutter developer wanted', 'Two years of experience.', 'work.software'),
   f('clear', 'job', 'Cashier needed', 'Morning shift, six days a week.', 'work.retail'),
   f('clear', 'service', 'Electrician available today', 'Wiring and fan fitting.', 'work.trade'),
@@ -46,7 +70,13 @@ export const SUBJECT_FIXTURES: readonly SubjectFixture[] = [
   f('clear', 'health', 'Free eye camp', 'Clinic staff will be present.', 'health.general'),
 
   // Malayalam and mixed script
-  f('malayalam', 'event', 'കുട്ടികൾക്കുള്ള ചിത്രരചനാ ക്ലാസ്', 'നിറങ്ങളും പേപ്പറും നൽകും.', 'craft.art'),
+  f(
+    'malayalam',
+    'event',
+    'കുട്ടികൾക്കുള്ള ചിത്രരചനാ ക്ലാസ്',
+    'നിറങ്ങളും പേപ്പറും നൽകും.',
+    'craft.art',
+  ),
   f('malayalam', 'event', 'പുസ്തക കൈമാറ്റം ഞായറാഴ്ച', 'ഒരു പുസ്തകം കൊണ്ടുവരൂ.', 'books.exchange'),
   f('malayalam', 'event', 'സൗജന്യ യോഗ ക്ലാസ്', 'എല്ലാവർക്കും സ്വാഗതം.', 'movement.yoga'),
   f('malayalam', 'event', 'ഗാനമേള ഇന്ന് വൈകുന്നേരം', undefined, 'music.live'),
@@ -59,7 +89,13 @@ export const SUBJECT_FIXTURES: readonly SubjectFixture[] = [
 
   // Easy to get wrong
   f('ambiguous', 'event', 'Book a yoga class', 'First session this week.', 'movement.yoga'),
-  f('ambiguous', 'event', 'Evening get together', 'Not a music event, just conversation.', 'community.meet'),
+  f(
+    'ambiguous',
+    'event',
+    'Evening get together',
+    'Not a music event, just conversation.',
+    'community.meet',
+  ),
   f('ambiguous', 'event', 'Quiet dinner, no live music', 'Tables from 7 pm.', 'unknown'),
   f('ambiguous', 'event', 'Kids drawing class', 'Ages 6 to 10.', 'craft.art'),
   f('ambiguous', 'food', 'Home-baked bread every Saturday', 'Order by Thursday.', 'food.bakery'),
@@ -75,7 +111,13 @@ export const SUBJECT_FIXTURES: readonly SubjectFixture[] = [
 
   // Nothing specific to draw
   f('neutral', 'event', 'Annual Residents Evening', 'Doors open at six.', 'unknown'),
-  f('neutral', 'around', 'Something nice happened today', 'A stranger returned my umbrella.', 'unknown'),
+  f(
+    'neutral',
+    'around',
+    'Something nice happened today',
+    'A stranger returned my umbrella.',
+    'unknown',
+  ),
   f('neutral', 'hot-now', 'Big crowd near the junction', undefined, 'unknown'),
   f('neutral', 'poll', 'Which evening suits everyone?', undefined, 'unknown'),
   f('neutral', 'event', 'നാളെ വൈകുന്നേരം കാണാം', undefined, 'unknown'),

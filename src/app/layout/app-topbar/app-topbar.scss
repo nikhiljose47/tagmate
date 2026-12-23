@@ -653,7 +653,9 @@
   background: var(--tm-surface-secondary);
   padding: 0 12px;
   color: var(--tm-muted);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .hood-search.active {
@@ -1115,7 +1117,9 @@
   text-decoration: none;
   font-size: 17px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .topbar-icon-btn:hover {

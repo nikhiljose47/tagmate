@@ -15,7 +15,11 @@ import { serviceRoleRest } from '../integrations/_shared.js';
 // Sources with an automatic adapter → workflow file. Each source is still gated by its own
 // ingest_sources row (enabled + licensed), so an unauthorized source (e.g. cuelinks) just refuses.
 const ADAPTERS = {
-  blr_today: 'ingest.yml', techsnap: 'ingest.yml', kerala_psc: 'ingest.yml', kerala_iprd: 'ingest.yml', cuelinks: 'ingest.yml',
+  blr_today: 'ingest.yml',
+  techsnap: 'ingest.yml',
+  kerala_psc: 'ingest.yml',
+  kerala_iprd: 'ingest.yml',
+  cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };
 
@@ -54,7 +58,13 @@ async function adminUid(request, env) {
 export async function onRequestPost({ request, env }) {
   const reply = (body, status) => cors(env, json(body, status));
   if (isRateLimited(request, 'admin-ingest', 5)) return reply({ error: 'Too many requests.' }, 429);
-  for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'GITHUB_REPO']) {
+  for (const k of [
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'GITHUB_TOKEN',
+    'GITHUB_REPO',
+  ]) {
     if (!env[k]) return reply({ error: `Server not configured (${k}).` }, 503);
   }
 
@@ -65,10 +75,16 @@ export async function onRequestPost({ request, env }) {
   const workflow = ADAPTERS[source];
   if (!workflow) return reply({ error: 'No automatic adapter for this source.' }, 400);
 
-  const srcRes = await serviceRoleRest(env, `ingest_sources?key=eq.${source}&select=enabled,licensed`);
+  const srcRes = await serviceRoleRest(
+    env,
+    `ingest_sources?key=eq.${source}&select=enabled,licensed`,
+  );
   const [src] = srcRes.ok ? await srcRes.json() : [];
   if (!src?.enabled || !src?.licensed) {
-    return reply({ error: 'Source is disabled or its licensing is not confirmed (see Sources).' }, 409);
+    return reply(
+      { error: 'Source is disabled or its licensing is not confirmed (see Sources).' },
+      409,
+    );
   }
 
   const runRes = await serviceRoleRest(env, 'ingest_runs', {
@@ -79,16 +95,25 @@ export async function onRequestPost({ request, env }) {
   if (!runRes.ok) return reply({ error: 'Could not record run.' }, 502);
   const [run] = await runRes.json();
 
-  const gh = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'todbook-admin',
-      'Content-Type': 'application/json',
+  const gh = await fetch(
+    `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'todbook-admin',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ref: env.GITHUB_REF || 'main',
+        inputs:
+          workflow === 'ingest.yml'
+            ? { mode: 'write', run_id: run.id, source }
+            : { mode: 'write', run_id: run.id },
+      }),
     },
-    body: JSON.stringify({ ref: env.GITHUB_REF || 'main', inputs: workflow === 'ingest.yml' ? { mode: 'write', run_id: run.id, source } : { mode: 'write', run_id: run.id } }),
-  });
+  );
   if (!gh.ok) {
     const error = `Workflow dispatch failed (HTTP ${gh.status}).`;
     await serviceRoleRest(env, `ingest_runs?id=eq.${run.id}`, {

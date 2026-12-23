@@ -1125,7 +1125,9 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     const heatmapSource = this.map?.getSource('posts-heatmap-source') as GeoJSONSource | undefined;
     // Single gate for markers, clusters, heatmap and counts, whatever the source (server, cache,
     // preload or realtime), using the same lifetime rule as the feed.
-    this.currentPosts = posts.filter((post) => this.isCurrent(post) && this.matchesActiveFilters(post));
+    this.currentPosts = posts.filter(
+      (post) => this.isCurrent(post) && this.matchesActiveFilters(post),
+    );
     this.visibleMapPosts.set(this.currentPosts);
     const geoJson = this.convertPostsToGeoJson(this.currentPosts);
     source?.setData(geoJson);
@@ -1136,7 +1138,9 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     return {
       type: 'FeatureCollection',
       features: posts
-        .filter((p): p is typeof p & { lat: number; lng: number } => this.isValidCoordinate(p.lat, p.lng))
+        .filter((p): p is typeof p & { lat: number; lng: number } =>
+          this.isValidCoordinate(p.lat, p.lng),
+        )
         .map((p, i) => ({
           type: 'Feature',
           properties: {

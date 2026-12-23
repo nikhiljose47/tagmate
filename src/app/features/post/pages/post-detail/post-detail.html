@@ -112,8 +112,7 @@
           <button type="button" class="push-right" (click)="openMap()" aria-label="Open on map">
             <i class="bi bi-map" aria-hidden="true"></i>
           </button>
-          }
-          @if (post.userId !== platform.myUid() && !platform.isBlocked(post.userId)) {
+          } @if (post.userId !== platform.myUid() && !platform.isBlocked(post.userId)) {
           <button
             type="button"
             (click)="showMessageBox.update(v => !v)"
@@ -199,12 +198,9 @@
         } @if (ingestSource(post); as src) {
         <p class="post-source">
           <small
-            >Source:
-            @if (src.url) {
+            >Source: @if (src.url) {
             <a [href]="src.url" target="_blank" rel="noopener noreferrer">{{ src.text }}</a>
-            } @else {
-            {{ src.text }}
-            }</small
+            } @else { {{ src.text }} }</small
           >
         </p>
         } @if (post.pollOptions?.length) {
@@ -240,9 +236,7 @@
             {{ social.isRsvped(post) ? 'Going' : 'RSVP' }} - {{ social.rsvpCount(post) }}
           </button>
         </div>
-        }
-
-        @if (post.lat !== null && post.lng !== null) {
+        } @if (post.lat !== null && post.lng !== null) {
         <div class="directions-row">
           <button type="button" (click)="openDirections('walking')">
             <i class="bi bi-person-walking"></i> Walk
@@ -251,9 +245,7 @@
             <i class="bi bi-car-front"></i> Drive
           </button>
         </div>
-        }
-
-        @if (showMessageBox()) {
+        } @if (showMessageBox()) {
         <form class="message-form" (ngSubmit)="sendMessage()">
           <input
             class="tm-input"

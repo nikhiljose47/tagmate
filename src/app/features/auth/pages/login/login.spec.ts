@@ -85,7 +85,9 @@ describe('LoginPage', () => {
       component.password.set('');
       await component.login();
 
-      expect(component.error()).toBe('Please enter your email address/username and password to log in.');
+      expect(component.error()).toBe(
+        'Please enter your email address/username and password to log in.',
+      );
       expect(sessionSpy.login).not.toHaveBeenCalled();
     });
 

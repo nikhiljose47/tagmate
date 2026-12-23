@@ -34,8 +34,8 @@
       <span class="fb-first-post-icon">🔥</span>
       <strong>No hot now or emergency posts</strong>
       <p>
-        All quiet in {{ areaName() || 'your area' }}. When someone flags a
-        post as Hot Now, it will show up here for 2 hours.
+        All quiet in {{ areaName() || 'your area' }}. When someone flags a post as Hot Now, it will
+        show up here for 2 hours.
       </p>
       <div class="fb-first-post-actions">
         <button
@@ -58,8 +58,8 @@
       <p>We checked the newest posts here. Older ones may still be open.</p>
       } @else {
       <strong
-        >No current {{ workspace.availableMode() ? 'ads or services' : 'posts' }} in
-        {{ areaName() || 'this area' }}</strong
+        >No current {{ workspace.availableMode() ? 'ads or services' : 'posts' }} in {{ areaName()
+        || 'this area' }}</strong
       >
       <p>Check again or choose another area.</p>
       } @if (otherModeCount(); as n) {
@@ -71,11 +71,17 @@
       }
       <div class="fb-first-post-actions">
         @if (scanCapped()) {
-        <button type="button" class="fb-first-post-btn" (click)="keepLooking()">Keep looking</button>
+        <button type="button" class="fb-first-post-btn" (click)="keepLooking()">
+          Keep looking
+        </button>
         } @else {
         <button type="button" class="fb-first-post-btn" (click)="retry()">Refresh</button>
         }
-        <button type="button" class="fb-first-post-btn fb-first-post-btn--clear" (click)="changeArea()">
+        <button
+          type="button"
+          class="fb-first-post-btn fb-first-post-btn--clear"
+          (click)="changeArea()"
+        >
           Change area
         </button>
         @if (workspace.availableMode() && workspace.availableCategory()) {
@@ -147,7 +153,12 @@
           [attr.aria-pressed]="mapSlide()?.key === slide.key"
           [attr.aria-label]="(mapSlide()?.key === slide.key ? 'Hide map for ' : 'Show map for ') + slide.location"
         >
-          <i class="bi" [class.bi-map]="mapSlide()?.key !== slide.key" [class.bi-x-lg]="mapSlide()?.key === slide.key" aria-hidden="true"></i>
+          <i
+            class="bi"
+            [class.bi-map]="mapSlide()?.key !== slide.key"
+            [class.bi-x-lg]="mapSlide()?.key === slide.key"
+            aria-hidden="true"
+          ></i>
           <span>Map</span>
         </button>
       </header>
@@ -155,13 +166,21 @@
       @if (mapSlide()?.key === slide.key) {
       <div class="fb-map-canvas" #drawerMap [attr.aria-label]="'Map for ' + slide.location">
         <div class="fb-map-actions">
-          <button type="button" class="fb-map-action" (click)="openInMaps(slide.post)" aria-label="Navigate in Google Maps" title="Navigate in Google Maps">
+          <button
+            type="button"
+            class="fb-map-action"
+            (click)="openInMaps(slide.post)"
+            aria-label="Navigate in Google Maps"
+            title="Navigate in Google Maps"
+          >
             <i class="bi bi-sign-turn-right-fill" aria-hidden="true"></i>
           </button>
         </div>
         @if (mapState() === 'loading') {
         <div class="fb-map-status fb-map-status--loading" role="status" aria-live="polite">
-          <span class="fb-map-status-pin"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i></span>
+          <span class="fb-map-status-pin"
+            ><i class="bi bi-geo-alt-fill" aria-hidden="true"></i
+          ></span>
           <span class="fb-map-status-text">Loading map…</span>
         </div>
         } @else if (mapState() === 'error') {
@@ -371,9 +390,10 @@
     <p class="fb-login-gate-sub">Log in or sign up to read the full feed, comment, and post.</p>
     <div class="fb-login-gate-actions">
       <a class="fb-login-gate-btn fb-login-gate-btn--primary" routerLink="/login">Log in</a>
-      <a class="fb-login-gate-btn fb-login-gate-btn--secondary" routerLink="/login/signup">Sign up</a>
+      <a class="fb-login-gate-btn fb-login-gate-btn--secondary" routerLink="/login/signup"
+        >Sign up</a
+      >
     </div>
   </div>
 </div>
 }
-

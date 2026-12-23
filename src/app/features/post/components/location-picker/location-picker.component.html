@@ -25,7 +25,12 @@
         enterkeyhint="search"
         aria-label="Search place"
       />
-      <button type="button" class="lp-search-close" (click)="closeSearch()" aria-label="Close search">
+      <button
+        type="button"
+        class="lp-search-close"
+        (click)="closeSearch()"
+        aria-label="Close search"
+      >
         <i class="bi bi-x-lg"></i>
       </button>
     </div>
@@ -48,7 +53,12 @@
     }
   </div>
   } @else {
-  <button type="button" class="lp-fab lp-fab--search" (click)="openSearch()" aria-label="Search place">
+  <button
+    type="button"
+    class="lp-fab lp-fab--search"
+    (click)="openSearch()"
+    aria-label="Search place"
+  >
     <i class="bi bi-search"></i>
   </button>
   <span class="lp-hint">Drag the map to move the pin</span>
@@ -68,7 +78,8 @@
 <div class="lp-address">
   <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
   <span class="lp-address-text">
-    @if (resolving() || locating()) { Locating… } @else { {{ shared.text() || 'Move the map to choose a location' }} }
+    @if (resolving() || locating()) { Locating… } @else { {{ shared.text() || 'Move the map to
+    choose a location' }} }
   </span>
   <button type="button" class="lp-address-edit" (click)="openSearch()">Change</button>
 </div>

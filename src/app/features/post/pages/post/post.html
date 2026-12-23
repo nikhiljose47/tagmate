@@ -62,7 +62,6 @@
     <!-- ── Step 1a: Local / advertisement post type ────────────────────── -->
     @if (step() === 'tag') {
     <section class="step-tag">
-
       <div class="post-kind-switch-row">
         <span class="post-kind-label" [class.active]="availablePostMode()">
           Create an advertisement
@@ -327,9 +326,7 @@
         </button>
         }
       </div>
-      }
-
-      @if (formData.isEvent) {
+      } @if (formData.isEvent) {
       <div class="event-times" id="post-event-times">
         <label
           ><span>Starts</span
@@ -442,8 +439,6 @@
     <!-- ── Step 3: Preview ──────────────────────────────────────────────── -->
     @if (step() === 'preview') {
     <section class="preview-step">
-
-
       @if (editingPostId()) {
       <p class="editing-badge">
         @switch (editingPublishStatus()) { @case ('draft') {

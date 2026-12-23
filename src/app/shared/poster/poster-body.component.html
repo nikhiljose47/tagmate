@@ -10,7 +10,14 @@
   <div class="pb-plate" aria-hidden="true"></div>
   <div class="pb-art" aria-hidden="true">
     @for (img of p.art; track $index) {
-    <img class="pb-img pb-img--{{ img.slot }} pb-k--{{ img.kind }}" [src]="img.src" alt="" draggable="false" decoding="async" loading="lazy" />
+    <img
+      class="pb-img pb-img--{{ img.slot }} pb-k--{{ img.kind }}"
+      [src]="img.src"
+      alt=""
+      draggable="false"
+      decoding="async"
+      loading="lazy"
+    />
     }
   </div>
 

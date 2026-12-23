@@ -379,8 +379,7 @@ export class AppTopbarComponent implements OnDestroy {
   protected submitHoodModal(): void {
     const sel = this.hoodModalSelection();
     if (sel?.kind === 'area') this.applyFeedArea((sel.payload as FeedArea).id);
-    else if (sel?.kind === 'nominatim')
-      this.applyFeedFromNominatim(sel.payload as NominatimPlace);
+    else if (sel?.kind === 'nominatim') this.applyFeedFromNominatim(sel.payload as NominatimPlace);
 
     this.closeHoodModal();
   }

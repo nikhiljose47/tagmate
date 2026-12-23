@@ -45,11 +45,10 @@ describe('focused social API services', () => {
     service.softDelete('comment-1', '2026-07-15T00:00:00.000Z');
 
     expect(supabase.addRow).toHaveBeenCalledWith('post_comments', jasmine.any(Object));
-    expect(supabase.updateRow).toHaveBeenCalledWith(
-      'post_comments',
-      'comment-1',
-      { text: '', deleted_at: '2026-07-15T00:00:00.000Z' },
-    );
+    expect(supabase.updateRow).toHaveBeenCalledWith('post_comments', 'comment-1', {
+      text: '',
+      deleted_at: '2026-07-15T00:00:00.000Z',
+    });
 
     service.update('comment-1', 'Updated text');
     expect(supabase.updateRow).toHaveBeenCalledWith('post_comments', 'comment-1', {

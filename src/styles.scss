@@ -549,7 +549,8 @@ textarea {
 }
 
 @keyframes skeleton-pulse {
-  0%, 100% {
+  0%,
+  100% {
     background-color: color-mix(in srgb, var(--tm-muted) 18%, transparent);
   }
   50% {

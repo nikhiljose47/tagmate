@@ -50,13 +50,16 @@ describe('resolvePresentation', () => {
       const plan = resolvePresentation(post(), id);
       expect(plan.subject.primary).toBe('books.exchange');
       for (const art of plan.art.filter((a) => a.slot !== 'back')) {
-        expect(allowed.some((path) => art.src.endsWith(path))).withContext(plan.layout + ' ' + art.src).toBeTrue();
+        expect(allowed.some((path) => art.src.endsWith(path)))
+          .withContext(plan.layout + ' ' + art.src)
+          .toBeTrue();
       }
     }
   });
 
   it('draws nothing specific when the subject is unknown', () => {
-    for (const id of ids.slice(0, 300)) expect(resolvePresentation(post(plain), id).hasHero).toBeFalse();
+    for (const id of ids.slice(0, 300))
+      expect(resolvePresentation(post(plain), id).hasHero).toBeFalse();
   });
 
   it('keeps ticket layouts for posts with a real date', () => {
@@ -67,12 +70,21 @@ describe('resolvePresentation', () => {
 
   it('keeps sensitive categories typographic', () => {
     for (const tag of ['alert', 'health', 'notice', 'dating']) {
-      for (const id of ids.slice(0, 60)) expect(resolvePresentation(post({ tag }), id).hasHero).withContext(tag).toBeFalse();
+      for (const id of ids.slice(0, 60))
+        expect(resolvePresentation(post({ tag }), id).hasHero)
+          .withContext(tag)
+          .toBeFalse();
     }
   });
 
   it('never shows a stock photo beside an offer', () => {
-    const cups = { tag: 'shop', title: 'Handmade ceramic cups', highlight: 'Handmade ceramic cups', price: 650, eventStart: undefined };
+    const cups = {
+      tag: 'shop',
+      title: 'Handmade ceramic cups',
+      highlight: 'Handmade ceramic cups',
+      price: 650,
+      eventStart: undefined,
+    };
     for (const id of ids.slice(0, 200)) {
       expect(resolvePresentation(post(cups), id).art.some((a) => a.kind === 'photo')).toBeFalse();
     }
@@ -80,27 +92,44 @@ describe('resolvePresentation', () => {
 
   it('excludes artwork that is still awaiting approval', () => {
     const shipped = JSON.stringify(POSTER_ASSET_INDEX);
-    for (const name of ['teapot', 'vintage-car', 'photos/wrench', 'sewing-machine', 'typewriter', 'seashell', 'scissors']) {
+    for (const name of [
+      'teapot',
+      'vintage-car',
+      'photos/wrench',
+      'sewing-machine',
+      'typewriter',
+      'seashell',
+      'scissors',
+    ]) {
       expect(shipped).withContext(name).not.toContain(name);
     }
   });
 
   it('splits a paragraph without a title into headline and body, keeping every word', () => {
-    const text = 'Experience the debut of the Orchestral Qawwali Project, led by a young composer. The performance combines poetry, classical music and powerful vocals for one evening only.';
+    const text =
+      'Experience the debut of the Orchestral Qawwali Project, led by a young composer. The performance combines poetry, classical music and powerful vocals for one evening only.';
     const { view } = resolvePresentation(post({ title: undefined, highlight: text }), 'x');
-    expect(view.title).toBe('Experience the debut of the Orchestral Qawwali Project, led by a young composer.');
+    expect(view.title).toBe(
+      'Experience the debut of the Orchestral Qawwali Project, led by a young composer.',
+    );
     expect(view.title + ' ' + view.summary).toBe(text);
   });
 
   it('leaves short text and stored titles alone', () => {
-    const short = resolvePresentation(post({ title: undefined, highlight: 'Need 2 more for football\nToday at 5' }), 'x').view;
+    const short = resolvePresentation(
+      post({ title: undefined, highlight: 'Need 2 more for football\nToday at 5' }),
+      'x',
+    ).view;
     expect([short.title, short.summary]).toEqual(['Need 2 more for football', 'Today at 5']);
     const long = 'A stored title '.repeat(9).trim();
     expect(resolvePresentation(post({ title: long, highlight: long }), 'x').view.title).toBe(long);
   });
 
   it('survives missing and invalid data', () => {
-    const plan = resolvePresentation(post({ title: undefined, highlight: '', eventStart: 'not a date' }), 'x');
+    const plan = resolvePresentation(
+      post({ title: undefined, highlight: '', eventStart: 'not a date' }),
+      'x',
+    );
     expect(plan.view.title).toBe('Untitled post');
     expect(plan.view.facts.length).toBe(0);
   });

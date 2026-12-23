@@ -380,7 +380,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (!scope) return 0;
     return this.feedCandidates().filter(
       (post) =>
-        isPostLive(post) && this.areaIdFor(post) === scope.areaId && isAvailablePost(post) !== adsOn,
+        isPostLive(post) &&
+        this.areaIdFor(post) === scope.areaId &&
+        isAvailablePost(post) !== adsOn,
     ).length;
   });
 
@@ -394,7 +396,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (first) return;
     untracked(() => {
       const idle = !this.isLoading() && !this.isLoadingMore() && !this.replacing;
-      if (idle && this.posts().length && !this.slides().length && this.hasMore()) this.keepLooking();
+      if (idle && this.posts().length && !this.slides().length && this.hasMore())
+        this.keepLooking();
     });
   });
 
@@ -678,7 +681,14 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   private async renderDrawerMap(slide: FeedSlide): Promise<void> {
     const container = await this.waitForDrawerElement();
     const { lat, lng } = slide.post;
-    if (!container || lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (
+      !container ||
+      lat === null ||
+      lng === null ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng)
+    )
+      return;
 
     if (this.drawerMap) {
       this.drawerMap.easeTo({ center: [lng, lat], zoom: HomePage.POST_MAP_ZOOM, duration: 350 });
@@ -924,7 +934,10 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     const slides = this.slides();
     const current = slides.findIndex((slide) => slide.key === this.activeKey());
     const ended = new Set(
-      slides.slice(Math.max(0, current) + 1).filter((s) => !isPostLive(s.post)).map((s) => s.key),
+      slides
+        .slice(Math.max(0, current) + 1)
+        .filter((s) => !isPostLive(s.post))
+        .map((s) => s.key),
     );
     if (!ended.size) return;
     this.posts.update((posts) => posts.filter((post) => !ended.has(this.social.postKey(post))));
@@ -1368,7 +1381,14 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     // Fallback for legacy posts written before the country column was populated.
     // Four numeric comparisons per post — negligible; runs inside the existing
     // slides() computed, no new reactive graph work.
-    if (!post || post.lat === null || post.lng === null || !Number.isFinite(post.lat) || !Number.isFinite(post.lng)) return '';
+    if (
+      !post ||
+      post.lat === null ||
+      post.lng === null ||
+      !Number.isFinite(post.lat) ||
+      !Number.isFinite(post.lng)
+    )
+      return '';
     if (post.lat >= 6 && post.lat <= 38 && post.lng >= 68 && post.lng <= 98) return 'India';
     if (post.lat >= 24 && post.lat <= 50 && post.lng >= -125 && post.lng <= -66) {
       return 'United States';
