@@ -53,11 +53,16 @@ jobs:
           INGEST_CUELINKS_ENABLED: ${{ vars.INGEST_CUELINKS_ENABLED }}
           RUN_ID: ${{ inputs.run_id }}
           SOURCE: ${{ inputs.source }}
+          # Writes only ever run from the default branch; a review branch can dry-run.
+          ON_DEFAULT: ${{ github.ref_name == github.event.repository.default_branch }}
           WRITE: ${{ (inputs.mode == 'write' || (github.event_name == 'schedule' && vars.INGEST_SCHEDULE_MODE == 'write')) && '--write' || '' }}
         run: |
           # Schedule (06:00 IST, only when vars.INGEST_SCHEDULE_ENABLED=true) runs 'all': each source is
           # isolated; sources that are flag-off, unlicensed, paused or credential-less are skipped, not fatal.
           # Manual dispatch runs the chosen source (explicit: a blocked source is reported as failed).
+          if [ -n "$WRITE" ] && [ "$ON_DEFAULT" != "true" ]; then
+            echo "::error::write mode is only allowed on the default branch"; exit 1
+          fi
           if [ "${{ github.event_name }}" = "schedule" ]; then
             node scripts/ingest/run.mjs all $WRITE --scheduled
           else

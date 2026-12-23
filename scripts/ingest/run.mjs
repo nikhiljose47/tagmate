@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fetchWithRetry, ingest } from './contract.mjs';
+import { fetchWithRetry, findChanged, ingest } from './contract.mjs';
 import * as blrToday from './sources/blr-today.mjs';
 import * as techsnap from './sources/techsnap.mjs';
 import * as keralaPsc from './sources/kerala-psc.mjs';
@@ -83,9 +83,8 @@ async function downloadDb() {
 }
 
 /** Items already stored (incl. rejected/withdrawn): never re-geocoded, never re-inserted. */
-async function existingIds(key) {
-  const rows = await rest(`ingested_items?source=eq.${key}&select=external_id&limit=5000`);
-  return new Set(rows.map((r) => r.external_id));
+async function existingItems(key) {
+  return rest(`ingested_items?source=eq.${key}&select=external_id,expires_at,normalized&limit=5000`);
 }
 
 /** Server-side policy decides; the runner only asks. Null = not eligible (stays pending for review). */
@@ -119,14 +118,17 @@ async function runSource(key, { explicit }) {
       runId = await startRun(key, explicit ? argRunId : null);
     }
     const items = await adapter.read();
-    if (write && adapter.enrich) await adapter.enrich(items, { existingIds: await existingIds(key), log: console.error });
+    const stored = write ? await existingItems(key) : [];
+    if (write && adapter.enrich) await adapter.enrich(items, { existingIds: new Set(stored.map((r) => r.external_id)), log: console.error });
+    const changed = findChanged(items, stored);
     const { counts, rows, insertedIds } = await ingest(items, { env: process.env, dryRun: !write, runId });
     if (write && items.presentIds && !counts.errors) {
       try {
         counts.withdrawn = await rest('rpc/ingest_mark_missing', { method: 'POST', body: { p_source: key, p_present: items.presentIds, p_run_id: runId } });
       } catch (e) { console.error('cancellation check failed:', e.message); }
     }
-    Object.assign(counts, { new: counts.inserted, blocked: counts.rejected, pending: 0, auto_published: 0, manual_published: 0, failed: counts.errors });
+    Object.assign(counts, { new: counts.inserted, blocked: counts.rejected, pending: 0, auto_published: 0, manual_published: 0, failed: counts.errors, source_changed: changed.length });
+    if (changed.length) console.log(`changed at source, please re-check in admin: ${changed.slice(0, 20).join(' ')}`);
     if (write && reg.row.approval_mode === 'auto') await autoPublish(insertedIds, runId, counts);
     else counts.pending = counts.inserted;
     if (!write) for (const r of rows.slice(0, 3)) console.log(JSON.stringify(r.normalized).slice(0, 300));

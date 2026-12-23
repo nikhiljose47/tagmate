@@ -52,28 +52,63 @@ export function validateItem(item, now = new Date()) {
   if (!n.tag) errors.push('missing tag');
   if (item.sourceUrl != null && !safeHttpsUrl(item.sourceUrl)) errors.push('unsafe sourceUrl');
   if (n.product_link != null && !safeHttpsUrl(n.product_link)) errors.push('unsafe product_link');
-  if (item.expiresAt && Date.parse(item.expiresAt) <= now.getTime()) errors.push('expired');
-  if (!item.expiresAt && !n.expires_in) errors.push('no expiry');
+  // An unreadable date must never pass as "no limit".
+  const expires = item.expiresAt ? Date.parse(item.expiresAt) : null;
+  if (Number.isNaN(expires)) errors.push('bad expiresAt');
+  else if (expires !== null && expires <= now.getTime()) errors.push('expired');
+  if (!item.expiresAt && !(Number(n.expires_in) > 0)) errors.push('no expiry');
+  const start = n.event_start ? Date.parse(n.event_start) : null;
+  const end = n.event_end ? Date.parse(n.event_end) : null;
+  if (Number.isNaN(start)) errors.push('bad event_start');
+  if (Number.isNaN(end)) errors.push('bad event_end');
+  if (n.tag === 'event' && start === null) errors.push('event without start');
+  if (start !== null && end !== null && end < start) errors.push('event ends before it starts');
   // Missing coordinates are allowed (admin fills them in review), but must be valid if present.
   if (n.lat != null && !(Math.abs(n.lat) <= 90)) errors.push('bad lat');
   if (n.lng != null && !(Math.abs(n.lng) <= 180)) errors.push('bad lng');
   return errors;
 }
 
-/** Bounded-retry fetch with timeout. */
+/** Bounded-retry fetch with timeout. Stops at once when the provider says to slow down (429). */
 export async function fetchWithRetry(url, init = {}, { retries = 3, timeoutMs = 30000 } = {}) {
   let lastError;
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
-      if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
+      if (res.status === 429) throw Object.assign(new Error('HTTP 429 (rate limited, stopped)'), { stop: true });
+      if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
       return res;
     } catch (e) {
+      if (e.stop) throw e;
       lastError = e;
       if (attempt < retries) await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
     }
   }
   throw lastError;
+}
+
+/** Day in IST plus normalized title: the same event listed by two sources gets the same print. */
+export function fingerprint({ title, event_start: start }) {
+  const words = String(title ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  const t = start ? Date.parse(start) : NaN;
+  const day = Number.isNaN(t) ? '' : new Date(t + 5.5 * 3600_000).toISOString().slice(0, 10);
+  return words ? `${words}|${day}` : null;
+}
+
+/**
+ * Stored items whose title, time or expiry changed at the source. Reported only: stored text may
+ * hold an editor's corrections and a published or rejected decision, so a rerun never overwrites it.
+ */
+export function findChanged(items, stored) {
+  const same = (a, b) => (a ?? null) === (b ?? null) || Date.parse(a) === Date.parse(b);
+  const byId = new Map(stored.map((r) => [r.external_id, r]));
+  return items.filter((it) => {
+    const old = byId.get(String(it.externalId));
+    if (!old) return false;
+    const n = it.normalized;
+    const o = old.normalized ?? {};
+    return n.title !== o.title || !same(n.event_start, o.event_start) || !same(n.event_end, o.event_end) || !same(it.expiresAt, old.expires_at);
+  }).map((it) => String(it.externalId));
 }
 
 /** Foundation (20261226) columns; only sent when the adapter supplied them. */

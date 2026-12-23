@@ -13,6 +13,20 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Could not read the public Supabase configuration.');
 }
 
+// This script publishes posts. environment.ts normally names the live project, so seeding must be
+// aimed at a test project on purpose: E2E_ALLOWED_PROJECT=<project ref>.
+const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+const productionUrl = readFileSync(resolve('src/app/environments/environment.prod.ts'), 'utf8').match(
+  /supabaseUrl:\s*'([^']+)'/,
+)?.[1];
+if (supabaseUrl === productionUrl || process.env.E2E_ALLOWED_PROJECT !== projectRef) {
+  throw new Error(
+    supabaseUrl === productionUrl
+      ? 'Refusing to seed E2E posts: environment.ts points at the production project.'
+      : `Refusing to seed E2E posts: set E2E_ALLOWED_PROJECT=${projectRef} if this is a test project.`,
+  );
+}
+
 const users = [1, 2, 3, 4, 5].map((index) => {
   const email = process.env[`E2E_USER${index}_EMAIL`];
   const password = process.env[`E2E_USER${index}_PASSWORD`] ?? process.env.E2E_TEST_PASSWORD;
