@@ -1,19 +1,102 @@
 # Content operations
 
 ## Every day
-Admin app, **Collect** tab, **Content supply**: pick the state and follow the four steps under **Today**.
-1. **Open a file**: choose the candidate file. Items already in the queue are skipped, so opening it twice is safe.
-2. **Fix them**: add the missing place, date or text. A place is left empty when it could not be found exactly; never guess it.
-3. **Check and publish**: open the source link of each item. Is the date the same? Is the place right? Is it still open? Tick the good ones and press **Publish ready**. Reject the rest.
-4. **Count again**. If a source says *failed* or *blocked*, read the reason and tell the owner. "0 new" is not a failure.
 
-Check first the items that end soonest. Short in a category: **Add one item** with facts the organiser has confirmed.
+### 1. Collect (about 2 minutes, one command)
+In a terminal, in the `tagmate` folder:
+
+```
+npm run ingest:daily
+```
+
+It reads the six permitted sources and saves one file, `todbook-private/daily/<today's date>.json`, next to the `tagmate` folder. It publishes nothing. A line that starts with `ingest failed` names the source with a problem; the others are still saved.
+
+Karnataka has only one automatic source, so also open the pages under **Collect by hand** and use **Add one item** for anything new.
+
+### 2. Import
+Admin app, **Collect** tab, **Content supply**, pick the state, **Open a file**, choose today's file. Items already known are skipped, including ones you rejected, so opening a file twice is safe.
+
+### 3. Correct
+Press **Fix them**. Open the item and add what is missing, usually the place:
+- type a place name and press **Find**, or paste a Google Maps link into the location box and press **Find**, then write the place name;
+- press **Check this place on the map** and make sure the pin is right. Never guess. If the organiser has not named a venue, leave the item for later.
+
+Press **Save changes**.
+
+### 4. Review and publish
+Press **Check and publish**. Within each category, the items that end soonest come first. For each one open **source** and ask:
+1. Is the date the same, and still ahead?
+2. Is the place right?
+3. Is it still open, and useful to people here?
+
+Tick the good ones and press **Publish ready**. This makes them public at once. Press the cross to reject the rest, with a reason.
+
+### 5. Finish
+Press **Count again**. Look at the feed and the map. Tell the owner if a source failed two days running or if a test post is showing.
 
 Pending items are not visible to users and never count towards the goal of 50.
+
+## Working sources
+Collected by `npm run ingest:daily`:
+
+```
+https://www.keralapsc.gov.in/notifications
+https://pressrelease.kerala.gov.in/statewide
+https://pressrelease.kerala.gov.in/
+https://technopark.in/job-search
+https://asapkerala.gov.in/courses/
+https://bangaloreinternationalcentre.org/events/
+```
+
+Collect by hand, Karnataka. Every day:
+
+```
+https://www.iisc.ac.in/careers/contract-project-staff/
+https://www.nitk.ac.in/announcements
+https://www.instem.res.in/jobportal/
+https://www.iitdh.ac.in/other-recruitments
+```
+
+Collect by hand, Karnataka. Once a week:
+
+```
+https://map-india.org/
+https://www.jagrititheatre.com/
+https://karnatakatourism.org/en/event-calendar/
+https://www.icts.res.in/
+https://taralaya.karnataka.gov.in/en
+https://azimpremjiuniversity.edu.in/events
+https://ssp.karnataka.gov.in/
+https://www.drdo.gov.in/drdo/en/offerings/vacancies
+```
+
+Collect by hand, Kerala. Once a week:
+
+```
+https://www.keralatourism.org/
+https://www.incredibleindia.gov.in/en/festivals-and-events/kerala
+https://www.kma.org.in/events
+https://iimk.ac.in/
+```
+
+Write facts in your own words and link to the page. Do not copy descriptions, photos or logos.
+
+## Blocked sources: do not collect
+| Source | Address | Why | What would unblock it |
+|---|---|---|---|
+| Techsnap | `https://techsnap.in/events/feed.json` | `robots.txt` disallows it | written permission |
+| BLR Today | see `scripts/ingest/sources/blr-today.mjs` | ODbL share-alike | owner accepts the licence |
+| Cuelinks | `https://www.cuelinks.com/` | no key | publisher account |
+| AI research | admin app | paid | owner decision |
+| Kerala Tourism festival calendar | `https://www.keralatourism.org/` (calendar pages) | `robots.txt` | written permission |
+| NIC district sites, such as Bengaluru Urban and Kozhikode | district websites | reuse needs permission | email to the district office |
+| KEA jobs | `https://cetonline.karnataka.gov.in/kea/` | dates could not be read on the official page | a person reads them there |
+| BIEC, IMTEX, Goethe-Institut, KSOU, IIMB, STPI | their event or notice pages | refuse automated reading | permission |
 
 ## Commands
 | Purpose | Command | Writes? |
 |---|---|---|
+| Collect today's file from permitted sources | `npm run ingest:daily` | no |
 | What visitors can see now | `npm run ingest:inventory` | no |
 | Same, as JSON | `npm run ingest:inventory -- --json` | no |
 | Save a test-post review list (private, never commit) | `npm run ingest:inventory -- --candidates <path outside the repo>` | no |
