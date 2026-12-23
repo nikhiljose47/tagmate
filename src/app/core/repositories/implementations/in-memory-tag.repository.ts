@@ -1,3 +1,4 @@
+import { stateCode } from '../../data/state-codes';
 import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Tag } from '../../models/tag.model';
@@ -115,8 +116,8 @@ export class InMemoryTagRepository implements ITagRepository {
         if (scope?.tag) result = result.filter((t) => t.tag === scope.tag);
         if (scope?.postSubtype) result = result.filter((t) => t.postSubtype === scope.postSubtype);
         if (scope?.state) {
-          const state = scope.state.toLowerCase();
-          result = result.filter((t) => t.state?.trim().toLowerCase() === state);
+          const state = stateCode(scope.state, scope.country).toLowerCase();
+          result = result.filter((t) => stateCode(t.state, t.country).toLowerCase() === state);
         }
         if (scope?.country) {
           const country = scope.country.toLowerCase();

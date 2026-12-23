@@ -1,3 +1,4 @@
+import { stateCode } from '../data/state-codes';
 import { Injectable, signal, computed } from '@angular/core';
 
 export type SelectedCoordinates = readonly [lat: number, lng: number] | null;
@@ -72,7 +73,7 @@ export class SharedStateService {
   }
 
   updateRegion(state: string, country: string): void {
-    this._state.set(state ?? '');
+    this._state.set(stateCode(state, country));
     this._country.set(country ?? '');
   }
 

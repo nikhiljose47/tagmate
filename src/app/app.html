@@ -69,8 +69,8 @@
     (change)="locationPromptValue.set($any($event.target).value)"
   >
     <option value="" disabled selected>Select state</option>
-    @for (state of indianStates; track state) {
-    <option [value]="state">{{ state }}</option>
+    @for (state of indianStates; track state.code) {
+    <option [value]="state.code">{{ state.name }}</option>
     }
   </select>
   <button

@@ -21,6 +21,7 @@ import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confi
 import { NotificationDrawerComponent } from './shared/components/notification-drawer/notification-drawer.component';
 import { TelemetryService } from './core/services/telemetry.service';
 import { AppUpdateService } from './core/services/app-update.service';
+import { INDIAN_STATES } from './core/data/state-codes';
 import { UserSessionService } from './core/services/user-session.service';
 
 /** Minimum time the static splash (#tm-splash in index.html) stays visible. */
@@ -54,37 +55,7 @@ export class App {
   protected readonly session = inject(UserSessionService);
 
   /** Minimal state picker shown only when IP-based hood detection fails. */
-  protected readonly indianStates = [
-    'Andhra Pradesh',
-    'Arunachal Pradesh',
-    'Assam',
-    'Bihar',
-    'Chhattisgarh',
-    'Goa',
-    'Gujarat',
-    'Haryana',
-    'Himachal Pradesh',
-    'Jharkhand',
-    'Karnataka',
-    'Kerala',
-    'Madhya Pradesh',
-    'Maharashtra',
-    'Manipur',
-    'Meghalaya',
-    'Mizoram',
-    'Nagaland',
-    'Odisha',
-    'Punjab',
-    'Rajasthan',
-    'Sikkim',
-    'Tamil Nadu',
-    'Telangana',
-    'Tripura',
-    'Uttar Pradesh',
-    'Uttarakhand',
-    'West Bengal',
-    'Delhi',
-  ];
+  protected readonly indianStates = INDIAN_STATES;
   protected readonly locationPromptValue = signal('');
 
   protected submitLocationPrompt(): void {

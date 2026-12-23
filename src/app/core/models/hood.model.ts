@@ -1,10 +1,12 @@
+import { stateCode } from '../data/state-codes';
 import { Coords } from './coords.model';
 
 export class Hood {
   id: string = '';
   name: string = 'Marathahalli';
   country: string = 'India';
-  state: string = 'Karnataka';
+  /** State code, e.g. "KA" (see state-codes.ts). */
+  state: string = 'KA';
   district: string = 'Bangalore Urban';
   /** Optional finer-grained locality (suburb, neighbourhood, village…). */
   place: string = '';
@@ -16,5 +18,6 @@ export class Hood {
 
   constructor(init?: Partial<Hood>) {
     Object.assign(this, init);
+    this.state = stateCode(this.state, this.country);
   }
 }

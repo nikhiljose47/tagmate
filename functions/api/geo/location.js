@@ -2,9 +2,16 @@
 // instant, no-permission-dialog IP geolocation with no external call needed.
 // Not available outside Cloudflare's network (e.g. local `ng serve`), so
 // callers must treat a response with null fields as "unknown".
-const COUNTRY_NAMES = {
-  IN: 'India',
-};
+const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' });
+
+// Cloudflare also uses codes that are not regions (e.g. "T1" for Tor), which DisplayNames rejects.
+function countryName(code) {
+  try {
+    return COUNTRY_NAMES.of(code);
+  } catch {
+    return code;
+  }
+}
 
 export async function onRequest(context) {
   if (context.request.method !== 'GET') {
@@ -19,7 +26,7 @@ export async function onRequest(context) {
 
   const body = {
     state: cf?.region ?? null,
-    country: countryCode ? (COUNTRY_NAMES[countryCode] ?? countryCode) : null,
+    country: countryCode ? countryName(countryCode) : null,
     city: cf?.city ?? null,
     lat: typeof cf?.latitude === 'string' ? Number(cf.latitude) : null,
     lng: typeof cf?.longitude === 'string' ? Number(cf.longitude) : null,

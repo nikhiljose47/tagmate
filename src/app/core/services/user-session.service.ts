@@ -6,6 +6,7 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { AccountType, AppUser, OpeningHoursEntry } from '../models/app-user.model';
+import { stateCode } from '../data/state-codes';
 import { Hood } from '../models/hood.model';
 import { UserModel } from '../models/user.model';
 import { AuthResponse } from '../models/auth-response.model';
@@ -142,7 +143,7 @@ export class UserSessionService {
               // so the NOT NULL constraint is satisfied.
               const hoodRow = metaHood
                 ? {
-                    home_state: metaHood.state,
+                    home_state: stateCode(metaHood.state, metaHood.country),
                     home_country: metaHood.country,
                     home_district: metaHood.district,
                     home_place: metaHood.place ?? null,
@@ -150,7 +151,7 @@ export class UserSessionService {
                     home_lng: metaHood.lng ?? null,
                   }
                 : {
-                    home_state: 'Karnataka',
+                    home_state: 'KA',
                     home_country: 'India',
                     home_district: 'Bangalore Urban',
                     home_place: 'Marathahalli',
@@ -315,7 +316,7 @@ export class UserSessionService {
           'users',
           { uid: current.uid },
           {
-            home_state: hood.state,
+            home_state: stateCode(hood.state, hood.country),
             home_country: hood.country,
             home_district: hood.district,
             home_place: hood.place ?? null,
@@ -420,7 +421,7 @@ export class UserSessionService {
           full_name: metadata.fullName,
           birthday: metadata.birthday,
           home_hood: {
-            state: metadata.hood.state,
+            state: stateCode(metadata.hood.state, metadata.hood.country),
             country: metadata.hood.country,
             district: metadata.hood.district,
             place: metadata.hood.place ?? '',

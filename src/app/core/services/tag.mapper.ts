@@ -1,3 +1,4 @@
+import { stateCode } from '../data/state-codes';
 import { PostCta, PostIntent, PublishStatus, Tag } from '../models/tag.model';
 
 /** Database row shape (snake_case) that matches the Supabase `tags` table. */
@@ -78,7 +79,7 @@ export function tagToRow(tag: Tag): Omit<TagRow, 'id'> {
     created_at: tag.createdAt,
     images: tag.images,
     hood_id: tag.hoodId,
-    state: tag.state,
+    state: tag.state && stateCode(tag.state, tag.country),
     country: tag.country,
     location_type: tag.locationType,
     loves: tag.loves,
@@ -126,7 +127,7 @@ export function rowToTag(row: TagRow): Tag {
     createdAt: row.created_at,
     images: row.images,
     hoodId: row.hood_id,
-    state: row.state,
+    state: row.state ? stateCode(row.state, row.country) : undefined,
     country: row.country,
     locationType: row.location_type,
     loves: row.loves,

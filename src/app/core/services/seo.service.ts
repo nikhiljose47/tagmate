@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { stateName } from '../data/state-codes';
 import { Tag } from '../models/tag.model';
 
 const SITE_URL = 'https://todbook.com';
@@ -46,7 +47,8 @@ export class SeoService extends TitleStrategy {
     }
     const text = post.highlight.replace(/\s+/g, ' ').trim();
     const heading = this.clip(post.title?.trim() || text || 'Local post', 60);
-    const place = post.state?.trim();
+    // People search for "Karnataka", not "KA".
+    const place = stateName(post.state, post.country);
     this.apply(
       `${heading}${place ? ` – ${place}` : ''} | Todbook`,
       this.clip(text, 160) || DEFAULT_DESCRIPTION,

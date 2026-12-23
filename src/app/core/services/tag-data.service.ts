@@ -1,3 +1,4 @@
+import { stateSpellings } from '../data/state-codes';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -228,8 +229,14 @@ export class TagDataService {
 
     if (scope?.tag) query = query.eq('tag', scope.tag);
     if (scope?.postSubtype) query = query.eq('post_subtype', scope.postSubtype);
-    // Case-insensitive since stored casing isn't guaranteed consistent across posts.
-    if (scope?.state) query = query.ilike('state', scope.state);
+    if (scope?.state) {
+      // Rows older than the state-code migration may still hold the full name.
+      const spellings = stateSpellings(scope.state, scope.country);
+      query =
+        spellings.length > 1
+          ? query.or(spellings.map((spelling) => `state.ilike."${spelling}"`).join(','))
+          : query.ilike('state', spellings[0]!);
+    }
     if (scope?.country) query = query.ilike('country', scope.country);
 
     if (search) {

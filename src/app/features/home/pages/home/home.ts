@@ -35,6 +35,7 @@ import { TagEmojiPipe } from '../../../../shared/pipes/tag-emoji.pipe';
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
 import { HomeFeedCacheService } from '../../services/home-feed-cache.service';
+import { areaIdOf } from '../../../../core/data/state-codes';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
 import { PosterBodyComponent } from '../../../../shared/poster/poster-body.component';
@@ -279,20 +280,21 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     const home = this.hood();
     const homeState = home?.state?.trim();
     if (homeState) {
-      const norm = (s: string) => s.trim().toLowerCase();
-      const homeArea = areas.find((area) => norm(area.label) === norm(homeState));
+      const country = home?.country?.trim() || homeState;
+      const areaId = areaIdOf(homeState, country);
+      const homeArea = areas.find((area) => area.id === areaId);
       if (homeArea) {
         this.workspace.feedScope.set(this.toScope(homeArea, this.topCategoryFor(homeArea)));
         return;
       }
 
-      // No posts yet in the user's home hood — scope there anyway (freeform)
-      // so the empty state offers to be the first post in *their* hood,
-      // instead of silently falling back to someone else's state.
+      // None of the newest posts are from the user's state: scope there anyway
+      // (freeform). scopedReload then asks for that state's own posts, and only if
+      // there are none does the empty state offer to write the first one.
       this.workspace.feedScope.set({
-        areaId: this.scopeKey(homeState),
+        areaId,
         location: homeState,
-        country: home?.country?.trim() || homeState,
+        country,
         hood: home?.place?.trim() || home?.district?.trim() || homeState,
         category: 'around',
         freeform: true,
@@ -310,9 +312,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   /** Refetches scoped to state+country once an area is settled on, instead of paging the global feed. */
   private readonly scopedReload = effect(() => {
     const scope = this.workspace.feedScope();
-    // Ignore null/freeform rather than clearing loadedAreaId on them: an empty result briefly
-    // nulls the scope too, and treating that as "no area" would refetch forever.
-    if (!scope || scope.freeform) return;
+    // Ignore null rather than clearing loadedAreaId on it: an empty result briefly nulls
+    // the scope too, and treating that as "no area" would refetch forever.
+    if (!scope) return;
 
     const areaId = scope.areaId;
     if (areaId === this.loadedAreaId) return;
@@ -868,7 +870,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   private currentScopeFilter(): { state?: string; country: string } | undefined {
     const scope = this.workspace.feedScope();
-    if (!scope || scope.freeform) return undefined;
+    if (!scope) return undefined;
     // `location` falls back to the country name when a post has no `state` (see areasFor/toScope).
     const hasDistinctState =
       scope.location.trim().toLowerCase() !== scope.country.trim().toLowerCase();
@@ -1263,13 +1265,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private areaIdFor(post: Tag | undefined): string {
-    const state = this.stateFor(post);
-    const country = this.countryFor(post);
-    // ID is state+country so "Kerala, India" and (hypothetically) "Kerala, X"
-    // don't collide. Fall back to country-only when state is missing.
-    if (state && country) return this.scopeKey(`${state}::${country}`);
-    if (country) return this.scopeKey(country);
-    return '';
+    return areaIdOf(this.stateFor(post), this.countryFor(post));
   }
 
   private emptyMainCategoryCounts(): Record<(typeof FEED_MAIN_CATEGORIES)[number], number> {
@@ -1306,15 +1302,5 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
    *  changing the stored parent tag. */
   private mainCategoryFor(post: Tag): (typeof FEED_MAIN_CATEGORIES)[number] | null {
     return resolveFeedScope(post);
-  }
-
-  private scopeKey(value: string): string {
-    return (
-      value
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'nearby'
-    );
   }
 }

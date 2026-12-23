@@ -25,7 +25,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { Store } from '@ngrx/store';
 import { selectHood } from '../../store/user-preferences/user-preference.selectors';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
-import { placeCode } from '../../core/data/state-codes';
+import { areaIdOf, placeCode, stateCode, stateName } from '../../core/data/state-codes';
 import {
   AVAILABLE_POST_CATEGORIES,
   isAvailablePost,
@@ -106,9 +106,16 @@ export class AppTopbarComponent implements OnDestroy {
   protected readonly nominatimSuggestions = computed(() => {
     const existingIds = new Set(this.workspace.feedAreas().map((a) => a.id));
     return this.nominatimResults().filter((place) => {
-      const id = this.toAreaId(place.address?.state ?? '', place.address?.country ?? '');
+      const id = areaIdOf(place.address?.state, place.address?.country);
       return id && !existingIds.has(id);
     });
+  });
+
+  /** The user's home state among the areas the feed knows about. */
+  private readonly homeArea = computed(() => {
+    const h = this.hood();
+    const id = h?.state ? areaIdOf(h.state, h.country) : '';
+    return id ? this.workspace.feedAreas().find((a) => a.id === id) : undefined;
   });
 
   /**
@@ -120,11 +127,7 @@ export class AppTopbarComponent implements OnDestroy {
     const scope = this.workspace.feedScope();
     if (scope?.category === 'hot-now') return 0;
 
-    const h = this.hood();
-    const norm = (s: string) => s.trim().toLowerCase();
-    const area = this.workspace
-      .feedAreas()
-      .find((a) => (h?.state ? norm(a.label) === norm(h.state) : false));
+    const area = this.homeArea();
     return area?.categoryCounts['hot-now'] ?? 0;
   });
 
@@ -135,11 +138,7 @@ export class AppTopbarComponent implements OnDestroy {
    * nothing to see.
    */
   protected readonly hasHotNowActivity = computed(() => {
-    const h = this.hood();
-    const norm = (s: string) => s.trim().toLowerCase();
-    const area = this.workspace
-      .feedAreas()
-      .find((a) => (h?.state ? norm(a.label) === norm(h.state) : false));
+    const area = this.homeArea();
     return (area?.categoryCounts['hot-now'] ?? 0) > 0;
   });
 
@@ -214,7 +213,8 @@ export class AppTopbarComponent implements OnDestroy {
     if (!query) return options;
     return options.filter(
       (option) =>
-        option.label.toLowerCase().includes(query) || option.country.toLowerCase().includes(query),
+        option.label.toLowerCase().includes(query) ||
+        this.areaDetail(option).toLowerCase().includes(query),
     );
   });
 
@@ -325,6 +325,13 @@ export class AppTopbarComponent implements OnDestroy {
   protected pickFirstHoodModalResult(): void {
     const first = this.hoodModalAreaResults()[0];
     if (first) this.pickHoodArea(first);
+  }
+
+  /** Second line of an area row: "Karnataka, India" under "KA". */
+  protected areaDetail(area: { label: string; country: string }): string {
+    if (area.label === area.country) return 'Country feed';
+    const name = stateName(area.label, area.country);
+    return name === area.label ? area.country : `${name}, ${area.country}`;
   }
 
   /** Marks a known feed area as the pending (not-yet-saved) pick. */
@@ -583,14 +590,7 @@ export class AppTopbarComponent implements OnDestroy {
     const h = this.hood();
     if (!h?.state) return;
 
-    const norm = (s: string) => s.trim().toLowerCase();
-    const existing = this.workspace
-      .feedAreas()
-      .find(
-        (a) =>
-          norm(a.label) === norm(h.state) &&
-          (h.country ? norm(a.country) === norm(h.country) : true),
-      );
+    const existing = this.homeArea();
 
     if (existing) {
       this.workspace.feedScope.set({
@@ -601,14 +601,7 @@ export class AppTopbarComponent implements OnDestroy {
         category: 'hot-now',
       });
     } else {
-      const slug = (v: string) =>
-        v
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '');
-      const areaId =
-        h.state && h.country ? slug(`${h.state}::${h.country}`) : slug(h.country || h.state);
+      const areaId = areaIdOf(h.state, h.country || h.state);
       this.workspace.feedScope.set({
         areaId,
         location: h.state,
@@ -628,8 +621,7 @@ export class AppTopbarComponent implements OnDestroy {
   protected isUserHood(state: string | undefined, country: string | undefined): boolean {
     const h = this.hood();
     if (!h?.state || !state) return false;
-    const norm = (s: string) => s.trim().toLowerCase();
-    return norm(h.state) === norm(state) && (!!country ? norm(h.country) === norm(country) : true);
+    return areaIdOf(h.state, h.country) === areaIdOf(state, country || h.country);
   }
 
   @HostListener('document:keydown.escape')
@@ -669,7 +661,7 @@ export class AppTopbarComponent implements OnDestroy {
   private applyFeedFromNominatim(place: NominatimPlace): void {
     const state = place.address?.state ?? '';
     const country = place.address?.country ?? '';
-    const areaId = this.toAreaId(state, country);
+    const areaId = areaIdOf(state, country);
     if (!areaId) return;
 
     // If an existing area already covers this state+country, use it as-is.
@@ -704,7 +696,13 @@ export class AppTopbarComponent implements OnDestroy {
       headers: { 'Accept-Language': 'en', 'User-Agent': 'Tagmate/1.0' },
     })
       .then(async (res) => {
-        const results = (await res.json()) as NominatimPlace[];
+        const results = ((await res.json()) as NominatimPlace[]).map((place) => ({
+          ...place,
+          address: place.address && {
+            ...place.address,
+            state: stateCode(place.address.state, place.address.country) || undefined,
+          },
+        }));
         if (signal.aborted) return;
         // Deduplicate by state+country so we don't show 6 rows for "Mumbai".
         const seen = new Set<string>();
@@ -720,17 +718,5 @@ export class AppTopbarComponent implements OnDestroy {
       .catch(() => {
         if (!signal.aborted) this.isNominatimLoading.set(false);
       });
-  }
-
-  private toAreaId(state: string, country: string): string {
-    const slug = (v: string) =>
-      v
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
-    if (state && country) return slug(`${state}::${country}`);
-    if (country) return slug(country);
-    return '';
   }
 }

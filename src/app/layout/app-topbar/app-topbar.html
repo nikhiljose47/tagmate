@@ -375,7 +375,7 @@
           <em class="home-district-hood-badge">(Home)</em>
           }
         </strong>
-        <small>{{ area.label !== area.country ? area.country : 'Country feed' }}</small>
+        <small>{{ areaDetail(area) }}</small>
       </span>
       <span class="hood-modal-count">{{ area.postCount }}</span>
       @if (isPendingArea(area.id)) {
@@ -404,7 +404,7 @@
           <em class="home-district-hood-badge">(Home)</em>
           }
         </strong>
-        <small>{{ place.address.country || '' }}</small>
+        <small>{{ areaDetail({ label: place.address.state || '', country: place.address.country || '' }) }}</small>
       </span>
       @if (isPendingNominatim(place.place_id)) {
       <i class="bi bi-check-circle-fill hood-modal-check" aria-hidden="true"></i>

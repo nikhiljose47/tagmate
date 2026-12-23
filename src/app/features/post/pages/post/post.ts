@@ -29,6 +29,7 @@ import { AppRoute } from '../../../../core/enums/route.enum';
 import { TagCategory } from '../../../../core/enums/tag-category.enum';
 import { NetworkService } from '../../../../core/services/network.service';
 import { TelemetryService } from '../../../../core/services/telemetry.service';
+import { areaIdOf } from '../../../../core/data/state-codes';
 import { HomeFeedCacheService } from '../../../home/services/home-feed-cache.service';
 import { WorkspaceStateService } from '../../../../layout/workspace/workspace-state.service';
 // Legacy personal-post templates (personal categories unchanged)
@@ -1635,11 +1636,7 @@ export class PostPage implements OnDestroy {
   private showPublishedPostInFeed(post: Tag): void {
     const state = post.state?.trim() ?? '';
     const country = post.country?.trim() ?? '';
-    const areaSource = state && country ? `${state}::${country}` : country || state;
-    const areaId = areaSource
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
+    const areaId = areaIdOf(state, country);
     if (!areaId) return;
 
     const available =
