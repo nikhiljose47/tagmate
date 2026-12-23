@@ -35,7 +35,7 @@ import { TagEmojiPipe } from '../../../../shared/pipes/tag-emoji.pipe';
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
 import { HomeFeedCacheService } from '../../services/home-feed-cache.service';
-import { areaIdOf } from '../../../../core/data/state-codes';
+import { areaIdOf, stateName } from '../../../../core/data/state-codes';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
 import { PosterBodyComponent } from '../../../../shared/poster/poster-body.component';
@@ -365,6 +365,12 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
         imageUrls: post.images?.filter(Boolean) ?? [],
         isMine: post.userId === myUid,
       }));
+  });
+
+  /** Full area name for sentences; the scope itself holds the state code ("KA"). */
+  protected readonly areaName = computed(() => {
+    const scope = this.workspace.feedScope();
+    return scope ? stateName(scope.location, scope.country) : '';
   });
 
   /** Current posts in this area hidden by the ads/services switch, so an empty view can say so. */

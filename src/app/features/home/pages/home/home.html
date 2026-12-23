@@ -34,7 +34,7 @@
       <span class="fb-first-post-icon">🔥</span>
       <strong>No hot now or emergency posts</strong>
       <p>
-        All quiet in {{ workspace.feedScope()?.location || 'your area' }}. When someone flags a
+        All quiet in {{ areaName() || 'your area' }}. When someone flags a
         post as Hot Now, it will show up here for 2 hours.
       </p>
       <div class="fb-first-post-actions">
@@ -59,7 +59,7 @@
       } @else {
       <strong
         >No current {{ workspace.availableMode() ? 'ads or services' : 'posts' }} in
-        {{ workspace.feedScope()?.location || 'this area' }}</strong
+        {{ areaName() || 'this area' }}</strong
       >
       <p>Check again or choose another area.</p>
       } @if (otherModeCount(); as n) {
