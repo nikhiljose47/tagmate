@@ -925,7 +925,7 @@ export class ProfilePage implements OnInit {
       const ok = await this.platform.setPostStatus(tag, 'resolved', '');
       if (ok && tag.id) {
         this.patchMyTag(tag.id, { currentStatus: 'resolved' });
-        this.toast.show('Marked sold/full.', 'success');
+        this.toast.show('Marked sold/full. Find it under Expired.', 'success');
       }
     } finally {
       this.setPendingAction(tag.id, false);
@@ -939,7 +939,7 @@ export class ProfilePage implements OnInit {
       const ok = await this.platform.setPostStatus(tag, 'cancelled', '');
       if (ok && tag.id) {
         this.patchMyTag(tag.id, { currentStatus: 'cancelled' });
-        this.toast.show('Post ended.', 'success');
+        this.toast.show('Post ended. Find it under Expired.', 'success');
       }
     } finally {
       this.setPendingAction(tag.id, false);

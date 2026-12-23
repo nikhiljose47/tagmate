@@ -290,44 +290,66 @@
 /* Sits below the top bar, the post header and the map buttons, and lets taps through, so a
    notification never blocks a control. Only its own close button takes input. */
 .app-toast {
+  --toast-tone: var(--tm-info, #0284c7);
+
   position: fixed;
   top: calc(var(--tm-topbar-h, 52px) + 150px);
   pointer-events: none;
   right: 18px;
   z-index: 10000;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 28px;
+  grid-template-columns: 32px minmax(0, 1fr) 28px;
   align-items: center;
-  gap: 10px;
-  width: min(420px, calc(100vw - 24px));
-  min-height: 46px;
-  border: 1px solid var(--tm-border, rgba(15, 23, 42, 0.08));
-  border-radius: 8px;
+  gap: 12px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 260px;
+  max-width: min(400px, calc(100vw - 24px));
+  min-height: 56px;
+  border: 1px solid color-mix(in srgb, var(--toast-tone) 28%, var(--tm-border, #e5e7eb));
+  border-radius: 12px;
   background: var(--tm-surface, #ffffff);
-  padding: 10px 12px;
+  padding: 11px 10px 11px 12px;
   color: var(--tm-text, #111827);
   box-shadow: var(--tm-shadow-lg, 0 16px 34px rgba(15, 23, 42, 0.14));
   animation: toastIn 0.22s ease-out;
 }
 
+.app-toast[data-tone='success'] {
+  --toast-tone: var(--tm-success, #16a34a);
+}
+
+.app-toast[data-tone='warning'] {
+  --toast-tone: var(--tm-warning, #d97706);
+}
+
+.app-toast[data-tone='danger'] {
+  --toast-tone: var(--tm-danger, #dc2626);
+}
+
+.app-toast[data-tone='quest'] {
+  --toast-tone: var(--tm-primary, #6366f1);
+}
+
 .app-toast-icon {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: #dcfce7;
-  color: #111827;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--toast-tone) 14%, transparent);
+  color: var(--toast-tone);
   font-size: 16px;
+  line-height: 1;
 }
 
 .app-toast-text {
   min-width: 0;
   color: var(--tm-text, #111827);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-  word-break: break-word;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
@@ -340,9 +362,11 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--tm-text, #111827);
+  color: var(--tm-text-secondary, #6b7280);
+  font-size: 12px;
+  line-height: 1;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.8;
   transition: opacity 0.15s ease;
 }
 
@@ -398,7 +422,7 @@
   .app-toast {
     right: 12px;
     left: 12px;
-    width: auto;
+    margin-inline: auto;
   }
 }
 
