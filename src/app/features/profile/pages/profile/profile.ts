@@ -53,6 +53,7 @@ import {
   userStorageKey,
   writeLocalStorage,
 } from '../../../../core/utils/local-storage.util';
+import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 
 type ProfileTab = 'posts' | 'saved' | 'settings';
 
@@ -851,16 +852,6 @@ export class ProfilePage implements OnInit {
     });
   }
 
-  /** Not expired and not manually ended — same rule the live feeds use.
-   *  Step 5.A: expiry is anchored on publication time, not draft/creation time. */
-  private isPostLive(tag: Tag): boolean {
-    if (tag.currentStatus && tag.currentStatus !== 'active') return false;
-    const anchor = tag.publishedAt ?? tag.createdAt;
-    const anchorMs = new Date(anchor).getTime();
-    if (Number.isNaN(anchorMs)) return true;
-    return anchorMs + tag.expiresIn * 60_000 > Date.now();
-  }
-
   /** True for a normal published post — draft/scheduled posts get their own
    *  section instead of mixing into Active/Expired (Step 5.A). */
   private isPublished(tag: Tag): boolean {
@@ -868,10 +859,10 @@ export class ProfilePage implements OnInit {
   }
 
   readonly activePosts = computed(() =>
-    this.myTags().filter((t) => this.isPublished(t) && this.isPostLive(t)),
+    this.myTags().filter((t) => this.isPublished(t) && isPostLive(t)),
   );
   readonly expiredPosts = computed(() =>
-    this.myTags().filter((t) => this.isPublished(t) && !this.isPostLive(t)),
+    this.myTags().filter((t) => this.isPublished(t) && !isPostLive(t)),
   );
   /** Step 5.A: the owner's own unfinished posts — never shown to anyone else. */
   readonly draftPosts = computed(() => this.myTags().filter((t) => t.publishStatus === 'draft'));

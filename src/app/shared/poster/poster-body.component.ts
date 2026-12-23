@@ -13,7 +13,8 @@ import { resolvePresentation } from './poster-presentation';
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './poster-body.component.html',
-  styleUrl: './poster-body.component.scss',
+  styleUrls: ['./poster-body.component.scss', './poster-layouts-d.scss'],
+  host: { '[attr.data-rhythm]': 'plan().rhythm' },
 })
 export class PosterBodyComponent {
   readonly post = input.required<Tag>();

@@ -328,6 +328,7 @@ export class SocialInteractionsService implements OnDestroy {
     const uid = this.currentUid();
     if (!uid) {
       this.warnSignInRequired('save');
+      this.toast.show('Log in to save posts.', 'info');
       return this.savedPosts().has(key);
     }
     if (this.isOffline('save')) return this.savedPosts().has(key);

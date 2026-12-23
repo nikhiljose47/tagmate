@@ -207,7 +207,10 @@ export class PostDetailPage implements OnInit {
   protected toggleSave(): void {
     const post = this.post();
     if (!post) return;
+    const wasSaved = this.social.isSaved(post);
     const saved = this.social.toggleSave(post);
+    // Unchanged for guests and offline; the service has already said why.
+    if (saved === wasSaved) return;
     this.toast.show(saved ? 'Post saved.' : 'Post removed from saved.', 'success');
   }
 

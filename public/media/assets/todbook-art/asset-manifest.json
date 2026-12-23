@@ -1,7 +1,56 @@
 {
  "schemaVersion": 2,
- "note": "Original starter assets; no third-party files bundled. Decorative only, not documentary media. v2 adds third-party (MIT/CC0/PDM) and procedural originals; see per-asset license fields. v2 adds third-party (MIT/CC0/PDM) and procedural originals; see per-asset license fields. v2 adds third-party (MIT/CC0/PDM) and procedural originals; see per-asset license fields.",
+ "note": "Original starter assets; no third-party files bundled. Decorative only, not documentary media. v2 adds third-party (MIT/CC0/PDM) and procedural originals; see per-asset license fields.",
  "assets": [
+  {
+   "id": "subject/books-stack",
+   "path": "subject/books-stack.svg",
+   "family": "subject",
+   "role": "decorative",
+   "origin": "original vector supplied in the Todbook R2 art brief",
+   "thirdParty": false,
+   "subjectIds": [
+    "books.exchange",
+    "books.reading"
+   ],
+   "sha256": "e4138cbc06e09124646ae93896ca601f43cf143cf78a405fbb53d9eae1121957"
+  },
+  {
+   "id": "subject/pottery-vessel",
+   "path": "subject/pottery-vessel.svg",
+   "family": "subject",
+   "role": "decorative",
+   "origin": "original vector supplied in the Todbook R2 art brief",
+   "thirdParty": false,
+   "subjectIds": [
+    "craft.pottery"
+   ],
+   "sha256": "503643402d50618ed45827237acd8538f540059bc45f700ac1848824e0fa69f7"
+  },
+  {
+   "id": "subject/yoga-mat-pose",
+   "path": "subject/yoga-mat-pose.svg",
+   "family": "subject",
+   "role": "decorative",
+   "origin": "original vector supplied in the Todbook R2 art brief",
+   "thirdParty": false,
+   "subjectIds": [
+    "movement.yoga"
+   ],
+   "sha256": "5cfe63cd80ec0428a5ea824b8a314fc731d1ee00253bbfc64f1505914a3e3657"
+  },
+  {
+   "id": "subject/music-guitar-silhouette",
+   "path": "subject/music-guitar-silhouette.svg",
+   "family": "subject",
+   "role": "decorative",
+   "origin": "original vector supplied in the Todbook R2 art brief",
+   "thirdParty": false,
+   "subjectIds": [
+    "music.live"
+   ],
+   "sha256": "5e8ed170313539b4d9154c8564f81f9d091199d4f1a729ad22db3a5ebe6b7e6e"
+  },
   {
    "id": "a01-geometric/sunburst",
    "path": "a01-geometric/sunburst.svg",
@@ -614,7 +663,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/hot-beverage.webp",
    "sha256": "01228abc67529de78a5d4a8d50c10cd612f7856242bdf816064c55d91f295672",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.coffee"
+   ]
   },
   {
    "id": "fluent/object/teacup-without-handle",
@@ -634,7 +686,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/teacup-without-handle.webp",
    "sha256": "56b3ecd35b566e3030c40d61a7a1abd3cf1bfe6fdbd12b35d09ab5ce1163146f",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.coffee"
+   ]
   },
   {
    "id": "fluent/object/books",
@@ -654,7 +709,12 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/books.webp",
    "sha256": "2ccb5c852357f17dc4e364a5614a366f39f9ede7475f83506382741467538100",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "books.exchange",
+    "books.reading",
+    "learning.school"
+   ]
   },
   {
    "id": "fluent/object/microphone",
@@ -674,7 +734,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/microphone.webp",
    "sha256": "c11d7c89eba7b95bda952925b76cda2f21be5808eb191e2fd7db83a305081625",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "music.live"
+   ]
   },
   {
    "id": "fluent/object/artist-palette",
@@ -694,7 +757,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/artist-palette.webp",
    "sha256": "e1faecff573ae57a1a105d7d41810973014e5414e2a2be84338e75f16f5a24e5",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "craft.art"
+   ]
   },
   {
    "id": "fluent/object/party-popper",
@@ -734,7 +800,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/shopping-bags.webp",
    "sha256": "73e2586abf4b708b71c8a9113f509f0e93af22f88c39995a78702e3b5406856b",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "shop.general"
+   ]
   },
   {
    "id": "fluent/object/guitar",
@@ -754,7 +823,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/guitar.webp",
    "sha256": "0c26b2bbc1d333547a7515dff1bd62de89e3d46f365181abf8a7f6a5a9a67842",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "music.live"
+   ]
   },
   {
    "id": "fluent/object/musical-notes",
@@ -774,7 +846,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/musical-notes.webp",
    "sha256": "315d45b05f641492009ed7c21349147833297bd9f83e2eff3225f1173aaf3317",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "music.dance"
+   ]
   },
   {
    "id": "fluent/object/headphone",
@@ -794,7 +869,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/headphone.webp",
    "sha256": "04ede83a28868a11a84ef608268b66ab82483a1e09758b02521953a3ace66fcc",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "music.live"
+   ]
   },
   {
    "id": "fluent/object/soccer-ball",
@@ -814,7 +892,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/soccer-ball.webp",
    "sha256": "1f044833077a3c639d497aa5fa27425eca9d1915632c1069e83b84efb56c916c",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "sport.football"
+   ]
   },
   {
    "id": "fluent/object/cricket-game",
@@ -834,7 +915,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/cricket-game.webp",
    "sha256": "15f4a023ac317ba84f81f45972750b4bd4457eb52dbe2e7946757f770cd9e865",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "sport.cricket"
+   ]
   },
   {
    "id": "fluent/object/trophy",
@@ -874,7 +958,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/basketball.webp",
    "sha256": "1455c6383ebb4b16e1e22513bb9190d30b73820f9a2f1a3affbd876e96b69d40",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "sport.basketball"
+   ]
   },
   {
    "id": "fluent/object/running-shoe",
@@ -894,7 +981,11 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/running-shoe.webp",
    "sha256": "724be3e2db21e7967407af3d192581da2b221b36e9c7ec91498def63f8112410",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "sport.running",
+    "movement.fitness"
+   ]
   },
   {
    "id": "fluent/object/bicycle",
@@ -914,7 +1005,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/bicycle.webp",
    "sha256": "d390148f0277cdf7c9cf8f448d85e3ffad6060f9fc3229387f780f42fa59bad3",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "sport.cycling"
+   ]
   },
   {
    "id": "fluent/object/automobile",
@@ -934,7 +1028,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/automobile.webp",
    "sha256": "6690b35f3bf084ef2539f163f34d64e4fb47f93134d9625f6cfdc1795c1de5b9",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "auto.vehicle"
+   ]
   },
   {
    "id": "fluent/object/wrench",
@@ -954,7 +1051,11 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/wrench.webp",
    "sha256": "167e19c0dea808fe4a2bcb95acc4693ae7774c7eb43311d9a4e130a2787ad112",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "work.trade",
+    "service.repair"
+   ]
   },
   {
    "id": "fluent/object/hammer-and-wrench",
@@ -974,7 +1075,11 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/hammer-and-wrench.webp",
    "sha256": "e3600f3aff5a65bc1e8f2ba60ed5236f2876e063f1e1a26715dfa53b1eb22f02",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "work.trade",
+    "service.repair"
+   ]
   },
   {
    "id": "fluent/object/briefcase",
@@ -994,7 +1099,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/briefcase.webp",
    "sha256": "73882b66265963bae7fd1a25c366ae4619a634c1cacb48834459a19e5f29678b",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "work.general"
+   ]
   },
   {
    "id": "fluent/object/laptop",
@@ -1014,7 +1122,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/laptop.webp",
    "sha256": "752930a289de87a09e1a65f8344171fbccca2a0c2881ad15e7ebb6db0a4e6875",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "work.software"
+   ]
   },
   {
    "id": "fluent/object/graduation-cap",
@@ -1034,7 +1145,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/graduation-cap.webp",
    "sha256": "75c1de7d5e17ce0f150d0c41b5adb2938e9c83431274deb261cac718f198c9f1",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "learning.school"
+   ]
   },
   {
    "id": "fluent/object/pencil",
@@ -1054,7 +1168,11 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/pencil.webp",
    "sha256": "3e2398952fbb629e23a59e4b7948bfc76770dd05760ca239727599b03daa19d1",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "learning.school",
+    "craft.art"
+   ]
   },
   {
    "id": "fluent/object/light-bulb",
@@ -1074,7 +1192,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/light-bulb.webp",
    "sha256": "9528fb077c95aa751440ec0ecd7e74dede6db81f1bed8fee14cab277801251dd",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "business.network"
+   ]
   },
   {
    "id": "fluent/object/calendar",
@@ -1154,7 +1275,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/birthday-cake.webp",
    "sha256": "2753066abac3e9e611856d47ef19c6ffc46b05c1d41bc5b595bba06380bb26a7",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.cake"
+   ]
   },
   {
    "id": "fluent/object/pizza",
@@ -1174,7 +1298,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/pizza.webp",
    "sha256": "a358cf7319e723c69fdd98913b2637c8cbb45424d9777e477ad1e52775cf56bb",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.pizza"
+   ]
   },
   {
    "id": "fluent/object/bowl-with-spoon",
@@ -1194,7 +1321,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/bowl-with-spoon.webp",
    "sha256": "b830c6c49a25ff2b33c1cabd546320340e87ded7acc70ccf1306bca9cbe4ccad",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.meal"
+   ]
   },
   {
    "id": "fluent/object/steaming-bowl",
@@ -1214,7 +1344,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/steaming-bowl.webp",
    "sha256": "68a4fe1f7f717c0ed1651458252e53867b96d507b9fd5658802651fb306a8b83",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.meal"
+   ]
   },
   {
    "id": "fluent/object/cooking",
@@ -1234,7 +1367,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/cooking.webp",
    "sha256": "c542253741ddb1444ea9a81a41e98ca9726ea9e67d1239402061f414ec9d9d73",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "food.meal"
+   ]
   },
   {
    "id": "fluent/object/banana",
@@ -1274,7 +1410,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/potted-plant.webp",
    "sha256": "a2ad3ebedf0b4b6504be1106fe01b68f76aed2c150ac9a8e27c95d06113a1740",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "nature.garden"
+   ]
   },
   {
    "id": "fluent/object/sunflower",
@@ -1314,7 +1453,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/house-with-garden.webp",
    "sha256": "0d5a6ea58fe4387f20668010646fdd9dc995836ac9fce7a60876ae70b8be9065",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "space.property"
+   ]
   },
   {
    "id": "fluent/object/airplane",
@@ -1354,7 +1496,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/camera.webp",
    "sha256": "d3bd06a949ab4cf6c41b23416cdc4d9ea99d8befad95a94aac29fb6a7f703952",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "craft.photo"
+   ]
   },
   {
    "id": "fluent/object/lipstick",
@@ -1374,7 +1519,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/lipstick.webp",
    "sha256": "66e4bc92d991d127b07bcc36d604ec4134912458321f4e1b3921b35993b4311c",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "service.makeup"
+   ]
   },
   {
    "id": "fluent/object/stethoscope",
@@ -1434,7 +1582,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/lotus.webp",
    "sha256": "8f8d2c9cecde2efc5db26f25617a1d9f66544cb1ec3747dbed80239fb7376e7a",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "movement.yoga"
+   ]
   },
   {
    "id": "fluent/object/teddy-bear",
@@ -1454,7 +1605,10 @@
    "approval": "license-ok",
    "path": "third-party/fluent/objects/teddy-bear.webp",
    "sha256": "7ee97f6fae33cdf8d1e3b4cc0021c594cf5d88f3f74c6c10e9774ad2eab8d237",
-   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution)."
+   "reviewNote": "MIT; copyright notice kept in third-party/fluent/LICENSE (required for redistribution).",
+   "subjectIds": [
+    "family.children"
+   ]
   },
   {
    "id": "fluent/object/ticket",
@@ -2138,7 +2292,10 @@
    "approval": "license-ok",
    "path": "third-party/photos/guitar.webp",
    "sha256": "5144ef43b17a59aac467ba221ba20c42fc6c7b8fcb5ee7c51a9d0e0adfa115aa",
-   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review."
+   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review.",
+   "subjectIds": [
+    "music.live"
+   ]
   },
   {
    "id": "photo/dumbbell",
@@ -2160,7 +2317,10 @@
    "approval": "license-ok",
    "path": "third-party/photos/dumbbell.webp",
    "sha256": "d1796e941911fda68f355f369b1d9bda9359bcc575ff6a7abd3290594c18931b",
-   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review."
+   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review.",
+   "subjectIds": [
+    "movement.fitness"
+   ]
   },
   {
    "id": "photo/vintage-car",
@@ -2267,10 +2427,10 @@
    "modifications": "square crop 560px, WebP",
    "usage": "decorative",
    "note": "Generic illustration only; never presented as the advertised product/venue.",
-   "approval": "license-ok",
+   "approval": "needs-human-approval",
    "path": "third-party/photos/scissors.webp",
    "sha256": "e26b95034282ba3cd396351b3ff2530b605bd1e09a3a159d12dcb0fded6018bd",
-   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review."
+   "reviewNote": "Third-party product branding is visible in frame; excluded from the runtime index and build."
   },
   {
    "id": "photo/typewriter",
@@ -2336,7 +2496,10 @@
    "approval": "license-ok",
    "path": "third-party/photos/pottery.webp",
    "sha256": "afe20371ce26529eabdccd16e11c5250ba2515261beef3f09811eb359bc07857",
-   "reviewNote": "Museum exhibit photographed by uploader (CC0); antiquities, no modern rights expected."
+   "reviewNote": "Museum exhibit photographed by uploader (CC0); antiquities, no modern rights expected.",
+   "subjectIds": [
+    "craft.pottery"
+   ]
   },
   {
    "id": "photo/seashell",
@@ -2402,7 +2565,10 @@
    "approval": "license-ok",
    "path": "third-party/photos/suitcase.webp",
    "sha256": "ccc6fe571ef51ea5ae3007d648758cfe6ad0498ff63803c6d89b98edc4be1653",
-   "reviewNote": "CC0 drawing (not a photograph); used as decorative print."
+   "reviewNote": "CC0 drawing (not a photograph); used as decorative print.",
+   "subjectIds": [
+    "travel.trip"
+   ]
   },
   {
    "id": "photo/wooden-chair",
@@ -2424,7 +2590,10 @@
    "approval": "license-ok",
    "path": "third-party/photos/wooden-chair.webp",
    "sha256": "b7ccb013be0ffd3277c38b9dacc2986d8000ee28fa0898c9d8cb76f69a646631",
-   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review."
+   "reviewNote": "CC0 on Wikimedia Commons / Flickr; no people, logos or text observed in review.",
+   "subjectIds": [
+    "books.reading"
+   ]
   },
   {
    "id": "photo/spices",

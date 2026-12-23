@@ -34,6 +34,10 @@ import { PostMenuComponent } from '../../../../shared/components/post-menu/post-
 import { Subject, takeUntil } from 'rxjs';
 import { WorkspaceStateService } from '../../../../layout/workspace/workspace-state.service';
 import { SocialPlatformService } from '../../../../core/services/social-platform.service';
+import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
+
+/** Consecutive pages of only expired posts to read past before stopping. */
+const MAX_EXPIRED_PAGES = 6;
 
 type FeedMode = 'latest' | 'nearby' | 'following';
 
@@ -78,6 +82,7 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
   protected readonly hasMore = signal(true);
   protected readonly showScrollTop = signal(false);
   private offset = 0;
+  private expiredPages = 0;
   private readonly PAGE_SIZE = 25;
   private searchTimeout?: ReturnType<typeof setTimeout>;
 
@@ -110,9 +115,7 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
         if (this.social.isHidden(post)) return false;
         if (this.platform.isBlocked(post.userId)) return false;
         if (category !== 'all' && post.tag !== category) return false;
-        // Temporarily disabled — see feed-beta.ts for context. `isPostLive()`
-        // is still defined below, just not enforced here for now.
-        // if (!this.isPostLive(post)) return false;
+        if (!isPostLive(post)) return false;
         return true;
       })
       .sort((a, b) => {
@@ -339,7 +342,10 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
   }
 
   protected toggleSave(post: Tag): void {
+    const wasSaved = this.social.isSaved(post);
     const saved = this.social.toggleSave(post);
+    // Unchanged for guests and offline; the service has already said why.
+    if (saved === wasSaved) return;
     this.toast.show(saved ? 'Post saved.' : 'Post removed from saved.', 'success');
   }
 
@@ -436,6 +442,7 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private handleLoadedPosts(newPosts: Tag[], reset: boolean): void {
+    const live = newPosts.filter((post) => isPostLive(post));
     if (reset) this.posts.set(newPosts);
     else {
       this.posts.update((current) => {
@@ -443,8 +450,15 @@ export class FeedPage implements OnInit, OnDestroy, AfterViewInit {
         return [...current, ...newPosts.filter((item) => !existingKeys.has(this.postKey(item)))];
       });
     }
-    if (!this.workspace.selectedPost() && newPosts[0]) this.workspace.selectPost(newPosts[0]);
+    if (!this.workspace.selectedPost() && live[0]) this.workspace.selectPost(live[0]);
     this.hasMore.set(newPosts.length === this.PAGE_SIZE);
+    // A page of only expired posts adds nothing to scroll to, so continue past it (bounded).
+    this.expiredPages = live.length ? 0 : this.expiredPages + 1;
+    if (this.mode() !== 'nearby' && this.hasMore() && this.expiredPages && this.expiredPages <= MAX_EXPIRED_PAGES) {
+      this.offset += this.PAGE_SIZE;
+      this.loadPosts();
+      return;
+    }
     this.isLoading.set(false);
     this.isLoadingMore.set(false);
   }

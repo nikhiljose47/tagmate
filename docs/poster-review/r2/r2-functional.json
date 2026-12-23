@@ -1,0 +1,290 @@
+{
+ "R1": {
+  "guest": {
+   "visible": [
+    "Weekend Book Swap",
+    "Something nice happened today",
+    "Ended Event Fixture",
+    "Started No End Fixture",
+    "Ongoing Fixture",
+    "Bad End Date Fixture",
+    "Custom Background Fixture",
+    "No Location Fixture",
+    "Expired TTL Fixture"
+   ],
+   "header": {
+    "name": "sample_user",
+    "location": "· 1 minute ago",
+    "map": true
+   },
+   "actions": [
+    "Like post",
+    "Open comments",
+    "Share post",
+    "Save post"
+   ],
+   "before": "3 likes · 2 comments",
+   "like": {
+    "active": false,
+    "counts": "3 likes · 2 comments",
+    "toast": "no toast"
+   },
+   "save": {
+    "active": false,
+    "toast": "Post removed from saved."
+   },
+   "share": "Weekend Book Swap /posts/func-0",
+   "comments": "/posts/func-0",
+   "posterAction": "/posts/func-0",
+   "map": {
+    "opened": 1,
+    "pressed": "true",
+    "canvas": 1,
+    "posterHidden": true,
+    "closed": true,
+    "posterBack": true
+   },
+   "noLocationMapDisabled": true,
+   "customBackgroundKept": {
+    "poster": false,
+    "bg": "rgb(30, 58, 138)"
+   },
+   "adsMode": [
+    "Priced Item Fixture",
+    "Priced Food Fixture",
+    "Offer 🛠️ Service Business FixtureBusine"
+   ],
+   "adsFoodFilter": [
+    "Priced Food Fixture"
+   ],
+   "adsAll": {
+    "posts": [
+     "Priced Item Fixture",
+     "Priced Food Fixture",
+     "Offer 🛠️ Service Business FixtureBusine"
+    ],
+    "businessPhone": "tel:+910000000000"
+   },
+   "openDetail": "/posts/func-9",
+   "writes": [],
+   "errors": []
+  },
+  "signedIn": {
+   "visible": [
+    "Weekend Book Swap",
+    "Something nice happened today",
+    "Ended Event Fixture",
+    "Started No End Fixture",
+    "Ongoing Fixture",
+    "Bad End Date Fixture",
+    "Custom Background Fixture",
+    "No Location Fixture",
+    "Expired TTL Fixture"
+   ],
+   "header": {
+    "name": "sample_user",
+    "location": "· 1 minute ago",
+    "map": true
+   },
+   "actions": [
+    "Like post",
+    "Open comments",
+    "Share post",
+    "Save post"
+   ],
+   "before": "3 likes · 2 comments",
+   "like": {
+    "active": true,
+    "counts": "4 likes · 2 comments"
+   },
+   "save": {
+    "active": true,
+    "toast": "Quest Completed: \"Civic Love\"! Reputation is updated securely."
+   },
+   "share": "Weekend Book Swap /posts/func-0",
+   "comments": "/posts/func-0",
+   "posterAction": "/posts/func-0",
+   "map": {
+    "opened": 1,
+    "pressed": "true",
+    "canvas": 1,
+    "posterHidden": true,
+    "closed": true,
+    "posterBack": true
+   },
+   "noLocationMapDisabled": true,
+   "customBackgroundKept": {
+    "poster": false,
+    "bg": "rgb(30, 58, 138)"
+   },
+   "adsMode": [
+    "Priced Item Fixture",
+    "Priced Food Fixture",
+    "Offer 🛠️ Service Business FixtureBusine"
+   ],
+   "adsFoodFilter": [
+    "Priced Food Fixture"
+   ],
+   "adsAll": {
+    "posts": [
+     "Priced Item Fixture",
+     "Priced Food Fixture",
+     "Offer 🛠️ Service Business FixtureBusine"
+    ],
+    "businessPhone": "tel:+910000000000"
+   },
+   "openDetail": "/posts/func-9",
+   "writes": [
+    "POST users",
+    "POST post_likes",
+    "POST notifications",
+    "POST users",
+    "POST user_saved_posts"
+   ],
+   "errors": []
+  }
+ },
+ "R2": {
+  "guest": {
+   "visible": [
+    "Weekend Book Swap",
+    "Something nice happened today",
+    "Started No End Fixture",
+    "Ongoing Fixture",
+    "Bad End Date Fixture",
+    "Custom Background Fixture",
+    "No Location Fixture",
+    "Expired TTL Fixture"
+   ],
+   "header": {
+    "name": "sample_user",
+    "location": "· 1 minute ago",
+    "map": true
+   },
+   "actions": [
+    "Like post",
+    "Open comments",
+    "Share post",
+    "Save post"
+   ],
+   "before": "3 likes · 2 comments",
+   "like": {
+    "active": false,
+    "counts": "3 likes · 2 comments",
+    "toast": "no toast"
+   },
+   "save": {
+    "active": false,
+    "toast": "Post removed from saved."
+   },
+   "share": "Weekend Book Swap /posts/func-0",
+   "comments": "/posts/func-0",
+   "posterAction": "/posts/func-0",
+   "map": {
+    "opened": 1,
+    "pressed": "true",
+    "canvas": 1,
+    "posterHidden": true,
+    "closed": true,
+    "posterBack": true
+   },
+   "noLocationMapDisabled": true,
+   "customBackgroundKept": {
+    "poster": false,
+    "bg": "rgb(30, 58, 138)"
+   },
+   "adsMode": [
+    "Priced Item Fixture",
+    "Priced Food Fixture",
+    "Offer 🛠️ Service Business FixtureBusine"
+   ],
+   "adsFoodFilter": [
+    "Priced Food Fixture"
+   ],
+   "adsAll": {
+    "posts": [
+     "Priced Item Fixture",
+     "Priced Food Fixture",
+     "Offer 🛠️ Service Business FixtureBusine"
+    ],
+    "businessPhone": "tel:+910000000000"
+   },
+   "openDetail": "/posts/func-9",
+   "writes": [],
+   "errors": []
+  },
+  "signedIn": {
+   "visible": [
+    "Weekend Book Swap",
+    "Something nice happened today",
+    "Started No End Fixture",
+    "Ongoing Fixture",
+    "Bad End Date Fixture",
+    "Custom Background Fixture",
+    "No Location Fixture",
+    "Expired TTL Fixture"
+   ],
+   "header": {
+    "name": "sample_user",
+    "location": "· 2 minutes ago",
+    "map": true
+   },
+   "actions": [
+    "Like post",
+    "Open comments",
+    "Share post",
+    "Save post"
+   ],
+   "before": "3 likes · 2 comments",
+   "like": {
+    "active": true,
+    "counts": "4 likes · 2 comments"
+   },
+   "save": {
+    "active": true,
+    "toast": "Quest Completed: \"Civic Love\"! Reputation is updated securely."
+   },
+   "share": "Weekend Book Swap /posts/func-0",
+   "comments": "/posts/func-0",
+   "posterAction": "/posts/func-0",
+   "map": {
+    "opened": 1,
+    "pressed": "true",
+    "canvas": 1,
+    "posterHidden": true,
+    "closed": true,
+    "posterBack": true
+   },
+   "noLocationMapDisabled": true,
+   "customBackgroundKept": {
+    "poster": false,
+    "bg": "rgb(30, 58, 138)"
+   },
+   "adsMode": [
+    "Priced Item Fixture",
+    "Priced Food Fixture",
+    "Offer 🛠️ Service Business FixtureBusine"
+   ],
+   "adsFoodFilter": [
+    "Priced Food Fixture"
+   ],
+   "adsAll": {
+    "posts": [
+     "Priced Item Fixture",
+     "Priced Food Fixture",
+     "Offer 🛠️ Service Business FixtureBusine"
+    ],
+    "businessPhone": "tel:+910000000000"
+   },
+   "openDetail": "/posts/func-9",
+   "writes": [
+    "POST users",
+    "POST post_likes",
+    "POST notifications",
+    "POST users",
+    "POST user_saved_posts"
+   ],
+   "errors": []
+  }
+ }
+}

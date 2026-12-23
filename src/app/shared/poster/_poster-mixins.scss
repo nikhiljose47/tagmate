@@ -1,0 +1,12 @@
+@mixin rows($areas, $rows) {
+  grid-template-areas: $areas;
+  grid-template-rows: $rows;
+}
+@mixin on($surface, $text) {
+  --s: var(--pb-#{$surface});
+  --t: var(--pb-#{$text});
+}
+/* Full-bleed: cancel the poster padding on the chosen sides. */
+@mixin bleed($top: 0, $bottom: 0) {
+  margin: calc(var(--p) * -1 * #{$top}) calc(var(--p) * -1) calc(var(--p) * -1 * #{$bottom});
+}

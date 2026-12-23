@@ -1,15 +1,18 @@
 import { Tag } from '../../core/models/tag.model';
-import { pickAsset, PoolName } from './poster-asset-pools';
+import { POSTER_ASSET_INDEX } from './poster-asset-index.generated';
+import { resolveSubject, SubjectMatch } from './poster-subjects';
 
 /**
- * Graphic-poster body engine (visual-v1).
+ * Graphic-poster body engine (visual-v2, subject-aware).
  * Pure, deterministic: same post id + same eligible data => same plan.
+ * Artwork follows the resolved subject (poster-subjects.ts); with no confident subject the
+ * poster is typographic. Structure per layout lives in poster-body.component.scss.
  * Assets are local files under /media/assets/todbook-art (public/), never user input.
  */
 
 export const POSTER_ENGINE_ENABLED = true; // flip to false to restore the legacy gradient/emoji body
 export const POSTER_ART_BASE = 'media/assets/todbook-art/';
-const VISUAL_VERSION = 'visual-v1';
+const VISUAL_VERSION = 'visual-v2';
 
 export type FamilyId = 'a01' | 'a02' | 'b01' | 'b02' | 'd01' | 'd02' | 'd03' | 'd04' | 'd05' | 'd06';
 export type LayoutId =
@@ -41,11 +44,19 @@ export interface PostViewData {
   summary?: string;
   facts: readonly Fact[];
   sourceLabel?: string;
-  latinTitle: boolean;
+  /** `ml` when the title is Malayalam, for shaping and line height. */
+  lang?: 'ml';
+  titleSize: 's' | 'm' | 'l';
   long: boolean;
 }
 
-export interface PosterArt { src: string; slot: 'hero' | 'acc1' | 'acc2' | 'extra'; kind: 'svg' | 'object' | 'person' | 'photo'; }
+/** back = shape behind the hero, hero = subject artwork, echo = second print of the hero, acc = related accent. */
+export interface PosterArt {
+  src: string;
+  slot: 'back' | 'hero' | 'echo' | 'acc';
+  kind: 'svg' | 'object' | 'photo';
+}
+export type Rhythm = 'compact' | 'medium' | 'hero';
 
 export interface PostPresentation {
   layout: LayoutId;
@@ -53,10 +64,11 @@ export interface PostPresentation {
   contentKind: ContentKind;
   paletteId: string;
   palette: Palette;
-  motifId: string;
+  rhythm: Rhythm;
+  subject: SubjectMatch;
   art: readonly PosterArt[];
+  hasHero: boolean;
   texture?: string;
-  hasPhoto: boolean;
   seed: number;
   primary?: PrimaryAction;
   view: PostViewData;
@@ -110,48 +122,62 @@ const PALETTES: Record<FamilyId, Record<string, Palette>> = {
 
 const a = (p: string) => POSTER_ART_BASE + (/\.(webp|svg|png)$/.test(p) ? p : p + '.svg');
 
-/**
- * Art slot reference. Plain string = bundled original SVG id.
- * '@pool' / '@pool2' / '@pool3' = n-th distinct stable pick from a category-aware pool
- * (obj, person, photo, paper, geo); '|fallback' is used when the pool is empty.
- */
-type Ref = string;
-interface LayoutDef { family: FamilyId; hero: Ref; acc?: Ref[]; extra?: Ref; texture?: string; needs?: 'date'; photo?: boolean; }
+interface LayoutDef {
+  family: FamilyId;
+  rhythm: Rhythm;
+  /** Works without subject artwork; `neutral` is the geometry shown in its place. */
+  bare?: true;
+  neutral?: string;
+  /** Typographic design: only used when there is no subject artwork. */
+  typeOnly?: true;
+  back?: string;
+  echo?: true;
+  /** Number of same-subject accents. */
+  acc?: number;
+  /** Fact/copy sit in half-width columns, so long text is not eligible. */
+  columns?: true;
+  needsDate?: true;
+  /** Only for subjects whose hero artwork is a figure. */
+  figure?: true;
+  texture?: true;
+}
 
-/** 30 compositions; structure lives in poster-body.scss under `.pb--<layout>`. */
+/** 30 compositions; structure lives in poster-body.component.scss under `.pb--<layout>`. */
 const LAYOUTS: Record<LayoutId, LayoutDef> = {
-  'a01-shape-corners': { family: 'a01', hero: 'a01-geometric/soft-flower', acc: ['a01-geometric/squash-star', 'a01-geometric/sunburst'], extra: '@obj' },
-  'a01-color-stage': { family: 'a01', hero: 'a01-geometric/arch-stack', acc: ['a01-geometric/orbit-circles', '@geo'], extra: '@obj' },
-  'a01-geometric-grid': { family: 'a01', hero: 'a01-geometric/checker-ribbon', acc: ['@geo|a01-geometric/sunburst', 'a01-geometric/soft-flower'], extra: '@obj' },
-  'a02-circle-editorial': { family: 'a02', hero: '@photo|a02-editorial/offset-disc', acc: ['a02-editorial/pink-asterisk', 'a02-editorial/oval-frame'], extra: 'a02-editorial/ink-arrow', photo: true },
-  'a02-cover-split': { family: 'a02', hero: '@photo|b01-collage/portrait-profile', acc: ['a02-editorial/margin-rules', 'a02-editorial/pink-asterisk'], extra: 'a02-editorial/ink-underline', photo: true },
-  'a02-type-feature': { family: 'a02', hero: 'a02-editorial/offset-disc', acc: ['a02-editorial/ink-underline'] },
-  'b01-duotone-cutout': { family: 'b01', hero: '@photo|b01-collage/portrait-bob', acc: ['b01-collage/color-swatch', '@paper'], extra: 'b01-collage/ink-speckle', texture: '@tex', photo: true },
-  'b01-layered-frames': { family: 'b01', hero: '@photo|b01-collage/cutout-frame', acc: ['@photo2|b01-collage/portrait-profile', 'b01-collage/color-swatch'], extra: '@paper', photo: true },
-  'b01-object-collage': { family: 'b01', hero: '@photo|b01-collage/hand-cutout', acc: ['@paper|d02-paper/pink-torn', 'b01-collage/ink-speckle'], extra: 'b01-collage/hand-cutout', texture: '@tex', photo: true },
-  'b02-shared-table': { family: 'b02', hero: 'b02-human/community-table', acc: ['@person|b02-human/shared-meal'], extra: '@person2' },
-  'b02-character-story': { family: 'b02', hero: 'b02-human/two-creators', acc: ['@person|b02-human/helping-hands', '@person2'], extra: '@obj' },
-  'b02-market-vignette': { family: 'b02', hero: 'b02-human/market-stall', acc: ['@person|b02-human/reader'], extra: '@obj' },
-  'd01-optical-window': { family: 'd01', hero: 'd01-riso/perspective-checker', acc: ['d01-riso/offset-sun'], extra: '@obj', texture: '@tex' },
-  'd01-two-ink': { family: 'd01', hero: 'd01-riso/offset-sun', acc: ['d01-riso/halftone-wave', 'd01-riso/registration-cross'], extra: '@geo', texture: '@tex' },
-  'd01-vintage-print': { family: 'd01', hero: 'd01-riso/ink-stripes', acc: ['d01-riso/retro-scallop'], extra: '@obj', texture: '@tex' },
-  'd02-paper-note': { family: 'd02', hero: 'd02-paper/cream-torn', acc: ['d02-paper/tape', '@paper|d02-paper/pink-torn'], extra: '@obj', texture: '@tex' },
-  'd02-scrapbook-cluster': { family: 'd02', hero: '@paper|d02-paper/blue-torn', acc: ['d02-paper/newsprint-strip', 'd02-paper/paperclip'], extra: '@photo', texture: '@tex' },
-  'd02-folded-poster': { family: 'd02', hero: '@obj|d02-paper/pink-torn', acc: ['d02-paper/tape', 'd02-paper/paperclip'], extra: '@paper2', texture: '@tex' },
-  'd03-object-stage': { family: 'd03', hero: '@obj|d03-dimensional/glossy-orb', acc: ['d03-dimensional/rounded-podium', '@obj2|d03-dimensional/balloon-star'], extra: 'd03-dimensional/balloon-star' },
-  'd03-floating-orbit': { family: 'd03', hero: '@obj|d03-dimensional/floating-cube', acc: ['@obj2|d03-dimensional/soft-ring', '@obj3|d03-dimensional/glossy-orb'], extra: 'd03-dimensional/soft-ring' },
-  'd03-dimensional-type': { family: 'd03', hero: '@obj|d03-dimensional/ribbon-knot', acc: ['d03-dimensional/ribbon-knot'], extra: '@obj2' },
-  'd04-modular-grid': { family: 'd04', hero: 'd04-swiss/grid-cross', acc: ['d04-swiss/circle-modules'], extra: '@geo' },
-  'd04-diagonal-fields': { family: 'd04', hero: 'd04-swiss/diagonal-block', acc: ['d04-swiss/half-disc'], extra: '@obj' },
-  'd04-type-rhythm': { family: 'd04', hero: 'd04-swiss/stacked-lines', acc: ['d04-swiss/modular-bars'], extra: '@geo' },
-  'd05-burst': { family: 'd05', hero: 'd05-comic/explosion', acc: ['d05-comic/comic-dots', 'd05-comic/spark-pair'], extra: '@obj' },
-  'd05-speech': { family: 'd05', hero: 'd05-comic/speech-bubble', acc: ['d05-comic/comic-dots'], extra: '@obj' },
-  'd05-action-lines': { family: 'd05', hero: 'd05-comic/speed-lines', acc: ['d05-comic/lightning'], extra: '@obj' },
-  'd06-single-ticket': { family: 'd06', hero: 'd06-ticket/ticket-outline', acc: ['d06-ticket/perforation'], extra: '@obj', needs: 'date' },
-  'd06-stacked-tickets': { family: 'd06', hero: 'd06-ticket/stamp-border', acc: ['d06-ticket/corner-ornament'], extra: '@obj' },
-  'd06-stamp-edition': { family: 'd06', hero: 'd06-ticket/rosette', acc: ['d06-ticket/double-rule'], extra: '@obj' },
+  'a01-shape-corners': { family: 'a01', rhythm: 'hero', bare: true, back: 'a01-geometric/soft-flower' },
+  'a01-color-stage': { family: 'a01', rhythm: 'hero' },
+  'a01-geometric-grid': { family: 'a01', rhythm: 'medium', bare: true, neutral: '@geo', columns: true },
+  'a02-circle-editorial': { family: 'a02', rhythm: 'hero', back: 'a02-editorial/ink-arrow' },
+  'a02-cover-split': { family: 'a02', rhythm: 'hero', columns: true },
+  'a02-type-feature': { family: 'a02', rhythm: 'compact', bare: true, typeOnly: true },
+  'b01-duotone-cutout': { family: 'b01', rhythm: 'hero', texture: true },
+  'b01-layered-frames': { family: 'b01', rhythm: 'hero', echo: true },
+  'b01-object-collage': { family: 'b01', rhythm: 'hero', back: '@paper', acc: 1, texture: true },
+  'b02-shared-table': { family: 'b02', rhythm: 'hero', acc: 1 },
+  'b02-character-story': { family: 'b02', rhythm: 'hero', figure: true },
+  'b02-market-vignette': { family: 'b02', rhythm: 'hero', acc: 1 },
+  'd01-optical-window': { family: 'd01', rhythm: 'hero' },
+  'd01-two-ink': { family: 'd01', rhythm: 'hero', echo: true, bare: true, columns: true, texture: true },
+  'd01-vintage-print': { family: 'd01', rhythm: 'medium', texture: true },
+  'd02-paper-note': { family: 'd02', rhythm: 'medium', back: 'd02-paper/tape', texture: true },
+  'd02-scrapbook-cluster': { family: 'd02', rhythm: 'hero', back: '@paper', acc: 1, texture: true },
+  'd02-folded-poster': { family: 'd02', rhythm: 'hero', columns: true, texture: true },
+  'd03-object-stage': { family: 'd03', rhythm: 'hero' },
+  'd03-floating-orbit': { family: 'd03', rhythm: 'hero', acc: 2 },
+  'd03-dimensional-type': { family: 'd03', rhythm: 'medium' },
+  'd04-modular-grid': { family: 'd04', rhythm: 'medium', bare: true, neutral: 'd04-swiss/circle-modules', columns: true },
+  'd04-diagonal-fields': { family: 'd04', rhythm: 'medium', bare: true, neutral: 'd04-swiss/half-disc' },
+  'd04-type-rhythm': { family: 'd04', rhythm: 'compact', bare: true, typeOnly: true },
+  'd05-burst': { family: 'd05', rhythm: 'hero', back: 'd05-comic/explosion' },
+  'd05-speech': { family: 'd05', rhythm: 'medium' },
+  'd05-action-lines': { family: 'd05', rhythm: 'hero' },
+  'd06-single-ticket': { family: 'd06', rhythm: 'medium', bare: true, needsDate: true },
+  'd06-stacked-tickets': { family: 'd06', rhythm: 'medium', needsDate: true },
+  'd06-stamp-edition': { family: 'd06', rhythm: 'medium', bare: true, needsDate: true },
 };
 const LAYOUT_IDS = Object.keys(LAYOUTS) as LayoutId[];
+/** Always readable, no artwork needed: used when nothing in the category's families fits. */
+const SAFE_LAYOUTS: LayoutId[] = ['a02-type-feature', 'd04-type-rhythm', 'd04-diagonal-fields'];
 
 const ALL: FamilyId[] = ['a01', 'a02', 'b01', 'b02', 'd01', 'd02', 'd03', 'd04', 'd05', 'd06'];
 /** Category -> eligible families (01 §5). */
@@ -165,11 +191,9 @@ const CATEGORY_FAMILIES: Record<string, FamilyId[]> = {
   poll: ['a01', 'b02', 'd05'], 'hot-now': ['a01', 'a02', 'd05'], available: ['a02', 'd04', 'd06'],
 };
 const DEFAULT_FAMILIES: FamilyId[] = ['a01', 'a02', 'd01', 'd02', 'd04'];
-/** Sensitive categories: restrained typographic layouts only, no figurative art. */
+/** Sensitive categories: calm typographic layouts only, no subject artwork. */
 const RESTRAINED = new Set(['alert', 'health', 'notice', 'dating']);
-const RESTRAINED_LAYOUTS: LayoutId[] = ['a02-type-feature', 'a02-cover-split', 'd04-modular-grid', 'd04-type-rhythm', 'd06-stamp-edition'];
-/** Layouts whose hero is a figure/portrait — skip for restrained topics (avoid implying a real person). */
-const FIGURATIVE = new Set<LayoutId>(['a02-cover-split', 'b01-duotone-cutout', 'b01-layered-frames', 'b02-character-story', 'b02-shared-table']);
+const RESTRAINED_LAYOUTS: LayoutId[] = ['a02-type-feature', 'd04-type-rhythm', 'd04-modular-grid', 'd04-diagonal-fields'];
 
 /** FNV-1a 32-bit unsigned. */
 export function stableHash(input: string): number {
@@ -187,10 +211,29 @@ function str(v: unknown): string | undefined {
 
 const DATE_FMT = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
+/** Keeps "2:30 pm" on one line. */
+const formatDate = (d: Date) => DATE_FMT.format(d).replace(/\s(?=[ap]\.?m)/i, '\u00a0');
+
 function validDate(iso?: string): Date | undefined {
   if (!iso) return undefined;
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+const HEADLINE_MAX = 90;
+
+/**
+ * Most posts have no separate title, only text. When its first line is a whole paragraph, the
+ * headline is the opening phrase and the rest continues in the body: nothing is reworded or lost.
+ */
+function splitHeadline(line: string): [headline: string, rest: string] {
+  if (line.length <= HEADLINE_MAX) return [line, ''];
+  const opening = line.slice(0, HEADLINE_MAX);
+  const breakAt = (pattern: RegExp) => Math.max(-1, ...[...opening.matchAll(pattern)].map((m) => m.index + m[0].length));
+  const sentence = breakAt(/[.!?।](?=\s)/g);
+  const clause = breakAt(/[,;:](?=\s)|\s[–—-](?=\s)/g);
+  const cut = sentence >= 20 ? sentence : clause >= 25 ? clause : opening.lastIndexOf(' ') >= 25 ? opening.lastIndexOf(' ') : -1;
+  return cut < 0 ? [line, ''] : [line.slice(0, cut).trim(), line.slice(cut).trim()];
 }
 
 export function normalizePost(post: Tag, id: string): PostViewData {
@@ -200,16 +243,18 @@ export function normalizePost(post: Tag, id: string): PostViewData {
 
   const highlight = (post.highlight ?? '').trim();
   const lines = highlight.split(/\r?\n/);
-  const title = str(post.title) ?? str(lines[0]) ?? 'Untitled post';
+  const stored = str(post.title);
+  const [headline, rest] = stored ? [stored, ''] : splitHeadline(lines[0]?.trim() ?? '');
+  const title = str(headline) ?? 'Untitled post';
   // Drop only an exact duplicated first line from the displayed body.
-  const bodyLines = lines[0]?.trim() === title ? lines.slice(1) : lines;
+  const bodyLines = !stored || lines[0]?.trim() === title ? [rest, ...lines.slice(1)] : lines;
   const summary = str(pres?.['summary']) ?? str(bodyLines.join('\n'));
 
   const facts: Fact[] = [];
   const start = validDate(post.eventStart);
-  if (start) facts.push({ kind: 'date', label: 'When', value: DATE_FMT.format(start) });
+  if (start) facts.push({ kind: 'date', label: 'When', value: formatDate(start) });
   const deadline = validDate(str(pres?.['deadlineAt']));
-  if (deadline) facts.push({ kind: 'deadline', label: 'Apply by', value: DATE_FMT.format(deadline) });
+  if (deadline) facts.push({ kind: 'deadline', label: 'Apply by', value: formatDate(deadline) });
   const priceText = str(pres?.['priceText']) ?? (typeof post.price === 'number' && post.price >= 0 ? (post.price === 0 ? 'Free' : '₹' + post.price.toLocaleString('en-IN')) : undefined);
   if (priceText) facts.push({ kind: 'price', label: 'Price', value: priceText });
   const avail = str(pres?.['availabilityText']) ?? str(post.availabilityNote);
@@ -219,6 +264,8 @@ export function normalizePost(post: Tag, id: string): PostViewData {
   const req = str(pres?.['requirementText']);
   if (req) facts.push({ kind: 'requirement', label: 'Requirement', value: req });
 
+  const longestWord = Math.max(...title.split(/\s+/).map((w) => w.length));
+  const lang = /[\u0d00-\u0d7f]/.test(title) ? 'ml' : undefined;
   return {
     id,
     category: post.tag || 'general',
@@ -227,8 +274,9 @@ export function normalizePost(post: Tag, id: string): PostViewData {
     summary,
     facts,
     sourceLabel: str(ingest?.['source']),
-    latinTitle: /^[\x20-\x7E]+$/.test(title) && title.length <= 28,
-    long: (summary?.length ?? 0) + title.length > 260,
+    lang,
+    titleSize: title.length > 48 || longestWord > 16 ? 'l' : title.length > 24 || longestWord > 13 || lang ? 'm' : 's',
+    long: (summary?.length ?? 0) + title.length > 260 || title.length > 80 || facts.length > 3,
   };
 }
 
@@ -250,52 +298,79 @@ const ACTION_LABELS: Record<ContentKind, string> = {
   alert: 'Read alert', poll: 'Answer poll', service: 'View service', community: 'Read more', general: 'Read more',
 };
 
+/** Layouts that crop artwork into a print or frame, so a photograph sits naturally in them. */
+const FRAMED = new Set<LayoutId>([
+  'a02-circle-editorial', 'a02-cover-split', 'b01-duotone-cutout', 'b01-layered-frames', 'b01-object-collage',
+  'd02-paper-note', 'd02-scrapbook-cluster', 'd02-folded-poster',
+]);
+const ACCENT_ONLY = /\/(lotus|pencil|headphone)\.webp$/;
+const FIGURE = /yoga-mat-pose/;
+const artKind = (path: string): PosterArt['kind'] =>
+  path.endsWith('.svg') ? 'svg' : path.includes('/photos/') ? 'photo' : 'object';
+
+/** Approved artwork of this subject that suits the layout, best first. */
+function heroesFor(layout: LayoutId, subjectArt: readonly string[]): string[] {
+  const usable = subjectArt.filter((p) => !ACCENT_ONLY.test(p));
+  if (LAYOUTS[layout].figure) return usable.filter((p) => FIGURE.test(p));
+  if (!FRAMED.has(layout)) return usable.filter((p) => artKind(p) !== 'photo');
+  const photos = usable.filter((p) => artKind(p) === 'photo');
+  return photos.length ? photos : usable;
+}
+
 export function resolvePresentation(post: Tag, id: string): PostPresentation {
   const view = normalizePost(post, id);
   const kind = contentKind(post, view);
-  const families = CATEGORY_FAMILIES[view.category] ?? DEFAULT_FAMILIES;
-  const hasDate = view.facts.some((f) => f.kind === 'date');
+  const pres = post.templateData?.['presentation_v1'] as Record<string, unknown> | undefined;
+  const subject = resolveSubject({
+    title: view.title,
+    summary: view.summary,
+    category: view.category,
+    subtype: post.postSubtype,
+    metadataSubject: str(pres?.['subject']),
+  });
 
-  let eligible = RESTRAINED.has(view.category)
-    ? RESTRAINED_LAYOUTS.filter((l) => !FIGURATIVE.has(l))
-    : LAYOUT_IDS.filter((l) => families.includes(LAYOUTS[l].family) && (LAYOUTS[l].needs !== 'date' || hasDate));
-  if (!eligible.length) eligible = ['a02-type-feature'];
+  const restrained = RESTRAINED.has(view.category) || subject.primary === 'civic.alert' || subject.primary === 'health.general';
+  // A stock photo beside something for sale would read as the actual item, so offers never get one.
+  const subjectArt = restrained
+    ? []
+    : (POSTER_ASSET_INDEX.subjects[subject.primary] ?? []).filter((p) => kind !== 'offer' || artKind(p) !== 'photo');
+  const hasDate = view.facts.some((f) => f.kind === 'date');
+  const families = CATEGORY_FAMILIES[view.category] ?? DEFAULT_FAMILIES;
+  const fits = (l: LayoutId) => {
+    const def = LAYOUTS[l];
+    if (def.needsDate && !hasDate) return false;
+    if (def.columns && (view.long || view.facts.length > 2)) return false;
+    return subjectArt.length ? !def.typeOnly && heroesFor(l, subjectArt).length > 0 : !!def.bare;
+  };
+  let eligible = restrained
+    ? RESTRAINED_LAYOUTS.filter(fits)
+    : LAYOUT_IDS.filter((l) => families.includes(LAYOUTS[l].family) && fits(l));
+  // One lone match would make a whole category look identical; widen with the safe set.
+  if (eligible.length < 2) eligible = [...new Set([...eligible, ...SAFE_LAYOUTS])];
 
   const key = (id || 'no-id') + '|' + VISUAL_VERSION;
-  const seed = stableHash(key);
-  const layout = id ? eligible[stableHash(key + '|layout') % eligible.length]! : 'a02-type-feature';
+  const pick = <T>(list: readonly T[], salt: string): T => list[stableHash(key + '|' + salt) % list.length]!;
+  const layout = id ? pick(eligible, 'layout') : 'a02-type-feature';
   const def = LAYOUTS[layout];
-  const paletteIds = Object.keys(PALETTES[def.family]);
-  const paletteId = paletteIds[stableHash(key + '|palette') % paletteIds.length]!;
+  const paletteId = pick(Object.keys(PALETTES[def.family]), 'palette');
 
-  const used = new Set<string>();
-  const resolveRef = (ref: Ref, salt: string): { src: string; kind: PosterArt['kind'] } | undefined => {
-    const [head, fallback] = ref.split('|');
-    if (!head!.startsWith('@')) return { src: a(head!), kind: 'svg' };
-    const m = /^@([a-z]+)(\d?)$/.exec(head!);
-    const pool = m?.[1] as PoolName;
-    const picked = pickAsset(pool, view.category, stableHash(key + '|' + salt), used);
-    if (picked) { used.add(picked.path); return { src: a(picked.path), kind: picked.kind }; }
-    return fallback ? { src: a(fallback), kind: 'svg' } : undefined;
-  };
-
-  const restrained = RESTRAINED.has(view.category);
   const art: PosterArt[] = [];
-  const hero = resolveRef(def.hero, 'hero');
-  if (hero) art.push({ ...hero, slot: 'hero' });
-  if (!restrained) {
-    // Long text keeps hero + one accent; tall screens reveal the `extra` layer via CSS.
-    (def.acc ?? []).slice(0, view.long ? 1 : 2).forEach((r, i) => {
-      const x = resolveRef(r, 'acc' + i);
-      if (x) art.push({ ...x, slot: i === 0 ? 'acc1' : 'acc2' });
-    });
-    if (def.extra && !view.long) {
-      const x = resolveRef(def.extra, 'extra');
-      if (x) art.push({ ...x, slot: 'extra' });
-    }
+  const push = (path: string, slot: PosterArt['slot']) => art.push({ src: a(path), slot, kind: artKind(path) });
+  const fromPool = (ref: string) => (ref === '@paper' || ref === '@geo' ? pick(POSTER_ASSET_INDEX[ref === '@geo' ? 'geo' : 'paper'], ref) : ref);
+  const heroes = heroesFor(layout, subjectArt).slice(0, 2);
+  const hero = heroes.length ? pick(heroes, 'hero') : undefined;
+
+  if (def.back) push(fromPool(def.back), 'back');
+  if (hero) {
+    push(hero, 'hero');
+    if (def.echo) push(hero, 'echo');
+    subjectArt
+      .filter((p) => p !== hero && artKind(p) === 'object')
+      .slice(0, view.long ? 0 : (def.acc ?? 0))
+      .forEach((p) => push(p, 'acc'));
+  } else if (def.neutral) {
+    push(fromPool(def.neutral), 'hero');
   }
-  const tex = def.texture === '@tex' ? pickAsset('tex', view.category, stableHash(key + '|tex'), used)?.path : def.texture ? 'textures/' + def.texture + '.webp' : undefined;
-  const accents = art.filter((x) => x.slot !== 'hero');
 
   return {
     layout,
@@ -303,11 +378,12 @@ export function resolvePresentation(post: Tag, id: string): PostPresentation {
     contentKind: kind,
     paletteId,
     palette: PALETTES[def.family][paletteId]!,
-    motifId: accents[0]?.src ?? 'none',
+    rhythm: hero ? def.rhythm : 'compact',
+    subject,
     art,
-    texture: tex ? POSTER_ART_BASE + tex : undefined,
-    hasPhoto: art.some((x) => x.kind === 'photo'),
-    seed,
+    hasHero: !!hero,
+    texture: def.texture ? a(pick(POSTER_ASSET_INDEX.tex, 'tex')) : undefined,
+    seed: stableHash(key),
     primary: id ? { kind: 'detail', label: ACTION_LABELS[kind] } : undefined,
     view,
   };

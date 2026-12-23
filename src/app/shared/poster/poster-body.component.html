@@ -1,39 +1,41 @@
 @let p = plan();
 <section
-  class="pb pb--{{ p.family }} pb--{{ p.layout }}"
+  class="pb pb--{{ p.family }} pb--{{ p.layout }} pb-t--{{ p.view.titleSize }}"
   [class.pb--long]="p.view.long"
-  [class.pb--has-photo]="p.hasPhoto"
-  [class.pb--latin]="p.view.latinTitle"
+  [class.pb--bare]="!p.hasHero"
   [style]="vars()"
   [attr.data-layout]="p.layout"
+  [attr.data-subject]="p.subject.primary"
 >
+  <div class="pb-plate" aria-hidden="true"></div>
   <div class="pb-art" aria-hidden="true">
-    @for (img of p.art; track img.src) {
+    @for (img of p.art; track $index) {
     <img class="pb-img pb-img--{{ img.slot }} pb-k--{{ img.kind }}" [src]="img.src" alt="" draggable="false" decoding="async" loading="lazy" />
     }
   </div>
 
-  <div class="pb-text">
+  <div class="pb-head">
     <span class="pb-label">{{ p.view.category }}</span>
-    <h2 class="pb-title">{{ p.view.title }}</h2>
-    @if (p.view.facts.length) {
-    <dl class="pb-facts">
-      @for (f of p.view.facts; track f.kind) {
-      <div class="pb-fact pb-fact--{{ f.kind }}">
-        <dt>{{ f.label }}</dt>
-        <dd>{{ f.value }}</dd>
-      </div>
-      }
-    </dl>
+    <h2 class="pb-title" [attr.lang]="p.view.lang">{{ p.view.title }}</h2>
+  </div>
+  @if (p.view.facts.length) {
+  <dl class="pb-facts">
+    @for (f of p.view.facts; track f.kind) {
+    <div class="pb-fact">
+      <dt>{{ f.label }}</dt>
+      <dd>{{ f.value }}</dd>
+    </div>
     }
+  </dl>
+  } @if (p.view.summary || p.view.sourceLabel) {
+  <div class="pb-copy">
     @if (p.view.summary) {
     <p class="pb-summary">{{ p.view.summary }}</p>
-    }
-    @if (p.view.sourceLabel) {
+    } @if (p.view.sourceLabel) {
     <p class="pb-source">Source: {{ p.view.sourceLabel }}</p>
     }
-    @if (p.primary) {
-    <a class="pb-action" [routerLink]="['/posts', p.view.id]">{{ p.primary.label }}</a>
-    }
   </div>
+  } @if (p.primary) {
+  <a class="pb-action" [routerLink]="['/posts', p.view.id]">{{ p.primary.label }}</a>
+  }
 </section>

@@ -33,6 +33,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { TagEmojiPipe } from '../../../../shared/pipes/tag-emoji.pipe';
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
+import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
 import { environment } from '../../../../environments/environment';
 import { PosterBodyComponent } from '../../../../shared/poster/poster-body.component';
@@ -90,6 +91,9 @@ const TILE_PX = 256;
  * paint, and keeps the feed usable if IntersectionObserver never reports.
  */
 const EAGER_SLIDES = 3;
+/** When a page holds only expired posts, look this many pages further before giving up. */
+const MAX_EXPIRED_PAGES = 6;
+const EXPIRED_SKIP_PAGE_SIZE = 40;
 
 /** Number of posts a guest can view before the login gate appears. */
 const GUEST_GATE_THRESHOLD = 5;
@@ -230,30 +234,18 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * Same visibility rules as the classic feed — bulletins, self-hidden posts,
-   * and posts from blocked users never reach the viewport.
+   * and posts from blocked users never reach the viewport. Expired posts are
+   * dropped later (see `slides`) so the location picker keeps every known area.
    */
   private readonly feedCandidates = computed(() =>
     this.posts().filter((post) => {
       if (post.tag === 'bulletin') return false;
       if (this.social.isHidden(post)) return false;
       if (this.platform.isBlocked(post.userId)) return false;
-      // An event with a real end time in the past is no longer an opportunity. It stays
-      // reachable from its detail page and the owner's My Posts.
-      if (post.eventEnd && new Date(post.eventEnd).getTime() < Date.now()) return false;
-      // Temporarily disabled — expiry filtering was hiding most of the
-      // existing test data. `isPostLive()` is still defined below (used by
-      // the "time left" label and My Posts) — just not enforced here.
-      // if (!this.isPostLive(post)) return false;
       return true;
     }),
   );
 
-  /**
-   * True while a post still belongs in the regular active feed: not expired
-   * (`created_at + expires_in` hasn't passed) and not manually ended by its
-   * owner (status still 'active'). Expired/ended posts stay in the DB for
-   * "My Posts" history — this only hides them from the live feed.
-   */
   private readonly syncFeedScope = effect(() => {
     const candidates = this.feedCandidates();
     const areas = this.areasFor(candidates);
@@ -357,7 +349,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     const scope = this.workspace.feedBetaScope();
 
     return this.feedCandidates()
-      .filter((post) => this.matchesScope(post, scope))
+      .filter((post) => isPostLive(post) && this.matchesScope(post, scope))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .map((post) => ({
         key: this.social.postKey(post),
@@ -510,7 +502,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return unit(Math.floor(hrs / 24), 'day');
   }
 
-  /** "3h left" / "42m left" / "Expired" — same rule as `isPostLive`, just a label. */
+  /** "3h left" / "42m left" / "Expired" — the post's own time limit, as a label. */
   protected timeRemainingLabel(post: Tag): string {
     // Step 5.A: expiry is anchored on publication time, not draft/creation time.
     const anchorMs = new Date(post.publishedAt ?? post.createdAt).getTime();
@@ -544,7 +536,10 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected toggleSave(post: Tag): void {
+    const wasSaved = this.social.isSaved(post);
     const saved = this.social.toggleSave(post);
+    // Unchanged for guests and offline; the service has already said why.
+    if (saved === wasSaved) return;
     this.toast.show(saved ? 'Post saved.' : 'Post removed from saved.', 'success');
   }
 
@@ -1001,6 +996,10 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         this.refreshing.set(false);
         this.isPullSettling.set(true);
         this.pullDistance.set(0);
+        if (this.hasMore() && !newPosts.some((p) => isPostLive(p))) {
+          this.offset += this.lastPageSize;
+          this.loadPosts(false, 1);
+        }
       },
       error: (err) => {
         this.logger.error('Pull-to-refresh failed', err);
@@ -1013,7 +1012,8 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** 3–6 posts per page depending on connection quality / data-saver; records it for offset math. */
-  private nextPageSize(): number {
+  private nextPageSize(skippingExpired = false): number {
+    if (skippingExpired) return (this.lastPageSize = EXPIRED_SKIP_PAGE_SIZE);
     const conn =
       typeof navigator !== 'undefined'
         ? (
@@ -1032,9 +1032,11 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return size;
   }
 
-  private loadPosts(reset = false): void {
-    const size = this.nextPageSize();
-    if (reset) {
+  private loadPosts(reset = false, expiredPages = 0): void {
+    const size = this.nextPageSize(expiredPages > 0);
+    if (expiredPages > 0) {
+      // Continuing past expired posts: keep whichever loading state is already showing.
+    } else if (reset) {
       this.isLoading.set(true);
       this.posts.set([]);
     } else {
@@ -1046,7 +1048,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       .getPaginated(size, this.offset, undefined, this.currentScopeFilter())
       .subscribe({
         next: (newPosts) => {
-          if (reset) {
+          if (reset && !expiredPages) {
             this.posts.set(newPosts);
           } else {
             this.posts.update((current) => {
@@ -1058,6 +1060,12 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
             });
           }
           this.hasMore.set(newPosts.length === size);
+          // Nothing live on this page would leave the feed empty with no scroll to load more.
+          if (this.hasMore() && expiredPages < MAX_EXPIRED_PAGES && !newPosts.some((p) => isPostLive(p))) {
+            this.offset += this.lastPageSize;
+            this.loadPosts(reset, expiredPages + 1);
+            return;
+          }
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
         },

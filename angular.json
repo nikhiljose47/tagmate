@@ -27,7 +27,16 @@
             "assets": [
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "public",
+                "ignore": [
+                  "media/assets/todbook-art/third-party/photos/teapot.webp",
+                  "media/assets/todbook-art/third-party/photos/vintage-car.webp",
+                  "media/assets/todbook-art/third-party/photos/wrench.webp",
+                  "media/assets/todbook-art/third-party/photos/sewing-machine.webp",
+                  "media/assets/todbook-art/third-party/photos/scissors.webp",
+                  "media/assets/todbook-art/third-party/photos/typewriter.webp",
+                  "media/assets/todbook-art/third-party/photos/seashell.webp"
+                ]
               },
               {
                 "glob": "bootstrap-icons.*",

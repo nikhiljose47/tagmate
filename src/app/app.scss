@@ -243,7 +243,7 @@
     left: 12px;
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
-    grid-template-columns: 30px minmax(0, 1fr) auto 26px;
+    grid-template-columns: minmax(0, 1fr) auto auto 28px;
     gap: 8px;
     width: auto;
     min-height: 54px;
@@ -254,12 +254,13 @@
     bottom: calc(64px + env(safe-area-inset-bottom) + 10px);
   }
 
+  .hood-prompt-icon,
   .hood-prompt-copy span {
     display: none;
   }
 
   .hood-prompt-select {
-    max-width: 92px;
+    max-width: 116px;
   }
 }
 
@@ -286,9 +287,12 @@
 /* ─────────────────────────────────────────────────────────────
    Toast — above bottom bar on mobile, centered on desktop
 ───────────────────────────────────────────────────────────── */
+/* Sits below the top bar, the post header and the map buttons, and lets taps through, so a
+   notification never blocks a control. Only its own close button takes input. */
 .app-toast {
   position: fixed;
-  top: calc(var(--tm-topbar-h, 52px) + 12px);
+  top: calc(var(--tm-topbar-h, 52px) + 150px);
+  pointer-events: none;
   right: 18px;
   z-index: 10000;
   display: grid;
@@ -328,6 +332,7 @@
 }
 
 .app-toast-close {
+  pointer-events: auto;
   display: grid;
   place-items: center;
   width: 28px;
@@ -365,7 +370,7 @@
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
     left: 12px;
-    grid-template-columns: 30px minmax(0, 1fr) auto 26px;
+    grid-template-columns: minmax(0, 1fr) auto auto 28px;
     gap: 8px;
     width: auto;
     min-height: 54px;
@@ -391,7 +396,6 @@
   }
 
   .app-toast {
-    top: calc(37px + 8px);
     right: 12px;
     left: 12px;
     width: auto;
