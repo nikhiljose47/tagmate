@@ -1,5 +1,7 @@
 # Content ingestion (Todbook)
 
+> **Current status and commands: [content-operations](content-operations/RUNBOOK.md) (2026-12-23).** The status notes below are historical. Since they were written, imported posts have been published to production, and Techsnap's `robots.txt` disallows the feed its adapter reads, so that source is blocked.
+
 Pipeline: **source adapter → normalize → validate/dedupe → `public.ingested_items` (pending) → admin review → `approve_ingested_item()` → `public.tags` (published) → existing Angular feed.**
 
 `public.tags` and the Angular client are unchanged. Nothing is auto-published.
@@ -78,7 +80,7 @@ If the app keeps a `users`/profile row per account, create one for the system ac
 ## Ingestion runner
 
 ```sh
-npm run ingest:dry-run                                # download + validate, no writes
+npm run ingest:dry-run -- kerala_psc                  # download + validate, no writes
 node scripts/ingest/run.mjs blr_today --db events.db  # dry-run from local file
 node scripts/ingest/run.mjs blr_today --write         # inserts pending items
 ```
