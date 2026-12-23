@@ -1,0 +1,53 @@
+[
+ {
+  "layout": "b01-layered-frames",
+  "issues": [],
+  "contrast": {
+   "title": 16.36,
+   "summary": 16.36,
+   "fact": 16.36,
+   "label": 16.36,
+   "action": 16.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "d03-floating-orbit",
+  "issues": [],
+  "contrast": {
+   "title": 11.55,
+   "summary": 11.55,
+   "fact": 14.08,
+   "label": 11.55,
+   "action": 11.55
+  },
+  "broken": []
+ },
+ {
+  "layout": "a02-type-feature",
+  "issues": [],
+  "contrast": {
+   "title": 16.59,
+   "summary": 16.59,
+   "label": 5.49,
+   "action": 9.64
+  },
+  "broken": []
+ },
+ {
+  "layout": "a02-type-feature",
+  "issues": [],
+  "contrast": {
+   "title": 16.59,
+   "summary": 16.59,
+   "label": 5.49,
+   "action": 9.64
+  },
+  "broken": []
+ },
+ {
+  "layout": "business",
+  "issues": [],
+  "contrast": {}
+ }
+]

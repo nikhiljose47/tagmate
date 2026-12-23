@@ -731,3 +731,19 @@ textarea {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Page zoom >= 200% on phones yields < 320 CSS px. Let content reflow to the
+   real viewport instead of being clipped by the 320px floor. */
+@media (max-width: 319px) {
+  html,
+  body {
+    min-width: 0;
+  }
+  /* Topbar strip (component-scoped styles; repeated class wins over the scoped rule). */
+  .topbar-service-strip.topbar-service-strip.topbar-service-strip {
+    grid-column: 1 / -1;
+  }
+  .service-mode-question.service-mode-question.service-mode-question {
+    white-space: normal;
+  }
+}

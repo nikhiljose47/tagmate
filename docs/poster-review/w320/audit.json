@@ -1,0 +1,362 @@
+[
+ {
+  "layout": "a01-shape-corners",
+  "issues": [],
+  "contrast": {
+   "title": 11.53,
+   "summary": 11.53,
+   "fact": 11.53,
+   "label": 11.53,
+   "action": 11.53
+  },
+  "broken": []
+ },
+ {
+  "layout": "a01-color-stage",
+  "issues": [],
+  "contrast": {
+   "title": 6.78,
+   "summary": 6.78,
+   "fact": 11.81,
+   "label": 6.78,
+   "action": 6.78
+  },
+  "broken": []
+ },
+ {
+  "layout": "a01-geometric-grid",
+  "issues": [],
+  "contrast": {
+   "title": 13.42,
+   "summary": 13.42,
+   "fact": 13.42,
+   "label": 13.42,
+   "action": 13.42
+  },
+  "broken": []
+ },
+ {
+  "layout": "a02-circle-editorial",
+  "issues": [],
+  "contrast": {
+   "title": 15.61,
+   "summary": 15.61,
+   "fact": 15.61,
+   "label": 5.6,
+   "action": 15.61
+  },
+  "broken": []
+ },
+ {
+  "layout": "a02-cover-split",
+  "issues": [],
+  "contrast": {
+   "title": 16.59,
+   "summary": 16.59,
+   "fact": 16.59,
+   "label": 5.49,
+   "action": 9.64
+  },
+  "broken": []
+ },
+ {
+  "layout": "a02-type-feature",
+  "issues": [],
+  "contrast": {
+   "title": 15.61,
+   "summary": 15.61,
+   "fact": 15.61,
+   "label": 5.6,
+   "action": 15.61
+  },
+  "broken": []
+ },
+ {
+  "layout": "b01-duotone-cutout",
+  "issues": [],
+  "contrast": {
+   "title": 16.36,
+   "summary": 16.36,
+   "fact": 16.36,
+   "label": 16.36,
+   "action": 16.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "b01-layered-frames",
+  "issues": [],
+  "contrast": {
+   "title": 16.36,
+   "summary": 16.36,
+   "fact": 16.36,
+   "label": 16.36,
+   "action": 16.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "b01-object-collage",
+  "issues": [],
+  "contrast": {
+   "title": 16.36,
+   "summary": 16.36,
+   "fact": 16.36,
+   "label": 16.36,
+   "action": 16.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "b02-shared-table",
+  "issues": [],
+  "contrast": {
+   "title": 4.84,
+   "summary": 4.84,
+   "fact": 4.84,
+   "label": 4.84,
+   "action": 4.84
+  },
+  "broken": []
+ },
+ {
+  "layout": "b02-character-story",
+  "issues": [],
+  "contrast": {
+   "title": 13.34,
+   "summary": 13.34,
+   "fact": 13.34,
+   "label": 13.34,
+   "action": 13.34
+  },
+  "broken": []
+ },
+ {
+  "layout": "b02-market-vignette",
+  "issues": [],
+  "contrast": {
+   "title": 4.84,
+   "summary": 4.84,
+   "fact": 4.84,
+   "label": 4.84,
+   "action": 4.84
+  },
+  "broken": []
+ },
+ {
+  "layout": "d01-optical-window",
+  "issues": [],
+  "contrast": {
+   "title": 10.43,
+   "summary": 10.43,
+   "fact": 10.43,
+   "label": 10.43,
+   "action": 10.43
+  },
+  "broken": []
+ },
+ {
+  "layout": "d01-two-ink",
+  "issues": [],
+  "contrast": {
+   "title": 11.68,
+   "summary": 11.68,
+   "fact": 11.68,
+   "label": 11.68,
+   "action": 11.68
+  },
+  "broken": []
+ },
+ {
+  "layout": "d01-vintage-print",
+  "issues": [],
+  "contrast": {
+   "title": 12.55,
+   "summary": 12.55,
+   "fact": 12.55,
+   "label": 12.55,
+   "action": 10.43
+  },
+  "broken": []
+ },
+ {
+  "layout": "d02-paper-note",
+  "issues": [],
+  "contrast": {
+   "title": 15.36,
+   "summary": 15.36,
+   "fact": 15.36,
+   "label": 15.36,
+   "action": 15.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "d02-scrapbook-cluster",
+  "issues": [],
+  "contrast": {
+   "title": 15.36,
+   "summary": 15.36,
+   "fact": 15.36,
+   "label": 15.36,
+   "action": 15.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "d02-folded-poster",
+  "issues": [],
+  "contrast": {
+   "title": 15.36,
+   "summary": 15.36,
+   "fact": 15.36,
+   "label": 15.36,
+   "action": 15.36
+  },
+  "broken": []
+ },
+ {
+  "layout": "d03-object-stage",
+  "issues": [],
+  "contrast": {
+   "title": 11.55,
+   "summary": 11.55,
+   "fact": 14.08,
+   "label": 11.55,
+   "action": 11.55
+  },
+  "broken": []
+ },
+ {
+  "layout": "d03-floating-orbit",
+  "issues": [],
+  "contrast": {
+   "title": 10.78,
+   "summary": 10.78,
+   "fact": 13.53,
+   "label": 10.78,
+   "action": 10.78
+  },
+  "broken": []
+ },
+ {
+  "layout": "d03-dimensional-type",
+  "issues": [],
+  "contrast": {
+   "title": 11.55,
+   "summary": 11.55,
+   "fact": 14.08,
+   "label": 11.55,
+   "action": 11.55
+  },
+  "broken": []
+ },
+ {
+  "layout": "d04-modular-grid",
+  "issues": [],
+  "contrast": {
+   "title": 18.88,
+   "summary": 18.88,
+   "fact": 18.88,
+   "label": 18.88,
+   "action": 18.88
+  },
+  "broken": []
+ },
+ {
+  "layout": "d04-diagonal-fields",
+  "issues": [],
+  "contrast": {
+   "title": 17.18,
+   "summary": 17.18,
+   "fact": 17.18,
+   "label": 17.18,
+   "action": 17.18
+  },
+  "broken": []
+ },
+ {
+  "layout": "d04-type-rhythm",
+  "issues": [],
+  "contrast": {
+   "title": 18.88,
+   "summary": 18.88,
+   "fact": 18.88,
+   "label": 18.88,
+   "action": 18.88
+  },
+  "broken": []
+ },
+ {
+  "layout": "d05-burst",
+  "issues": [],
+  "contrast": {
+   "title": 13.83,
+   "summary": 13.83,
+   "fact": 13.83,
+   "label": 13.83,
+   "action": 13.83
+  },
+  "broken": []
+ },
+ {
+  "layout": "d05-speech",
+  "issues": [],
+  "contrast": {
+   "title": 13.06,
+   "summary": 13.06,
+   "fact": 13.06,
+   "label": 13.06,
+   "action": 13.06
+  },
+  "broken": []
+ },
+ {
+  "layout": "d05-action-lines",
+  "issues": [],
+  "contrast": {
+   "title": 13.83,
+   "summary": 13.83,
+   "fact": 13.83,
+   "label": 13.83,
+   "action": 13.83
+  },
+  "broken": []
+ },
+ {
+  "layout": "d06-single-ticket",
+  "issues": [],
+  "contrast": {
+   "title": 12.3,
+   "summary": 12.3,
+   "fact": 12.3,
+   "label": 12.3,
+   "action": 12.3
+  },
+  "broken": []
+ },
+ {
+  "layout": "d06-stacked-tickets",
+  "issues": [],
+  "contrast": {
+   "title": 13.71,
+   "summary": 13.71,
+   "fact": 13.71,
+   "label": 13.71,
+   "action": 13.71
+  },
+  "broken": []
+ },
+ {
+  "layout": "d06-stamp-edition",
+  "issues": [],
+  "contrast": {
+   "title": 12.3,
+   "summary": 12.3,
+   "fact": 12.3,
+   "label": 12.3,
+   "action": 12.3
+  },
+  "broken": []
+ }
+]

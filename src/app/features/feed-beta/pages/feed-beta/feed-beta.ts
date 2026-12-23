@@ -36,6 +36,8 @@ import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
 import { TimeAgoPipe } from '../../../../shared/pipes/time-ago.pipe';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
 import { environment } from '../../../../environments/environment';
+import { PosterBodyComponent } from '../../../../shared/poster/poster-body.component';
+import { POSTER_ENGINE_ENABLED } from '../../../../shared/poster/poster-presentation';
 import {
   FEED_BETA_MAIN_CATEGORIES,
   FeedBetaArea,
@@ -106,11 +108,14 @@ const GUEST_GATE_THRESHOLD = 5;
     ContrastTextPipe,
     TimeAgoPipe,
     BusinessPostContentComponent,
+    PosterBodyComponent,
   ],
   templateUrl: './feed-beta.html',
   styleUrl: './feed-beta.scss',
 })
 export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
+  /** Graphic-poster body for text-only posts; false restores the legacy gradient card. */
+  protected readonly posterEnabled = POSTER_ENGINE_ENABLED;
   private static readonly mapLibrePromise = import('maplibre-gl');
   /** Pool key this drawer's map is stored/restored under (see MapInstancePoolService). */
   private static readonly MAP_POOL_KEY = 'feed-drawer';
@@ -121,6 +126,8 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   private static readonly POST_MAP_ZOOM = FeedBetaPage.POST_MAP_MAX_ZOOM - 2;
   /** Furthest the user can zoom out. */
   private static readonly POST_MAP_MIN_ZOOM = 3;
+  /** How long a slow network gets before the map shows the retry message. */
+  private static readonly POST_MAP_TIMEOUT_MS = 15_000;
 
   private readonly tagRepo = inject(TAG_REPOSITORY);
   private readonly logger = inject(LoggerService);
@@ -201,6 +208,9 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   protected readonly activeKey = signal<string>('');
   protected readonly activeImageIndexes = signal<Record<string, number>>({});
   protected readonly mapSlide = signal<BetaSlide | null>(null);
+  /** Load state of the inline post map: drives the skeleton / retry overlay. */
+  protected readonly mapState = signal<'loading' | 'ready' | 'error'>('loading');
+  private mapLoadTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * Keys of the slides close enough to the viewport to be worth loading images
@@ -487,6 +497,18 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   // (Step 4.A) — shared across FeedBeta, PostDetail, and Profile instead of
   // being duplicated here.
 
+  /** "just now" / "4 minutes ago" / "4 hours ago" / "2 days ago" */
+  protected postedAgoLabel(createdAt: string | null | undefined): string {
+    if (!createdAt) return '';
+    const mins = Math.floor((Date.now() - new Date(createdAt).getTime()) / 60_000);
+    if (Number.isNaN(mins) || mins < 1) return 'just now';
+    const unit = (n: number, u: string) => `${n} ${u}${n === 1 ? '' : 's'} ago`;
+    if (mins < 60) return unit(mins, 'minute');
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return unit(hrs, 'hour');
+    return unit(Math.floor(hrs / 24), 'day');
+  }
+
   /** "3h left" / "42m left" / "Expired" — same rule as `isPostLive`, just a label. */
   protected timeRemainingLabel(post: Tag): string {
     // Step 5.A: expiry is anchored on publication time, not draft/creation time.
@@ -543,6 +565,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     this.locationDrawerTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.mapSlide.set(slide);
+    this.mapState.set('loading');
     this.cdr.detectChanges();
     if (typeof requestAnimationFrame !== 'undefined') {
       requestAnimationFrame(() => void this.renderDrawerMap(slide));
@@ -569,6 +592,26 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return this.hasCoordinates(post)
       ? `${post.lat.toFixed(5)}, ${post.lng.toFixed(5)}`
       : 'Location coordinates unavailable';
+  }
+
+  protected retryMap(slide: BetaSlide): void {
+    this.destroyDrawerMap();
+    this.mapState.set('loading');
+    void this.renderDrawerMap(slide);
+  }
+
+  /** Shows the map once its first view is fully drawn; gives up after a timeout. */
+  private trackMapLoad(slide: BetaSlide): void {
+    const map = this.drawerMap;
+    if (!map) return;
+    clearTimeout(this.mapLoadTimer);
+    const settle = (state: 'ready' | 'error') => {
+      clearTimeout(this.mapLoadTimer);
+      if (this.drawerMap !== map || this.mapSlide()?.key !== slide.key) return;
+      this.ngZone.run(() => this.mapState.set(state));
+    };
+    this.mapLoadTimer = setTimeout(() => settle('error'), FeedBetaPage.POST_MAP_TIMEOUT_MS);
+    map.once('idle', () => settle('ready'));
   }
 
   protected closeLocation(): void {
@@ -613,6 +656,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       this.drawerMap.easeTo({ center: [lng, lat], zoom: FeedBetaPage.POST_MAP_ZOOM, duration: 350 });
       this.drawerMarker?.setLngLat([lng, lat]);
       this.drawerMap.resize();
+      this.trackMapLoad(slide);
       return;
     }
 
@@ -679,9 +723,11 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         this.drawerResizeObserver = new ResizeObserver(() => this.drawerMap?.resize());
         this.drawerResizeObserver.observe(container);
         setTimeout(() => this.drawerMap?.resize(), 100);
+        this.trackMapLoad(slide);
       });
     } catch (error) {
       this.logger.error('Failed to open beta feed location map', error);
+      if (this.mapSlide()?.key === slide.key) this.mapState.set('error');
     }
   }
 
@@ -690,6 +736,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
    *  on `drawerMap` (only the marker, which is always recreated fresh), so
    *  unlike the Hood map there's nothing else to unbind before pooling it. */
   private destroyDrawerMap(): void {
+    clearTimeout(this.mapLoadTimer);
     this.drawerResizeObserver?.disconnect();
     this.drawerResizeObserver = undefined;
     this.drawerMarker?.remove();

@@ -404,3 +404,28 @@
     animation: none;
   }
 }
+
+/* Zoomed / tiny viewports: compact two-row prompt that leaves the feed readable. */
+@media (max-width: 319px), (max-height: 500px) {
+  .hood-prompt {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+    padding: 6px;
+  }
+  .hood-prompt-icon,
+  .hood-prompt-copy span {
+    display: none;
+  }
+  .hood-prompt-copy {
+    grid-column: 1 / -1;
+  }
+  .hood-prompt-select {
+    min-width: 0;
+    width: 100%;
+  }
+}

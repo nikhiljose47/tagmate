@@ -107,18 +107,17 @@
               <i class="bi bi-shop-window fb-card-shop-icon" aria-hidden="true"></i>
               {{ slide.post.businessName }} } @else { {{ slide.username }} }
             </a>
-            @if (slide.shortLocation) {
             <span class="fb-card-location">
               <span class="fb-card-location-dot" aria-hidden="true">&middot;</span>
-              <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
-              {{ slide.shortLocation }}
+              {{ postedAgoLabel(slide.post.createdAt) }}
             </span>
-            }
           </div>
+          @if (slide.shortLocation) {
           <span class="fb-card-meta">
-            <i class="bi bi-clock" aria-hidden="true"></i>
-            {{ slide.post.createdAt | timeAgo }}
+            <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+            {{ slide.shortLocation }}
           </span>
+          }
         </div>
         <button
           class="fb-card-map"
@@ -135,7 +134,23 @@
       </header>
 
       @if (mapSlide()?.key === slide.key) {
-      <div class="fb-map-canvas" #drawerMap [attr.aria-label]="'Map for ' + slide.location"></div>
+      <div class="fb-map-canvas" #drawerMap [attr.aria-label]="'Map for ' + slide.location">
+        @if (mapState() === 'loading') {
+        <div class="fb-map-status fb-map-status--loading" role="status" aria-live="polite">
+          <span class="fb-map-status-pin"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i></span>
+          <span class="fb-map-status-text">Loading map…</span>
+        </div>
+        } @else if (mapState() === 'error') {
+        <div class="fb-map-status fb-map-status--error" role="alert">
+          <i class="bi bi-wifi-off" aria-hidden="true"></i>
+          <strong>Map couldn't load</strong>
+          <span>Check your connection and try again.</span>
+          <button type="button" class="fb-map-retry" (click)="retryMap(slide)">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Try again
+          </button>
+        </div>
+        }
+      </div>
       } @else if (slide.post.postType === 'business') {
       <!-- Business post: content-first listing card — description reads as the
                  main body, photos (if any) sit inline within the same content block
@@ -178,10 +193,6 @@
             @if (slide.post.intent) {
             <span class="fb-business-intent">{{ intentLabel(slide.post.intent) }}</span>
             }
-            <span class="fb-business-time">
-              <i class="bi bi-clock-fill" aria-hidden="true"></i>
-              {{ timeRemainingLabel(slide.post) }}
-            </span>
           </div>
 
           <app-business-post-content
@@ -244,7 +255,9 @@
           <span class="fb-media-dot" [class.active]="imageIndex(slide.key) === i"></span>
           }
         </div>
-        } } } @else {
+        } } } @else if (posterEnabled && !slide.post.backgroundColor) {
+        <app-poster-body class="fb-poster" [post]="slide.post" [postId]="slide.key" />
+        } @else {
         <div class="fb-media-textcard" [style.color]="slide.post.backgroundColor | contrastText">
           <span class="fb-media-glyph">{{ slide.post.tag | tagEmoji }}</span>
           <p class="fb-media-title">{{ slide.post.highlight || 'Untitled post' }}</p>

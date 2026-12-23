@@ -14,7 +14,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import type * as Maptiler from '@maptiler/sdk';
 import { environment } from '../../../../environments/environment';
+import { Store } from '@ngrx/store';
 import { SharedStateService } from '../../../../core/services/shared-state.service';
+import { selectHood } from '../../../../store/user-preferences/user-preference.selectors';
 
 interface PlaceResult {
   shortName: string;
@@ -23,8 +25,14 @@ interface PlaceResult {
   lng: number;
 }
 
-/** Fallback when there is no attached location and geolocation is unavailable. */
-const DEFAULT_CENTER: [number, number] = [76.2673, 9.9312];
+/** Initial view only (India) when there is no selected location and no hood coordinates.
+ *  It is never written to SharedStateService as the user's selection. */
+const INDIA_CENTER: [number, number] = [78.9629, 20.5937]; // [lng, lat]
+const INDIA_ZOOM = 5;
+const HOOD_ZOOM = 12;
+
+/** Shared across instances so the SDK chunk is fetched/evaluated once. */
+let sdkPromise: Promise<typeof import('@maptiler/sdk')> | undefined;
 
 /**
  * Inline "Uber/Rapido-style" location picker: a fixed center pin over a
@@ -44,6 +52,7 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
 
   readonly shared = inject(SharedStateService);
   private readonly zone = inject(NgZone);
+  private readonly hood = inject(Store).selectSignal(selectHood);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly moving = signal(false);
@@ -68,18 +77,23 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     if (!this.isBrowser || !environment.mapTilerApiKey) return;
-    const sdk = await import('@maptiler/sdk');
+    const sdk = await (sdkPromise ??= import('@maptiler/sdk'));
     sdk.config.apiKey = environment.mapTilerApiKey;
 
+    // Priority: selected location → user's hood (from store, no extra request) → India.
+    // No geolocation call here: device location is requested only via locateMe().
     const c = this.shared.coordinates();
-    const center: [number, number] = c ? [c[1], c[0]] : DEFAULT_CENTER;
+    const h = this.hood()?.coords;
+    const hasHood = !!h && Number.isFinite(h.lat) && Number.isFinite(h.lng) && (h.lat !== 0 || h.lng !== 0);
+    const center: [number, number] = c ? [c[1], c[0]] : hasHood ? [h!.lng, h!.lat] : INDIA_CENTER;
+    const zoom = c ? 16 : hasHood ? HOOD_ZOOM : INDIA_ZOOM;
 
     this.zone.runOutsideAngular(() => {
       this.map = new sdk.Map({
         container: this.mapEl.nativeElement,
         style: `https://api.maptiler.com/maps/streets-v4/style.json?key=${environment.mapTilerApiKey}`,
         center,
-        zoom: c ? 16 : 13,
+        zoom,
         dragRotate: false,
         pitchWithRotate: false,
         // One-finger drag pans the map; page scroll still works around it.
@@ -96,8 +110,6 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
         if (e.originalEvent || e.userMove) void this.commitCenter();
       });
     });
-
-    if (!c) this.locateMe();
   }
 
   ngOnDestroy(): void {
@@ -119,8 +131,7 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
       },
       () => {
         this.locating.set(false);
-        // Permission denied / timeout: still attach whatever is under the pin.
-        if (!this.shared.coordinates()) void this.commitCenter();
+        // Permission denied / unavailable: keep the fallback map; user picks manually.
       },
       { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true },
     );

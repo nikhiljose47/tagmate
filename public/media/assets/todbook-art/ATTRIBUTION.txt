@@ -1,0 +1,22 @@
+Todbook poster artwork - third-party attribution
+
+Microsoft Fluent Emoji (3D) - Copyright (c) Microsoft Corporation - MIT License (see third-party/fluent/LICENSE)
+Textures from ambientCG.com - CC0 1.0
+
+Photographs (CC0 / public domain; credit given as courtesy):
+- third-party/photos/teapot.webp: <div class='fn'> Teapot</div> by unknown - CC0 1.0 - https://commons.wikimedia.org/w/index.php?curid=60180510 [needs-human-approval]
+- third-party/photos/guitar.webp: One Guitar by cogdogblog - CC0 1.0 - https://www.flickr.com/photos/37996646802@N01/7475703704 [license-ok]
+- third-party/photos/dumbbell.webp: File:Kurzhanteln 2 x 15 kg 2v2.jpg by Singlespeedfahrer - CC0 - https://commons.wikimedia.org/wiki/File:Kurzhanteln_2_x_15_kg_2v2.jpg [license-ok]
+- third-party/photos/vintage-car.webp: File:Abandoned Vintage Bedford truck and Classic car.jpg by Lkabs - CC0 - https://commons.wikimedia.org/wiki/File:Abandoned_Vintage_Bedford_truck_and_Classic_car.jpg [needs-human-approval]
+- third-party/photos/wrench.webp: File:Clé plate.jpg by No machine-readable author provided. GMairet assumed (based on copyright claims). - PDM - https://commons.wikimedia.org/wiki/File:Cl%C3%A9_plate.jpg [needs-human-approval]
+- third-party/photos/sewing-machine.webp: File:Sewing machine in Guingamp.jpg by Syced - CC0 - https://commons.wikimedia.org/wiki/File:Sewing_machine_in_Guingamp.jpg [needs-human-approval]
+- third-party/photos/telephone.webp: File:Telephone in the Botanical Garden of Sao Paulo.jpg by Wilfredo Rodríguez (Wilfredor) - CC0 - https://commons.wikimedia.org/wiki/File:Telephone_in_the_Botanical_Garden_of_Sao_Paulo.jpg [license-ok]
+- third-party/photos/scissors.webp: File:Scissors above.jpg by Knites - CC0 - https://commons.wikimedia.org/wiki/File:Scissors_above.jpg [license-ok]
+- third-party/photos/typewriter.webp: File:Woodstock typewriter, 1940s, daylight.jpg by Cbaile19 - CC0 - https://commons.wikimedia.org/wiki/File:Woodstock_typewriter,_1940s,_daylight.jpg [needs-human-approval]
+- third-party/photos/paint-brushes.webp: File:Paint bucket and brush.jpg by Ionenlaser - CC0 - https://commons.wikimedia.org/wiki/File:Paint_bucket_and_brush.jpg [license-ok]
+- third-party/photos/pottery.webp: File:Pottery from Yortan Culture, Akhisar Museum.jpg by Pragdon - CC0 - https://commons.wikimedia.org/wiki/File:Pottery_from_Yortan_Culture,_Akhisar_Museum.jpg [license-ok]
+- third-party/photos/seashell.webp: File:Shop selling seashells.jpg by Deepak-nsk - CC0 - https://commons.wikimedia.org/wiki/File:Shop_selling_seashells.jpg [needs-human-approval]
+- third-party/photos/lantern.webp: File:Lantern in cloister of Monastery San Hieronimo, Granada, Andalusia, Spain.jpg by Jebulon - CC0 - https://commons.wikimedia.org/wiki/File:Lantern_in_cloister_of_Monastery_San_Hieronimo,_Granada,_Andalusia,_Spain.jpg [license-ok]
+- third-party/photos/suitcase.webp: File:Suitcase (drawing).jpg by David Ring - CC0 - https://commons.wikimedia.org/wiki/File:Suitcase_(drawing).jpg [license-ok]
+- third-party/photos/wooden-chair.webp: File:Abbotsford House Study Room.jpg by Michael D Beckwith - CC0 - https://commons.wikimedia.org/wiki/File:Abbotsford_House_Study_Room.jpg [license-ok]
+- third-party/photos/spices.webp: File:Spices in Medeltidsmuseet.jpg by StarTrekker - CC0 - https://commons.wikimedia.org/wiki/File:Spices_in_Medeltidsmuseet.jpg [license-ok]

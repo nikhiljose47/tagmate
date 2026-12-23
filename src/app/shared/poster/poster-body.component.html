@@ -1,0 +1,39 @@
+@let p = plan();
+<section
+  class="pb pb--{{ p.family }} pb--{{ p.layout }}"
+  [class.pb--long]="p.view.long"
+  [class.pb--has-photo]="p.hasPhoto"
+  [class.pb--latin]="p.view.latinTitle"
+  [style]="vars()"
+  [attr.data-layout]="p.layout"
+>
+  <div class="pb-art" aria-hidden="true">
+    @for (img of p.art; track img.src) {
+    <img class="pb-img pb-img--{{ img.slot }} pb-k--{{ img.kind }}" [src]="img.src" alt="" draggable="false" decoding="async" loading="lazy" />
+    }
+  </div>
+
+  <div class="pb-text">
+    <span class="pb-label">{{ p.view.category }}</span>
+    <h2 class="pb-title">{{ p.view.title }}</h2>
+    @if (p.view.facts.length) {
+    <dl class="pb-facts">
+      @for (f of p.view.facts; track f.kind) {
+      <div class="pb-fact pb-fact--{{ f.kind }}">
+        <dt>{{ f.label }}</dt>
+        <dd>{{ f.value }}</dd>
+      </div>
+      }
+    </dl>
+    }
+    @if (p.view.summary) {
+    <p class="pb-summary">{{ p.view.summary }}</p>
+    }
+    @if (p.view.sourceLabel) {
+    <p class="pb-source">Source: {{ p.view.sourceLabel }}</p>
+    }
+    @if (p.primary) {
+    <a class="pb-action" [routerLink]="['/posts', p.view.id]">{{ p.primary.label }}</a>
+    }
+  </div>
+</section>

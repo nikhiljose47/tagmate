@@ -1,0 +1,11 @@
+{
+ "environment": "production build, local static server, Edge headless, 390x844 @2x, CPU 4x throttle, Fast 3G (150ms, 1.6Mbps), 40 text-only mock posts, service worker blocked",
+ "runs": [
+  {"label":"poster-off-1","firstSlideMs":9714,"networkIdleMs":13862,"artRequestsInitial":0,"artKBInitial":0,"artRequestsAfterScroll":0,"heapMBInitial":9.5,"heapMBAfterScroll":9.9,"domNodesAfterScroll":1413,"scroll":{"p50ms":16.7,"p95ms":16.8,"framesOver50ms":0}},
+  {"label":"poster-off-2","firstSlideMs":9722,"networkIdleMs":13966,"heapMBInitial":9.5,"heapMBAfterScroll":9.9,"domNodesAfterScroll":1413,"scroll":{"p50ms":16.7,"p95ms":16.8,"framesOver50ms":0}},
+  {"label":"poster-on-1","firstSlideMs":9820,"networkIdleMs":14121,"artRequestsInitial":8,"artKBInitial":23.0,"artRequestsAfterScroll":64,"heapMBInitial":10.7,"heapMBAfterScroll":11.1,"domNodesAfterScroll":1745,"scroll":{"p50ms":16.7,"p95ms":16.8,"framesOver50ms":1}},
+  {"label":"poster-on-2","firstSlideMs":10151,"networkIdleMs":14427,"artRequestsInitial":9,"artKBInitial":41.3,"artRequestsAfterScroll":65,"heapMBInitial":10.7,"heapMBAfterScroll":11.1,"domNodesAfterScroll":1745,"scroll":{"p50ms":16.7,"p95ms":16.9,"framesOver50ms":1}}
+ ],
+ "bundle": {"posterJsMinifiedBytes":20333,"posterJsGzipBytes":6063,"posterCssMinifiedBytes":20617,"posterCssGzipBytes":4690,"initialBundle":"unchanged (poster is inside the lazy feed-beta chunk)"},
+ "assets": {"artLibraryOnDisk":"2.2 MB total; fetched lazily per visible poster (loading=lazy), cached by the existing service-worker 'assets' group"}
+}

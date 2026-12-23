@@ -337,8 +337,8 @@
   gap: 3px;
   overflow: hidden;
   color: var(--tm-muted);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 400;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1414,5 +1414,127 @@
     &:hover {
       background: rgba(255, 255, 255, 0.25);
     }
+  }
+}
+
+/* ── Inline post map: loading skeleton / retry (sits above the map canvas) ── */
+
+.fb-map-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  color: var(--tm-muted);
+  font-size: 0.85rem;
+}
+
+.fb-map-status--loading {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tm-muted) 12%, var(--tm-surface)) 25%,
+    color-mix(in srgb, var(--tm-muted) 24%, var(--tm-surface)) 37%,
+    color-mix(in srgb, var(--tm-muted) 12%, var(--tm-surface)) 63%
+  );
+  background-size: 400% 100%;
+  animation: fb-shimmer 1.4s ease-in-out infinite;
+}
+
+.fb-map-status-pin {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  place-items: center;
+  background: var(--tm-surface);
+  color: #e11d48;
+  font-size: 1.25rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  animation: fb-map-pin-bob 1.2s ease-in-out infinite;
+}
+
+.fb-map-status-text {
+  font-weight: 600;
+}
+
+.fb-map-status--error {
+  background: color-mix(in srgb, var(--tm-muted) 10%, var(--tm-surface));
+}
+
+.fb-map-status--error .bi-wifi-off {
+  font-size: 1.75rem;
+}
+
+.fb-map-status--error strong {
+  color: var(--tm-text);
+  font-size: 0.95rem;
+}
+
+.fb-map-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 18px;
+  border: 1px solid #fcd200;
+  border-radius: 999px;
+  background: #ffd814;
+  color: #0f1111;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fb-map-retry:active {
+  background: #f7ca00;
+}
+
+@keyframes fb-map-pin-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-map-status--loading,
+  .fb-map-status-pin {
+    animation: none;
+  }
+}
+
+.fb-poster {
+  place-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Enlarged text / 200% zoom (tiny CSS viewport): stop forcing each post into the
+   remaining viewport height. Slides take their natural height and the feed
+   scrolls normally, so posters, facts and actions are never clipped. */
+@media (max-width: 300px), (max-height: 500px) {
+  .fb-scroller {
+    scroll-snap-type: none;
+    /* The wrapped topbar strip and the fixed state prompt must not cover posts. */
+    padding-top: 2.75rem;
+    padding-bottom: 7rem;
+  }
+  .fb-slide {
+    height: auto;
+    min-height: calc(100% - 14px);
+    contain: paint;
+  }
+  .fb-body {
+    height: auto;
+  }
+  .fb-media {
+    flex: none;
+    overflow: visible;
+  }
+  .fb-poster {
+    height: auto;
   }
 }
