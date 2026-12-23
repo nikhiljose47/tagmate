@@ -61,6 +61,15 @@ describe('POST /api/admin/ingest', () => {
     assert.equal(JSON.parse(runInsert.init.body).requested_by, 'admin-1');
   });
 
+  test('every adapter the workflow offers can be fetched, but only once it is allowed', async () => {
+    for (const source of ['kerala_districts', 'technopark', 'asap_kerala', 'bic_bengaluru']) {
+      mockFetch({ source: { enabled: false, licensed: false } });
+      assert.equal((await onRequestPost({ request: req({ source }), env })).status, 409);
+      mockFetch();
+      assert.equal((await onRequestPost({ request: req({ source }), env })).status, 202);
+    }
+  });
+
   test('marks the run failed when dispatch fails', async () => {
     const calls = mockFetch({ ghOk: false });
     assert.equal((await onRequestPost({ request: req({ source: 'blr_today' }), env })).status, 502);

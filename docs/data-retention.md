@@ -1,5 +1,7 @@
 # Data retention: automatic cleanup of expired content
 
+> **Migration `20270101000000` pauses the daily delete job.** While it is paused, expired posts are hidden by the app but not deleted. Resume it deliberately.
+
 Decided by the owner on 2026-12-22. Implemented in
 `supabase/migrations/20261224000000_cleanup_expired_content.sql`.
 

@@ -19,6 +19,10 @@ const ADAPTERS = {
   techsnap: 'ingest.yml',
   kerala_psc: 'ingest.yml',
   kerala_iprd: 'ingest.yml',
+  kerala_districts: 'ingest.yml',
+  technopark: 'ingest.yml',
+  asap_kerala: 'ingest.yml',
+  bic_bengaluru: 'ingest.yml',
   cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };

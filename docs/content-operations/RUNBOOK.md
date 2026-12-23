@@ -116,10 +116,13 @@ Write mode also needs the service key, `INGEST_<SOURCE>_ENABLED=true`, and the s
 ## Turning on a source (owner)
 1. Read its terms and `robots.txt`; record the evidence in the admin **Sources** panel.
 2. Merge and deploy. Schedules run from the default branch only.
-3. Tick Licensed, then Enabled. Set the repository variable `INGEST_<SOURCE>_ENABLED=true`.
+3. In **Sources**, open **Change** under Rights, write the license and the evidence, and press **Allow**. Then tick Enabled. Set the repository variable `INGEST_<SOURCE>_ENABLED=true`.
 4. Run the `ingest` workflow with `dry-run`, then `write`; review what arrives.
 5. Only when that is routine: `INGEST_SCHEDULE_ENABLED=true` and `INGEST_SCHEDULE_MODE=write`. The schedule `30 0 * * *` UTC is 06:00 IST.
 6. Leave automatic approval off. Re-check terms every few months and pause the source if they change.
+
+## Taking down a published import
+Admin app, **Review**, **Approved**, **Withdraw**, and give a reason. The post leaves the feed and map, its link answers 404, and it drops out of the sitemap within about an hour. Nothing is deleted. Needs migration `20270102000000`; before it, events with an end time stayed visible, and the admin app warns if that happens.
 
 ## Hiding test posts (owner approval needed)
 Set `publish_status = 'draft'` for an approved list of ids and keep a backup table; this can be undone and deletes nothing. Imported posts can be withdrawn in the admin app instead. Never select posts by searching for "test": it also matches exam and eye-test posts.
