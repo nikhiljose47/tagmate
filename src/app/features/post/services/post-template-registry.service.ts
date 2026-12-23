@@ -58,7 +58,7 @@ export class PostTemplateRegistryService {
 
   /**
    * Resolves a template for RENDERING an existing post — used by every
-   * subtype-aware display path (FeedBeta/PostDetail/Profile) and by resuming
+   * subtype-aware display path (Home/PostDetail/Profile) and by resuming
    * a draft for editing. Ignores `enabled` so disabled templates still
    * render their historical posts correctly (Step 5.B item 3/8).
    *

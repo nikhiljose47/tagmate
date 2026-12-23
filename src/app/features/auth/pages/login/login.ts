@@ -50,7 +50,7 @@ export class LoginPage implements OnInit {
     // Redirect already-authenticated users away from the login page.
     this.session.user$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (this.destroyed) return;
-      if (!user.isGuest) this.router.navigateByUrl('/feed-beta');
+      if (!user.isGuest) this.router.navigateByUrl('/');
     });
   }
 
@@ -83,7 +83,7 @@ export class LoginPage implements OnInit {
       if (this.destroyed) return;
 
       if (res.ok) {
-        this.router.navigateByUrl('/feed-beta');
+        this.router.navigateByUrl('/');
       } else {
         this.error.set(res.message || 'Login failed');
         // Supabase's own error text/code for this case is "Email not confirmed" / 'email_not_confirmed'.
@@ -127,7 +127,7 @@ export class LoginPage implements OnInit {
         );
         return;
       }
-      this.router.navigateByUrl('/feed-beta');
+      this.router.navigateByUrl('/');
     } catch (err: unknown) {
       if (!this.destroyed) {
         this.error.set(err instanceof Error ? err.message : 'Guest login failed');

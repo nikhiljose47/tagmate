@@ -15,11 +15,12 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { selectHood } from '../../../../store/user-preferences/user-preference.selectors';
 import { Tag } from '../../../../core/models/tag.model';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
@@ -33,15 +34,15 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { TagEmojiPipe } from '../../../../shared/pipes/tag-emoji.pipe';
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
+import { HomeFeedCacheService } from '../../services/home-feed-cache.service';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
-import { environment } from '../../../../environments/environment';
 import { PosterBodyComponent } from '../../../../shared/poster/poster-body.component';
 import { POSTER_ENGINE_ENABLED } from '../../../../shared/poster/poster-presentation';
 import {
-  FEED_BETA_MAIN_CATEGORIES,
-  FeedBetaArea,
-  FeedBetaScope,
+  FEED_MAIN_CATEGORIES,
+  FeedArea,
+  FeedScope,
   WorkspaceStateService,
 } from '../../../../layout/workspace/workspace-state.service';
 import { resolveFeedScope } from '../../../../layout/workspace/feed-scope.util';
@@ -53,22 +54,14 @@ import {
   matchesAvailableCategory,
 } from '../../../../shared/constants/available-post-categories';
 
-/** One raster tile of the mini map, pre-offset so the post lands at box centre. */
-interface MapTile {
-  readonly url: string;
-  /** CSS `left` / `top`, expressed relative to the box centre. */
-  readonly left: string;
-  readonly top: string;
-}
-
 /**
  * Flattened, render-ready shape for one slide.
  *
- * Everything the template needs is precomputed here (map tiles, labels) so the
+ * Everything the template needs is precomputed here (labels, image lists) so the
  * markup binds plain properties instead of calling methods on every change
  * detection pass.
  */
-interface BetaSlide {
+interface FeedSlide {
   readonly key: string;
   readonly post: Tag;
   readonly username: string;
@@ -76,14 +69,8 @@ interface BetaSlide {
   /** Compact one-word/short-phrase area name for the author line, e.g. "Sampangirama Nagar". */
   readonly shortLocation: string;
   readonly imageUrls: readonly string[];
-  readonly mapTiles: readonly MapTile[];
   readonly isMine: boolean;
 }
-
-/** Minimal MapTiler raster style — fewest labels/features of the available set. */
-const MAP_STYLE = 'basic-v2';
-const MAP_ZOOM = 13;
-const TILE_PX = 256;
 
 /**
  * Opening slides whose imagery is always rendered, regardless of what the
@@ -94,12 +81,14 @@ const EAGER_SLIDES = 3;
 /** When a page holds only expired posts, look this many pages further before giving up. */
 const MAX_EXPIRED_PAGES = 6;
 const EXPIRED_SKIP_PAGE_SIZE = 40;
+/** Most posts a refresh re-reads from the top; anything older that is already loaded is kept. */
+const MAX_REFRESH_SIZE = 40;
 
 /** Number of posts a guest can view before the login gate appears. */
 const GUEST_GATE_THRESHOLD = 5;
 
 @Component({
-  selector: 'app-feed-beta',
+  selector: 'app-home',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -112,10 +101,10 @@ const GUEST_GATE_THRESHOLD = 5;
     BusinessPostContentComponent,
     PosterBodyComponent,
   ],
-  templateUrl: './feed-beta.html',
-  styleUrl: './feed-beta.scss',
+  templateUrl: './home.html',
+  styleUrl: './home.scss',
 })
-export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
+export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   /** Graphic-poster body for text-only posts; false restores the legacy gradient card. */
   protected readonly posterEnabled = POSTER_ENGINE_ENABLED;
   private static readonly mapLibrePromise = import('maplibre-gl');
@@ -125,12 +114,13 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   /** Furthest the user can zoom in, so the post map never shows street-level detail. */
   private static readonly POST_MAP_MAX_ZOOM = 15;
   /** Opening zoom: this many steps out from the max zoom. */
-  private static readonly POST_MAP_ZOOM = FeedBetaPage.POST_MAP_MAX_ZOOM - 2;
+  private static readonly POST_MAP_ZOOM = HomePage.POST_MAP_MAX_ZOOM - 2;
   /** Furthest the user can zoom out. */
   private static readonly POST_MAP_MIN_ZOOM = 3;
   /** How long a slow network gets before the map shows the retry message. */
   private static readonly POST_MAP_TIMEOUT_MS = 15_000;
 
+  private readonly feedCache = inject(HomeFeedCacheService);
   private readonly tagRepo = inject(TAG_REPOSITORY);
   private readonly logger = inject(LoggerService);
   private readonly ngZone = inject(NgZone);
@@ -173,19 +163,25 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   // ── Pull-to-refresh ──────────────────────────────────────────────────────
   // `.fb-scroller` suppresses scroll-chaining (`overscroll-behavior-y: contain`)
   // so the browser's native pull-to-refresh never fires here — this replaces it.
-  protected readonly pullDistance = signal(0);
-  protected readonly isPullSettling = signal(false);
+  // The indicator is moved directly in the DOM: a signal write per touchmove would
+  // re-check every slide on every frame of the gesture.
   protected readonly refreshing = signal(false);
-  protected readonly PULL_THRESHOLD = 64;
-  private readonly PULL_MAX = 100;
-  private pullStartY: number | null = null;
-  private touchMoveListener?: (event: TouchEvent) => void;
-  private touchEndListener?: (event: TouchEvent) => void;
+  private readonly PULL_THRESHOLD = 64;
+  private readonly PULL_MAX = 110;
+  @ViewChild('pullIndicator') private pullIndicator?: ElementRef<HTMLElement>;
+  private readonly pullListeners = new AbortController();
+  private syncPullListener?: () => void;
 
   private offset = 0;
   /** Size of the last page requested — offsets advance by this, since size varies with bandwidth. */
   private lastPageSize = 6;
   private readonly destroy$ = new Subject<void>();
+  /** The page request in flight; a newer reset replaces it so stale results never land. */
+  private feedRequest?: Subscription;
+  /** True while a reset load runs behind posts that are still on screen. */
+  private replacing = false;
+  /** Scope the feed is currently scrolled for — see `scrollScopeToTop`. */
+  private lastScopeKey = '';
 
   /** Area (state+country) the currently-loaded page of posts is scoped to — `null` before the very first, unscoped discovery load. */
   private loadedAreaId: string | null = null;
@@ -200,7 +196,6 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChildren('slideEl') private slideEls?: QueryList<ElementRef<HTMLElement>>;
   private slideObserver?: IntersectionObserver;
-  private activeSlideObserver?: IntersectionObserver;
 
   /** rAF gate so the scroll handler runs at most once per frame. */
   private activeRafPending = false;
@@ -209,7 +204,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   /** Key of the slide currently centered in the scroller — drives the fixed top row. */
   protected readonly activeKey = signal<string>('');
   protected readonly activeImageIndexes = signal<Record<string, number>>({});
-  protected readonly mapSlide = signal<BetaSlide | null>(null);
+  protected readonly mapSlide = signal<FeedSlide | null>(null);
   /** Load state of the inline post map: drives the skeleton / retry overlay. */
   protected readonly mapState = signal<'loading' | 'ready' | 'error'>('loading');
   private mapLoadTimer?: ReturnType<typeof setTimeout>;
@@ -249,19 +244,17 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly syncFeedScope = effect(() => {
     const candidates = this.feedCandidates();
     const areas = this.areasFor(candidates);
-    const categories = this.categoriesFor(candidates);
-    this.workspace.feedBetaAreas.set(areas);
-    this.workspace.feedBetaCategories.set(categories);
+    this.workspace.feedAreas.set(areas);
 
     // Never overwrite a user-picked freeform location (may have 0 posts).
-    if (this.workspace.feedBetaScope()?.freeform) return;
+    if (this.workspace.feedScope()?.freeform) return;
 
     if (!areas.length) {
-      if (this.workspace.feedBetaScope()) this.workspace.feedBetaScope.set(null);
+      if (this.workspace.feedScope()) this.workspace.feedScope.set(null);
       return;
     }
 
-    const current = this.workspace.feedBetaScope();
+    const current = this.workspace.feedScope();
     if (current) {
       const currentArea = areas.find((area) => area.id === current.areaId);
       if (currentArea) {
@@ -275,7 +268,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
           next.country !== current.country ||
           next.hood !== current.hood
         ) {
-          this.workspace.feedBetaScope.set(next);
+          this.workspace.feedScope.set(next);
         }
         return;
       }
@@ -289,14 +282,14 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       const norm = (s: string) => s.trim().toLowerCase();
       const homeArea = areas.find((area) => norm(area.label) === norm(homeState));
       if (homeArea) {
-        this.workspace.feedBetaScope.set(this.toScope(homeArea, this.topCategoryFor(homeArea)));
+        this.workspace.feedScope.set(this.toScope(homeArea, this.topCategoryFor(homeArea)));
         return;
       }
 
       // No posts yet in the user's home hood — scope there anyway (freeform)
       // so the empty state offers to be the first post in *their* hood,
       // instead of silently falling back to someone else's state.
-      this.workspace.feedBetaScope.set({
+      this.workspace.feedScope.set({
         areaId: this.scopeKey(homeState),
         location: homeState,
         country: home?.country?.trim() || homeState,
@@ -311,31 +304,37 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     // area, sorted deterministically by post count (see areasFor).
     const topArea = areas[0];
     if (!topArea) return;
-    this.workspace.feedBetaScope.set(this.toScope(topArea, this.topCategoryFor(topArea)));
+    this.workspace.feedScope.set(this.toScope(topArea, this.topCategoryFor(topArea)));
   });
 
   /** Refetches scoped to state+country once an area is settled on, instead of paging the global feed. */
   private readonly scopedReload = effect(() => {
-    const scope = this.workspace.feedBetaScope();
-    // Ignore null/freeform rather than clearing loadedAreaId on them — loadPosts(true) transiently
-    // empties posts(), which briefly nulls the scope too; treating that as "no area" would refetch forever.
+    const scope = this.workspace.feedScope();
+    // Ignore null/freeform rather than clearing loadedAreaId on them: an empty result briefly
+    // nulls the scope too, and treating that as "no area" would refetch forever.
     if (!scope || scope.freeform) return;
 
     const areaId = scope.areaId;
     if (areaId === this.loadedAreaId) return;
     this.loadedAreaId = areaId;
 
-    this.offset = 0;
-    this.hasMore.set(true);
-    this.loadPosts(true);
+    untracked(() => {
+      this.offset = 0;
+      this.hasMore.set(true);
+      this.loadPosts(true);
+    });
   });
 
   private readonly scrollScopeToTop = effect(() => {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     const key = scope
       ? `${scope.areaId}:${scope.category}:${this.workspace.availableMode()}:${this.workspace.availableCategory() ?? ''}`
       : '';
-    if (!key || typeof requestAnimationFrame === 'undefined') return;
+    // The scope object is also replaced when only its label changes (e.g. "3 locations" after
+    // loading more), which must not throw the reader back to the top.
+    if (!key || key === this.lastScopeKey) return;
+    this.lastScopeKey = key;
+    if (typeof requestAnimationFrame === 'undefined') return;
 
     requestAnimationFrame(() => {
       this.scroller?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
@@ -344,9 +343,9 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     });
   });
 
-  protected readonly slides = computed<BetaSlide[]>(() => {
+  protected readonly slides = computed<FeedSlide[]>(() => {
     const myUid = this.platform.myUid();
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
 
     return this.feedCandidates()
       .filter((post) => isPostLive(post) && this.matchesScope(post, scope))
@@ -358,7 +357,6 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         location: this.locationLabel(post),
         shortLocation: this.shortLocationLabel(post),
         imageUrls: post.images?.filter(Boolean) ?? [],
-        mapTiles: this.mapTilesFor(post),
         isMine: post.userId === myUid,
       }));
   });
@@ -372,7 +370,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.social.activateRealtime();
-    this.loadPosts(true);
+    if (!this.restoreFeed()) this.loadPosts(true);
 
     this.tagRepo
       .liveTags()
@@ -414,13 +412,13 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
+    this.restoreScroll();
     this.watchCenteredSlide();
     this.watchPullToRefresh();
 
     if (typeof IntersectionObserver === 'undefined') return;
 
     this.watchSlideVisibility();
-    this.watchActiveSlideVisibility();
 
     if (!this.sentinel) return;
 
@@ -430,6 +428,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
           entries[0]?.isIntersecting &&
           this.hasMore() &&
           !this.isLoadingMore() &&
+          !this.replacing &&
           !this.isLoading()
         ) {
           this.offset += this.lastPageSize;
@@ -444,26 +443,21 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.saveFeed();
+    this.feedRequest?.unsubscribe();
+    this.pullListeners.abort();
     this.observer?.disconnect();
     this.slideObserver?.disconnect();
-    this.activeSlideObserver?.disconnect();
     if (this.scrollListener && this.scroller) {
       this.scroller.nativeElement.removeEventListener('scroll', this.scrollListener);
     }
     if (this.scroller) {
-      const el = this.scroller.nativeElement;
-      el.style.overflowY = '';
-      if (this.touchMoveListener) el.removeEventListener('touchmove', this.touchMoveListener);
-      if (this.touchEndListener) {
-        el.removeEventListener('touchend', this.touchEndListener);
-        el.removeEventListener('touchcancel', this.touchEndListener);
-      }
+      this.scroller.nativeElement.style.overflowY = '';
     }
     this.destroy$.next();
     this.destroy$.complete();
     this.destroyDrawerMap();
-    this.workspace.feedBetaAreas.set([]);
-    this.workspace.feedBetaCategories.set([]);
+    this.workspace.feedAreas.set([]);
   }
 
   /** True while the slide is near enough to the viewport to load its imagery. */
@@ -483,11 +477,11 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   };
 
   protected intentLabel(intent: string | undefined): string {
-    return intent ? (FeedBetaPage.INTENT_LABELS[intent] ?? intent) : '';
+    return intent ? (HomePage.INTENT_LABELS[intent] ?? intent) : '';
   }
 
   // CTA label/icon/href resolution now lives in BusinessPostContentComponent
-  // (Step 4.A) — shared across FeedBeta, PostDetail, and Profile instead of
+  // (Step 4.A) — shared across Home, PostDetail, and Profile instead of
   // being duplicated here.
 
   /** "just now" / "4 minutes ago" / "4 hours ago" / "2 days ago" */
@@ -500,17 +494,6 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     const hrs = Math.floor(mins / 60);
     if (hrs < 24) return unit(hrs, 'hour');
     return unit(Math.floor(hrs / 24), 'day');
-  }
-
-  /** "3h left" / "42m left" / "Expired" — the post's own time limit, as a label. */
-  protected timeRemainingLabel(post: Tag): string {
-    // Step 5.A: expiry is anchored on publication time, not draft/creation time.
-    const anchorMs = new Date(post.publishedAt ?? post.createdAt).getTime();
-    const remainingMs = anchorMs + post.expiresIn * 60_000 - Date.now();
-    if (Number.isNaN(anchorMs) || remainingMs <= 0) return 'Expired';
-    const hours = Math.floor(remainingMs / 3_600_000);
-    if (hours >= 1) return `${hours}h left`;
-    return `${Math.max(1, Math.floor(remainingMs / 60_000))}m left`;
   }
 
   /** Step 5.A: public feed surfaces never show a draft/scheduled post — even
@@ -545,7 +528,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
 
   private locationDrawerTrigger: HTMLElement | null = null;
 
-  protected toggleLocation(slide: BetaSlide): void {
+  protected toggleLocation(slide: FeedSlide): void {
     if (this.mapSlide()?.key === slide.key) {
       this.closeLocation();
       return;
@@ -553,7 +536,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     this.openLocation(slide);
   }
 
-  protected openLocation(slide: BetaSlide): void {
+  protected openLocation(slide: FeedSlide): void {
     if (!this.hasCoordinates(slide.post)) return;
     // The map lives inside the post card, so a map open on another card is
     // attached to a container that is about to be removed: detach it first.
@@ -584,20 +567,14 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return Number.isFinite(post.lat) && Number.isFinite(post.lng);
   }
 
-  protected coordinatesLabel(post: Tag): string {
-    return this.hasCoordinates(post)
-      ? `${post.lat.toFixed(5)}, ${post.lng.toFixed(5)}`
-      : 'Location coordinates unavailable';
-  }
-
-  protected retryMap(slide: BetaSlide): void {
+  protected retryMap(slide: FeedSlide): void {
     this.destroyDrawerMap();
     this.mapState.set('loading');
     void this.renderDrawerMap(slide);
   }
 
   /** Shows the map once its first view is fully drawn; gives up after a timeout. */
-  private trackMapLoad(slide: BetaSlide): void {
+  private trackMapLoad(slide: FeedSlide): void {
     const map = this.drawerMap;
     if (!map) return;
     clearTimeout(this.mapLoadTimer);
@@ -606,7 +583,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       if (this.drawerMap !== map || this.mapSlide()?.key !== slide.key) return;
       this.ngZone.run(() => this.mapState.set(state));
     };
-    this.mapLoadTimer = setTimeout(() => settle('error'), FeedBetaPage.POST_MAP_TIMEOUT_MS);
+    this.mapLoadTimer = setTimeout(() => settle('error'), HomePage.POST_MAP_TIMEOUT_MS);
     map.once('idle', () => settle('ready'));
   }
 
@@ -654,13 +631,13 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private async renderDrawerMap(slide: BetaSlide): Promise<void> {
+  private async renderDrawerMap(slide: FeedSlide): Promise<void> {
     const container = await this.waitForDrawerElement();
     const { lat, lng } = slide.post;
     if (!container || lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
     if (this.drawerMap) {
-      this.drawerMap.easeTo({ center: [lng, lat], zoom: FeedBetaPage.POST_MAP_ZOOM, duration: 350 });
+      this.drawerMap.easeTo({ center: [lng, lat], zoom: HomePage.POST_MAP_ZOOM, duration: 350 });
       this.drawerMarker?.setLngLat([lng, lat]);
       this.drawerMap.resize();
       this.trackMapLoad(slide);
@@ -672,7 +649,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       // but fetching it in parallel costs nothing extra once it's cached
       // (prewarmed at app start — see PreloadService.prewarmMaps()).
       const [module, style] = await Promise.all([
-        FeedBetaPage.mapLibrePromise,
+        HomePage.mapLibrePromise,
         this.mapStyle.getLibertyStyle(),
       ]);
       const mapLibre = (module.default ?? module) as typeof import('maplibre-gl');
@@ -692,16 +669,16 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       // Reuse a map left running from a previous drawer open — its tiles are
       // already loaded, so the drawer's map appears instantly instead of
       // rebuilding from scratch.
-      const pooled = this.mapPool.take(FeedBetaPage.MAP_POOL_KEY);
+      const pooled = this.mapPool.take(HomePage.MAP_POOL_KEY);
 
       this.ngZone.runOutsideAngular(() => {
         if (pooled) {
           this.drawerMap = pooled.map;
           container.appendChild(pooled.container);
-          this.drawerMap.setMinZoom(FeedBetaPage.POST_MAP_MIN_ZOOM);
-          this.drawerMap.setMaxZoom(FeedBetaPage.POST_MAP_MAX_ZOOM);
+          this.drawerMap.setMinZoom(HomePage.POST_MAP_MIN_ZOOM);
+          this.drawerMap.setMaxZoom(HomePage.POST_MAP_MAX_ZOOM);
           this.drawerMap.resize();
-          this.drawerMap.jumpTo({ center: [lng, lat], zoom: FeedBetaPage.POST_MAP_ZOOM });
+          this.drawerMap.jumpTo({ center: [lng, lat], zoom: HomePage.POST_MAP_ZOOM });
         } else {
           const hostEl = document.createElement('div');
           hostEl.className = 'tm-pooled-map';
@@ -710,9 +687,9 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
             container: hostEl,
             style,
             center: [lng, lat],
-            zoom: FeedBetaPage.POST_MAP_ZOOM,
-            minZoom: FeedBetaPage.POST_MAP_MIN_ZOOM,
-            maxZoom: FeedBetaPage.POST_MAP_MAX_ZOOM,
+            zoom: HomePage.POST_MAP_ZOOM,
+            minZoom: HomePage.POST_MAP_MIN_ZOOM,
+            maxZoom: HomePage.POST_MAP_MAX_ZOOM,
             attributionControl: { compact: true },
             dragRotate: false,
             pitchWithRotate: false,
@@ -733,7 +710,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         this.trackMapLoad(slide);
       });
     } catch (error) {
-      this.logger.error('Failed to open beta feed location map', error);
+      this.logger.error('Failed to open feed location map', error);
       if (this.mapSlide()?.key === slide.key) this.mapState.set('error');
     }
   }
@@ -750,7 +727,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     this.drawerMarker = undefined;
 
     if (!this.drawerMap) return;
-    this.mapPool.put(FeedBetaPage.MAP_POOL_KEY, {
+    this.mapPool.put(HomePage.MAP_POOL_KEY, {
       map: this.drawerMap,
       container: this.drawerMap.getContainer() as HTMLDivElement,
     });
@@ -805,36 +782,6 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private watchActiveSlideVisibility(): void {
-    const scrollerEl = this.scroller?.nativeElement;
-    if (!scrollerEl) return;
-
-    this.activeSlideObserver = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        const key = (visible[0]?.target as HTMLElement | undefined)?.dataset['key'];
-        if (key && key !== this.activeKey()) this.activeKey.set(key);
-      },
-      {
-        root: scrollerEl,
-        threshold: [0.45, 0.55, 0.65, 0.75],
-      },
-    );
-
-    const reobserve = () => {
-      this.activeSlideObserver?.disconnect();
-      for (const el of this.slideEls ?? []) {
-        this.activeSlideObserver?.observe(el.nativeElement);
-      }
-      this.queueActiveSlideUpdate();
-    };
-
-    reobserve();
-    this.slideEls?.changes.pipe(takeUntil(this.destroy$)).subscribe(() => reobserve());
-  }
-
   /**
    * Keeps `activeKey` in sync with whichever slide's mid-point is nearest the
    * scroller's viewport centre. A scroll listener with rAF gating is used
@@ -848,6 +795,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     if (!scrollerEl) return;
 
     this.scrollListener = () => {
+      this.syncPullListener?.();
       this.queueActiveSlideUpdate();
     };
 
@@ -886,6 +834,9 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       if (dist < bestDist) {
         bestDist = dist;
         bestKey = key;
+      } else {
+        // Slides are in order, so everything further down is further away.
+        break;
       }
     }
 
@@ -901,22 +852,22 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected clearHotNowFilter(): void {
-    const current = this.workspace.feedBetaScope();
+    const current = this.workspace.feedScope();
     if (!current) return;
-    const area = this.workspace.feedBetaAreas().find((a) => a.id === current.areaId);
+    const area = this.workspace.feedAreas().find((a) => a.id === current.areaId);
     const fallbackCat = area
       ? area.categoryCounts['around'] > 0
         ? 'around'
         : area.categories[0] || 'around'
       : 'around';
-    this.workspace.feedBetaScope.set({
+    this.workspace.feedScope.set({
       ...current,
       category: fallbackCat,
     });
   }
 
   private currentScopeFilter(): { state?: string; country: string } | undefined {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     if (!scope || scope.freeform) return undefined;
     // `location` falls back to the country name when a post has no `state` (see areasFor/toScope).
     const hasDistinctState =
@@ -924,91 +875,183 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return { state: hasDistinctState ? scope.location : undefined, country: scope.country };
   }
 
-  /** Wires up touch tracking on the scroller for pull-to-refresh (see `pullDistance` above). */
+  /** Restores the feed left behind by an earlier visit, then quietly picks up what is new. */
+  private restoreFeed(): boolean {
+    const saved = this.feedCache.take();
+    if (!saved) return false;
+    this.posts.set(saved.posts);
+    this.offset = saved.offset;
+    this.lastPageSize = saved.lastPageSize;
+    this.hasMore.set(saved.hasMore);
+    this.loadedAreaId = saved.loadedAreaId;
+    this.lastScopeKey = saved.scopeKey;
+    this.activeKey.set(saved.activeKey);
+    this.isLoading.set(false);
+    this.refreshHead(true);
+    return true;
+  }
+
+  private restoreScroll(): void {
+    const key = this.activeKey();
+    const scrollerEl = this.scroller?.nativeElement;
+    if (!key || !scrollerEl) return;
+    const slide = this.slideEls?.find((el) => el.nativeElement.dataset['key'] === key);
+    if (slide) scrollerEl.scrollTop = slide.nativeElement.offsetTop;
+  }
+
+  private saveFeed(): void {
+    if (this.isLoading() || this.replacing || this.loadError() || !this.posts().length) return;
+    this.feedCache.save({
+      posts: this.posts(),
+      // A page still loading is dropped with the component, so ask for it again next time.
+      offset: this.isLoadingMore() ? this.offset - this.lastPageSize : this.offset,
+      lastPageSize: this.lastPageSize,
+      hasMore: this.hasMore(),
+      loadedAreaId: this.loadedAreaId,
+      activeKey: this.activeKey(),
+      scopeKey: this.lastScopeKey,
+    });
+  }
+
+  /** Moves the pull indicator; `settle` animates it there instead of following the finger. */
+  private setPull(distance: number, settle: boolean): void {
+    const el = this.pullIndicator?.nativeElement;
+    if (!el) return;
+    el.classList.toggle('settling', settle);
+    el.classList.toggle('ready', distance >= this.PULL_THRESHOLD);
+    el.style.transform = `translateY(${distance - this.PULL_THRESHOLD}px)`;
+    el.style.opacity = String(Math.min(1, distance / 40));
+  }
+
+  /** Wires up touch tracking on the scroller for pull-to-refresh. */
   private watchPullToRefresh(): void {
     const el = this.scroller?.nativeElement;
     if (!el || typeof TouchEvent === 'undefined') return;
 
-    el.addEventListener(
-      'touchstart',
-      (event: TouchEvent) => {
-        if (this.refreshing() || el.scrollTop > 0) {
-          this.pullStartY = null;
-          return;
-        }
-        this.pullStartY = event.touches[0]?.clientY ?? null;
-      },
-      { passive: true },
-    );
+    let startX = 0;
+    let startY: number | null = null;
+    let distance = 0;
 
-    // Needs to be non-passive to preventDefault the native scroll/bounce while pulling.
-    this.touchMoveListener = (event: TouchEvent) => {
-      if (this.pullStartY === null) return;
-      const currentY = event.touches[0]?.clientY;
-      if (currentY === undefined) return;
-
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (startY === null || !touch) return;
       if (el.scrollTop > 0) {
-        this.pullStartY = null;
-        this.pullDistance.set(0);
+        startY = null;
+        if (distance) this.setPull((distance = 0), true);
         return;
       }
 
-      const delta = currentY - this.pullStartY;
-      if (delta <= 0) {
-        // Sensor jitter, or the finger briefly reversed — keep tracking from
-        // the same start point instead of abandoning the gesture, otherwise
-        // the browser never sees preventDefault() and runs its own refresh.
-        this.pullDistance.set(0);
+      const dx = Math.abs(touch.clientX - startX);
+      const dy = touch.clientY - startY;
+      // A sideways swipe belongs to the photo strip, not to the refresh.
+      if (!distance && dx > Math.abs(dy)) {
+        if (dx > 6) startY = null;
         return;
       }
+      if (dy <= 0) {
+        // Jitter or a brief reversal: keep tracking from the same start point.
+        if (distance) this.setPull((distance = 0), false);
+        return;
+      }
+      if (!event.cancelable) return;
 
       event.preventDefault();
-      this.isPullSettling.set(false);
-      this.pullDistance.set(Math.min(delta * 0.5, this.PULL_MAX));
+      // Resistance grows with distance instead of hitting a hard stop.
+      distance = this.PULL_MAX * (1 - Math.exp(-dy / 130));
+      this.setPull(distance, false);
     };
-    el.addEventListener('touchmove', this.touchMoveListener, { passive: false });
 
-    this.touchEndListener = () => {
-      this.pullStartY = null;
-      this.isPullSettling.set(true);
-      if (this.pullDistance() >= this.PULL_THRESHOLD) {
-        this.pullDistance.set(this.PULL_THRESHOLD);
-        this.pullToRefresh();
-      } else {
-        this.pullDistance.set(0);
-      }
+    const onEnd = () => {
+      startY = null;
+      if (!distance) return;
+      const refresh = distance >= this.PULL_THRESHOLD;
+      distance = 0;
+      this.setPull(refresh ? this.PULL_THRESHOLD : 0, true);
+      if (refresh) this.pullToRefresh();
     };
-    el.addEventListener('touchend', this.touchEndListener);
-    el.addEventListener('touchcancel', this.touchEndListener);
+
+    const { signal } = this.pullListeners;
+    el.addEventListener(
+      'touchstart',
+      (event) => {
+        const touch = event.touches[0];
+        const canPull = !this.refreshing() && el.scrollTop <= 0 && event.touches.length === 1;
+        startY = canPull && touch ? touch.clientY : null;
+        startX = touch?.clientX ?? 0;
+      },
+      { passive: true, signal },
+    );
+    el.addEventListener('touchend', onEnd, { passive: true, signal });
+    el.addEventListener('touchcancel', onEnd, { passive: true, signal });
+
+    // onMove must be able to preventDefault, which makes the browser wait for script before
+    // every scroll frame. Attach it only at the very top so scrolling elsewhere stays smooth.
+    let attached = false;
+    this.syncPullListener = () => {
+      const atTop = el.scrollTop <= 0;
+      if (atTop === attached) return;
+      attached = atTop;
+      if (atTop) el.addEventListener('touchmove', onMove, { passive: false, signal });
+      else el.removeEventListener('touchmove', onMove);
+    };
+    this.syncPullListener();
   }
 
-  /** Refetches the top of the current scope without blanking the feed first (unlike `retry()`/reset loads). */
   private pullToRefresh(): void {
     if (this.refreshing()) return;
     this.refreshing.set(true);
-    this.offset = 0;
-    const size = this.nextPageSize();
+    this.refreshHead(false);
+  }
 
-    this.tagRepo.getPaginated(size, 0, undefined, this.currentScopeFilter()).subscribe({
-      next: (newPosts) => {
-        this.posts.set(newPosts);
-        this.hasMore.set(newPosts.length === size);
-        this.refreshing.set(false);
-        this.isPullSettling.set(true);
-        this.pullDistance.set(0);
-        if (this.hasMore() && !newPosts.some((p) => isPostLive(p))) {
-          this.offset += this.lastPageSize;
-          this.loadPosts(false, 1);
-        }
-      },
-      error: (err) => {
-        this.logger.error('Pull-to-refresh failed', err);
-        this.toast.show('Could not refresh the feed.', 'danger');
-        this.refreshing.set(false);
-        this.isPullSettling.set(true);
-        this.pullDistance.set(0);
-      },
-    });
+  /**
+   * Re-reads the top of the feed and swaps it in place: nothing is blanked, unchanged slides
+   * keep their DOM, and older pages already loaded stay. `silent` skips the failure toast.
+   */
+  private refreshHead(silent: boolean): void {
+    const areaId = this.loadedAreaId;
+    const loaded = this.offset + this.lastPageSize;
+    const size = Math.min(loaded, MAX_REFRESH_SIZE);
+    const finish = () => {
+      if (silent) return;
+      this.refreshing.set(false);
+      this.setPull(0, true);
+    };
+
+    this.tagRepo
+      .getPaginated(size, 0, undefined, this.currentScopeFilter())
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (newPosts) => {
+          finish();
+          // The area changed meanwhile; its own load is already under way.
+          if (areaId !== this.loadedAreaId) return;
+
+          const full = newPosts.length === size;
+          const seen = new Set(newPosts.map((post) => this.social.postKey(post)));
+          this.posts.update((current) =>
+            full && loaded > size
+              ? [...newPosts, ...current.filter((post) => !seen.has(this.social.postKey(post)))]
+              : newPosts,
+          );
+          if (!full || loaded === size) this.hasMore.set(full);
+          this.loadError.set(false);
+          if (!silent) {
+            // Scroll snapping would otherwise hold on to the old first post and hide new ones.
+            this.cdr.detectChanges();
+            this.scroller?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+          }
+
+          if (this.hasMore() && !this.isLoadingMore() && !this.posts().some((p) => isPostLive(p))) {
+            this.offset += this.lastPageSize;
+            this.loadPosts(false, 1);
+          }
+        },
+        error: (err) => {
+          this.logger.error('Feed refresh failed', err);
+          if (!silent) this.toast.show('Could not refresh the feed.', 'danger');
+          finish();
+        },
+      });
   }
 
   /** 3–6 posts per page depending on connection quality / data-saver; records it for offset math. */
@@ -1037,14 +1080,17 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     if (expiredPages > 0) {
       // Continuing past expired posts: keep whichever loading state is already showing.
     } else if (reset) {
-      this.isLoading.set(true);
-      this.posts.set([]);
+      // Posts already on screen stay there until the new page replaces them.
+      this.replacing = this.slides().length > 0;
+      this.isLoading.set(!this.replacing);
+      this.isLoadingMore.set(false);
     } else {
       this.isLoadingMore.set(true);
     }
     this.loadError.set(false);
 
-    this.tagRepo
+    this.feedRequest?.unsubscribe();
+    this.feedRequest = this.tagRepo
       .getPaginated(size, this.offset, undefined, this.currentScopeFilter())
       .subscribe({
         next: (newPosts) => {
@@ -1062,15 +1108,26 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
           this.hasMore.set(newPosts.length === size);
           // Nothing live on this page would leave the feed empty with no scroll to load more.
           if (this.hasMore() && expiredPages < MAX_EXPIRED_PAGES && !newPosts.some((p) => isPostLive(p))) {
+            // Nothing to show yet: a skeleton, not a brief "no posts" message.
+            if (reset) this.isLoading.set(true);
             this.offset += this.lastPageSize;
             this.loadPosts(reset, expiredPages + 1);
             return;
           }
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
+          if (this.replacing) {
+            this.replacing = false;
+            // Observing again re-reports a sentinel that came into view during the swap.
+            if (this.sentinel) {
+              this.observer?.unobserve(this.sentinel.nativeElement);
+              this.observer?.observe(this.sentinel.nativeElement);
+            }
+          }
         },
         error: (err) => {
-          this.logger.error('Failed to load beta feed', err);
+          this.logger.error('Failed to load feed', err);
+          this.replacing = false;
           this.loadError.set(true);
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
@@ -1109,7 +1166,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** Category with the most posts in this area (not just the first present). */
-  private topCategoryFor(area: FeedBetaArea): string {
+  private topCategoryFor(area: FeedArea): string {
     let best = 'around';
     let bestCount = -1;
     for (const category of area.categories) {
@@ -1122,7 +1179,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return best;
   }
 
-  private matchesScope(post: Tag, scope: FeedBetaScope | null): boolean {
+  private matchesScope(post: Tag, scope: FeedScope | null): boolean {
     if (!scope) return false;
     if (this.areaIdFor(post) !== scope.areaId) return false;
     if (scope.category === 'hot-now') return this.mainCategoryFor(post) === 'hot-now';
@@ -1132,7 +1189,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return available && matchesAvailableCategory(post, this.workspace.availableCategory());
   }
 
-  private areasFor(posts: readonly Tag[]): readonly FeedBetaArea[] {
+  private areasFor(posts: readonly Tag[]): readonly FeedArea[] {
     const grouped = new Map<
       string,
       {
@@ -1140,7 +1197,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         country: string;
         hoods: Set<string>;
         categories: Set<string>;
-        categoryCounts: Record<(typeof FEED_BETA_MAIN_CATEGORIES)[number], number>;
+        categoryCounts: Record<(typeof FEED_MAIN_CATEGORIES)[number], number>;
         postCount: number;
       }
     >();
@@ -1168,7 +1225,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
           country: string;
           hoods: Set<string>;
           categories: Set<string>;
-          categoryCounts: Record<(typeof FEED_BETA_MAIN_CATEGORIES)[number], number>;
+          categoryCounts: Record<(typeof FEED_MAIN_CATEGORIES)[number], number>;
           postCount: number;
         });
 
@@ -1187,7 +1244,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         label: area.state || area.country,
         country: area.country,
         hood: `${area.hoods.size || 1} location${area.hoods.size === 1 ? '' : 's'}`,
-        categories: FEED_BETA_MAIN_CATEGORIES.filter((category) => area.categories.has(category)),
+        categories: FEED_MAIN_CATEGORIES.filter((category) => area.categories.has(category)),
         categoryCounts: area.categoryCounts,
         postCount: area.postCount,
       }))
@@ -1195,17 +1252,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       .sort((a, b) => b.postCount - a.postCount || a.label.localeCompare(b.label));
   }
 
-  private categoriesFor(posts: readonly Tag[]): readonly string[] {
-    const available = new Set(
-      posts
-        .filter((post) => this.countryFor(post))
-        .map((post) => this.mainCategoryFor(post))
-        .filter((category): category is (typeof FEED_BETA_MAIN_CATEGORIES)[number] => !!category),
-    );
-    return FEED_BETA_MAIN_CATEGORIES.filter((category) => available.has(category));
-  }
-
-  private toScope(area: FeedBetaArea, category: string): FeedBetaScope {
+  private toScope(area: FeedArea, category: string): FeedScope {
     return {
       areaId: area.id,
       location: area.label,
@@ -1225,7 +1272,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     return '';
   }
 
-  private emptyMainCategoryCounts(): Record<(typeof FEED_BETA_MAIN_CATEGORIES)[number], number> {
+  private emptyMainCategoryCounts(): Record<(typeof FEED_MAIN_CATEGORIES)[number], number> {
     return {
       'hot-now': 0,
       dating: 0,
@@ -1257,7 +1304,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   /** Step 4.B: centralized in feed-scope.util.ts — considers postSubtype too
    *  (e.g. a business "We're Hiring" post surfaces in the Job scope) without
    *  changing the stored parent tag. */
-  private mainCategoryFor(post: Tag): (typeof FEED_BETA_MAIN_CATEGORIES)[number] | null {
+  private mainCategoryFor(post: Tag): (typeof FEED_MAIN_CATEGORIES)[number] | null {
     return resolveFeedScope(post);
   }
 
@@ -1269,56 +1316,5 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'nearby'
     );
-  }
-
-  /**
-   * Builds the mini map from plain raster tiles instead of a live GL map: no
-   * WebGL context per slide, free lazy-loading, and nothing to pan or zoom.
-   * (MapTiler's static-image endpoint is a paid add-on and 403s on our key.)
-   *
-   * A 2x2 block is used rather than a single tile because the post can sit
-   * anywhere inside its tile — the block is chosen so the post is always at
-   * least half a tile from every edge, which leaves no gaps once the mosaic is
-   * shifted to put the post at the centre of the box.
-   */
-  private mapTilesFor(post: Tag): readonly MapTile[] {
-    const { lat, lng } = post;
-    if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    if (lat <= -85 || lat >= 85) return [];
-
-    const scale = 2 ** MAP_ZOOM;
-
-    // Web-Mercator tile coordinates (fractional).
-    const fx = ((lng + 180) / 360) * scale;
-    const latRad = (lat * Math.PI) / 180;
-    const fy = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * scale;
-
-    // The post's position in whole-world pixels at this zoom.
-    const pointX = fx * TILE_PX;
-    const pointY = fy * TILE_PX;
-
-    const originX = Math.round(fx) - 1;
-    const originY = Math.round(fy) - 1;
-    const maxIndex = scale - 1;
-
-    const tiles: MapTile[] = [];
-    for (let dy = 0; dy < 2; dy++) {
-      for (let dx = 0; dx < 2; dx++) {
-        const tileX = originX + dx;
-        const tileY = originY + dy;
-        if (tileY < 0 || tileY > maxIndex) continue; // no wrap at the poles
-        const wrappedX = ((tileX % scale) + scale) % scale; // wrap across the antimeridian
-
-        tiles.push({
-          url:
-            `https://api.maptiler.com/maps/${MAP_STYLE}/${TILE_PX}/` +
-            `${MAP_ZOOM}/${wrappedX}/${tileY}.png?key=${environment.mapTilerApiKey}`,
-          left: `calc(50% + ${Math.round(tileX * TILE_PX - pointX)}px)`,
-          top: `calc(50% + ${Math.round(tileY * TILE_PX - pointY)}px)`,
-        });
-      }
-    }
-
-    return tiles;
   }
 }

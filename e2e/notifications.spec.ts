@@ -17,7 +17,7 @@ test.describe('Notifications: Bell Icon Visible in Topbar — Each User', () => 
   for (const user of testUsers) {
     test(`[NOTIF-BELL-${user.index}] User ${user.index} sees notification bell in topbar`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       const bellBtn = page.getByRole('button', { name: 'Notifications' });
       await expect(bellBtn).toBeVisible();
     });
@@ -29,7 +29,7 @@ test.describe('Notifications: Drawer Opens on Bell Click — Each User', () => {
   for (const user of testUsers) {
     test(`[NOTIF-OPEN-${user.index}] User ${user.index} can open notifications drawer`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       const drawer = page.locator('.notification-drawer, [aria-label="Notifications panel"]');
       await expect(drawer).toBeVisible();
@@ -42,7 +42,7 @@ test.describe('Notifications: Drawer Closes — Each User', () => {
   for (const user of testUsers) {
     test(`[NOTIF-CLOSE-${user.index}] User ${user.index} can close notifications drawer`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       await page.getByRole('button', { name: 'Close notifications' }).click();
       const drawer = page.locator('.notification-drawer, [aria-label="Notifications panel"]');
@@ -56,7 +56,7 @@ test.describe('Notifications: Badge Count Is Numeric or Absent — Each User', (
   for (const user of testUsers) {
     test(`[NOTIF-BADGE-${user.index}] User ${user.index} notification badge count is numeric`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1500);
       const badge = page.locator('.notification-badge, .notif-count').first();
       if (await badge.isVisible()) {
@@ -77,7 +77,7 @@ test.describe('Notifications: Mark All Read — Each User', () => {
   for (const user of testUsers) {
     test(`[NOTIF-MARKREAD-${user.index}] User ${user.index} can mark all notifications as read`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       const markAllBtn = page.getByRole('button', { name: 'Mark all read' });
       if (await markAllBtn.isVisible()) {
@@ -99,7 +99,7 @@ test.describe('Notifications: Empty State "Nothing new" — Each User', () => {
   for (const user of testUsers) {
     test(`[NOTIF-EMPTY-${user.index}] User ${user.index} sees empty state or notifications list`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       const notifList = page.locator('.notification-list .notification-item');
       const emptyState = page.locator('.notification-drawer:has-text("Nothing new")');
@@ -115,7 +115,7 @@ test.describe('Notifications: Individual Notification Click Navigates', () => {
   for (const user of testUsers) {
     test(`[NOTIF-CLICK-${user.index}] User ${user.index} clicking notification navigates to correct page`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       const firstNotif = page.locator('.notification-item').first();
       if (await firstNotif.isVisible()) {
@@ -133,12 +133,12 @@ test.describe('Notifications: Badge Count Persists Across Page Navigations', () 
   for (const user of testUsers) {
     test(`[NOTIF-PERSIST-${user.index}] User ${user.index} notification count is same after navigation`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1500);
       // Navigate away and back
       await page.goto('/messages');
       await page.waitForTimeout(1000);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1500);
       const badgeAfter = page.locator('.notification-badge, .notif-count');
       const countAfter = await badgeAfter.isVisible() ? (await badgeAfter.textContent()) ?? '0' : '0';
@@ -154,7 +154,7 @@ test.describe('Notifications: Notification Type Display', () => {
   notifTypeKeywords.forEach((keyword, idx) => {
     test(`[NOTIF-TYPE-${idx + 1}] Notification with "${keyword}" type renders correctly if present`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       const notifItems = page.locator('.notification-item');
       const count = await notifItems.count();
@@ -176,7 +176,7 @@ test.describe('Notifications: Drawer Scrollable When Many Notifications', () => 
   for (const user of testUsers) {
     test(`[NOTIF-SCROLL-${user.index}] User ${user.index} notifications drawer is scrollable`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await openNotifications(page);
       const drawer = page.locator('.notification-drawer').first();
       if (await drawer.isVisible()) {

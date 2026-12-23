@@ -386,10 +386,6 @@
   /* Neutral background shows through as the gap between cards below. */
   padding-top: 0;
   background: var(--tm-bg, #f1f5f9);
-  // Without this, the browser's scroll-anchoring "helpfully" adjusts scrollTop
-  // to cancel out the pull-indicator's height growth below, silently
-  // swallowing the whole gesture.
-  overflow-anchor: none;
 
   &::-webkit-scrollbar {
     display: none;
@@ -433,6 +429,7 @@
   scroll-snap-align: none;
   transform: translateY(-64px);
   opacity: 0;
+  will-change: transform, opacity;
 
   &.settling {
     transition:
@@ -451,7 +448,8 @@
     border-top-color 0.15s ease,
     transform 0.15s ease;
 
-  &.ready {
+  .ready > &,
+  &.spinning {
     border-top-color: var(--tm-primary);
     transform: scale(1.1);
   }

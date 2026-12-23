@@ -19,12 +19,30 @@
       content="Hyperlocal community bulletin board and live neighborhood social network."
     />
     <meta property="og:site_name" content="Todbook" />
-    <meta property="og:url" content="/" />
-    <meta property="og:image" content="/icons/icon-512x512.png" />
+    <meta property="og:url" content="https://todbook.com/" />
+    <meta property="og:image" content="https://todbook.com/icons/icon-512x512.png" />
+    <meta name="twitter:card" content="summary" />
 
-    <link rel="icon" type="image/svg+xml" href="assets/brand/todbook-logo.svg" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
-    <link rel="apple-touch-icon" href="icons/icon-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="/assets/brand/todbook-logo.svg" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon-96x96.png" />
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+
+    <!-- Site name and logo for search results -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebSite", "name": "Todbook", "url": "https://todbook.com/" },
+          {
+            "@type": "Organization",
+            "name": "Todbook",
+            "url": "https://todbook.com/",
+            "logo": "https://todbook.com/icons/icon-512x512.png"
+          }
+        ]
+      }
+    </script>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

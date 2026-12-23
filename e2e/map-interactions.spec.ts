@@ -6,7 +6,7 @@ test.describe('E2E Map Suite: Controls & Metadata Inspector', () => {
   test('Should load hood map, display metadata inspector, and toggle layer settings', async ({ page }) => {
     // 1. Log in
     await loginAs(page, testUsers[0]);
-    await expect(page).toHaveURL(/\/feed/);
+    await expect(page).toHaveURL('/');
 
     // 2. Navigate to Map page (/hood)
     await page.goto('/hood');

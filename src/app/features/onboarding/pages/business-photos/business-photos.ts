@@ -151,7 +151,7 @@ export class BusinessPhotosPage {
         ...(this.logoUrl() ? { avatarUrl: this.logoUrl() } : {}),
       });
       if (saved) {
-        this.router.navigateByUrl('/feed-beta');
+        this.router.navigateByUrl('/');
       } else {
         this.toast.show('Could not save your photos. Please try again.', 'danger');
       }

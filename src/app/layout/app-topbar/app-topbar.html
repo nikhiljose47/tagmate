@@ -3,7 +3,7 @@
   <div class="topbar-left">
     <a
       class="topbar-brand"
-      routerLink="/feed-beta"
+      routerLink="/"
       (click)="onHomeClick()"
       aria-label="Todbook home"
     >
@@ -29,9 +29,10 @@
     @if (isLoggedIn()) {
     <a
       class="topbar-nav-btn"
-      routerLink="/feed-beta"
+      routerLink="/"
       (click)="onHomeClick()"
       routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
       aria-label="Home"
     >
       <i class="bi bi-house" aria-hidden="true"></i>
@@ -165,12 +166,12 @@
         }
       </div>
 
-      @if (isFeedBeta()) {
+      @if (isHome()) {
       <span class="home-hot-now-wrap">
         <button
           type="button"
           class="home-hot-now-chip"
-          [class.active]="workspace.feedBetaScope()?.category === 'hot-now'"
+          [class.active]="workspace.feedScope()?.category === 'hot-now'"
           [class.has-badge]="hotNowBadgeCount() > 0"
           (click)="onHotNowChipClick()"
           [attr.aria-label]="
@@ -311,7 +312,7 @@
   </div>
 
   <!-- ── Local / advertisements mode — second row of the topbar ── -->
-  @if (isFeedBeta()) {
+  @if (isHome()) {
   <div class="topbar-service-strip">
     <span class="service-mode-question">Looking for advertisements/services?</span>
     <button

@@ -61,7 +61,7 @@ export class UpdatePasswordComponent implements OnInit {
         this.error.set(error.message || 'Update failed');
       } else {
         this.toast.show('Password updated successfully!', 'success');
-        void this.router.navigate(['/feed-beta']);
+        void this.router.navigate(['/']);
       }
     } catch (err: unknown) {
       this.error.set(err instanceof Error ? err.message : 'Something went wrong');

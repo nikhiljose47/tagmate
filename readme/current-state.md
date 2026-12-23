@@ -39,8 +39,7 @@ src/app/
 │   │   ├── pages/post-detail/  detail view
 │   │   └── data/               post-templates.ts   ← template system v1
 │   ├── profile/pages/profile/  profile.ts, profile.html
-│   ├── feed-beta/pages/feed-beta/  feed-beta.ts    ← primary feed
-│   └── feed/                   legacy feed (still routed at /feed)
+│   └── home/pages/home/        home.ts    ← home feed, served at /
 ├── shared/
 │   ├── constants/      business-tags.ts            ← category source of truth
 │   ├── components/     avatar, tag-pill, lifespan-badge, confirm-dialog,
@@ -56,8 +55,7 @@ src/app/
 
 ```
 /login            → AUTH_ROUTES (lazy)
-/feed             → FeedPage (legacy, authGuard)
-/feed-beta        → FeedBetaPage (authGuard) — PRIMARY feed
+/feed, /feed-beta → redirect to / (old addresses)
 /post             → PostPage 3-step composer (authGuard)
 /post/edit/:id    → PostEditComponent (headline only)
 /posts/:id        → PostDetailPage
@@ -66,7 +64,7 @@ src/app/
 /hood             → HoodPage (map + location pick)
 /messages         → DmInboxPage
 /reports, /analytics, /admin, /neighborhood/:id → respective feature modules
-''                → rootRedirectGuard → /feed-beta (auth) or /login
+''                → HomePage (public) — home feed
 ```
 
 ---
@@ -163,7 +161,7 @@ interface AppUser {
 
 ### Hard-coded category checks (locations that need updating when categories change)
 
-- `src/app/features/feed-beta/pages/feed-beta/feed-beta.ts` — `mainCategoryFor(post)` switch
+- `src/app/features/home/pages/home/home.ts` — `mainCategoryFor(post)` switch
 - `src/app/core/models/social.model.ts` — `ACTIONABLE_TAGS = new Set(['alert','help','event','shop','biz','health','poll'])`
 - `src/app/features/post/pages/post/post.ts` — `if (user.businessCategory) skip tag step`
 - `src/app/features/post/data/post-templates.ts` — `POST_TEMPLATES: Partial<Record<TagCategory, PostTemplate>>`
@@ -288,7 +286,7 @@ User can still manually override the headline.
 2. Upload each media item → `tag-images` bucket → collect public URLs
 3. Build `Tag` object (all form fields)
 4. `tagRepo.create(tag)` → `supabase-tag.repository.ts` → `tagToRow()` → `supabase.from('tags').insert()`
-5. Success: clear draft, navigate to `/feed-beta`
+5. Success: clear draft, navigate to `/`
 6. Error: toast, stay on preview step
 
 **No draft saving. No publish scheduling. Submit = immediate publish.**
@@ -349,13 +347,13 @@ Helper exports: `emptyTemplateValues(template)`, `isTemplateComplete(template, v
 
 ## 9. Feed / Display
 
-**Primary feed:** `FeedBetaPage` — `src/app/features/feed-beta/pages/feed-beta/feed-beta.ts`
+**Primary feed:** `HomePage` — `src/app/features/home/pages/home/home.ts`
 
 - **Fetch:** `tagRepo.getPaginated(25, offset)` + IntersectionObserver pagination (sentinel at `rootMargin:600px`)
 - **Realtime:** `tagRepo.liveTags()` (INSERT), `tagRepo.liveTagUpdates()` (UPDATE) on `tags` table
-- **Category tabs:** `FEED_BETA_MAIN_CATEGORIES = ['hot-now','dating','game','job','around']`
+- **Category tabs:** `FEED_MAIN_CATEGORIES = ['hot-now','dating','game','job','around']`
 - **Partitioning:** `mainCategoryFor(post.tag)` maps all 21 categories to one of these 5 scopes client-side. No server-side category filter.
-- **No in-feed search** on FeedBeta currently.
+- **No in-feed search** on the home feed currently.
 - **Business display:** `post.postType === 'business'` → shows `businessName`, phone/website on card.
 - **Card rendering:** `BetaSlide` objects — full-screen vertical scroll snap, raster mini-map (MapTiler 2×2 tile images, no WebGL), image carousel, like/rsvp/comment strip.
 - **Expiry label:** `timeRemainingLabel(post)` → "Xh left" / "Xm left" / "Expired"
@@ -445,7 +443,7 @@ Helper exports: `emptyTemplateValues(template)`, `isTemplateComplete(template, v
 | POST_TEMPLATES Event duplicate key | `src/app/features/post/data/post-templates.ts` | Two `[TagCategory.Event]` entries — second silently overwrites first |
 | database.types.ts out of sync | `src/app/core/models/database.types.ts` | Missing most columns added after baseline migration; runtime paperd over by `[table: string]: GenericTable` fallback |
 | users.business_category has no CHECK | `users` table | Any string can be stored; no FK to category enum |
-| mainCategoryFor() is a hardcoded switch | `feed-beta.ts` | New categories fall through to 'around'; should be a data-driven map |
+| mainCategoryFor() is a hardcoded switch | `home.ts` | New categories fall through to 'around'; should be a data-driven map |
 
 ---
 
@@ -516,7 +514,7 @@ Post (tags table)
 
       ↓
 
-Feed (FeedBetaPage)
+Feed (HomePage)
   └─ tagRepo.getPaginated(25, offset)
   └─ partitioned client-side by mainCategoryFor(post.tag)
      into ['hot-now', 'dating', 'game', 'job', 'around'] tabs

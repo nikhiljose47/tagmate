@@ -22,7 +22,7 @@ test.describe('Search: Valid Queries — 20 Search Terms', () => {
   validQueries.forEach((query, idx) => {
     test(`[SEARCH-V-${idx + 1}] Search for "${query}" returns results or no-match state`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, query);
       const results = page.locator('.command-result');
@@ -39,7 +39,7 @@ test.describe('Search: Empty Query — Each User', () => {
   for (const user of testUsers) {
     test(`[SEARCH-EMPTY-${user.index}] User ${user.index} empty search shows suggestions or no results`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       const searchInput = page.getByRole('searchbox', { name: 'Command search' });
       await searchInput.click();
@@ -55,7 +55,7 @@ test.describe('Search: Whitespace-Only Queries', () => {
   whitespaceQueries.forEach((ws, idx) => {
     test(`[SEARCH-WS-${idx + 1}] Whitespace query does not crash search`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, ws);
       await expect(page).not.toHaveURL(/error/);
@@ -72,7 +72,7 @@ test.describe('Search: Special Character Queries', () => {
   specialCharQueries.forEach((chars, idx) => {
     test(`[SEARCH-SC-${idx + 1}] Search with special chars "${chars}" does not crash`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, chars);
       await expect(page).not.toHaveURL(/error/);
@@ -94,7 +94,7 @@ test.describe('Search: XSS/SQL Injection in Search — Sanitized', () => {
       let dialogFired = false;
       page.on('dialog', async (d) => { dialogFired = true; await d.dismiss(); });
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, payload);
       await expect(dialogFired).toBeFalsy();
@@ -109,7 +109,7 @@ test.describe('Search: Unicode Queries', () => {
   unicodeQueries.forEach((q, idx) => {
     test(`[SEARCH-UNI-${idx + 1}] Unicode query "${q}" does not crash`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, q);
       await expect(page).not.toHaveURL(/error/);
@@ -122,7 +122,7 @@ test.describe('Search: Close Search Clears Input — Each User', () => {
   for (const user of testUsers) {
     test(`[SEARCH-CLOSE-${user.index}] User ${user.index} can close search panel`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, 'test query');
       const closeBtn = page.getByRole('button', { name: 'Close command search' });
@@ -142,7 +142,7 @@ test.describe('Search: Navigate to Search Result', () => {
   navigationQueries.forEach((query, idx) => {
     test(`[SEARCH-NAV-${idx + 1}] Clicking first result for "${query}" navigates correctly`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, query);
       const firstResult = page.locator('.command-result').first();
@@ -160,7 +160,7 @@ test.describe('Search: Same Query from Each User', () => {
   for (const user of testUsers) {
     test(`[SEARCH-USER-${user.index}] User ${user.index} searches "water" and sees results`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       await openSearch(page, 'water');
       const results = page.locator('.command-result');

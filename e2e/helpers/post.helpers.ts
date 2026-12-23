@@ -93,7 +93,7 @@ export async function deleteCurrentPost(page: Page): Promise<void> {
       if (await confirmBtn.isVisible({ timeout: 2000 })) {
         await confirmBtn.click();
       }
-      await page.waitForURL('/feed', { timeout: 8000 });
+      await page.waitForURL('/', { timeout: 8000 });
     }
   }
 }

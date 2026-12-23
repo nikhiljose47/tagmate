@@ -12,7 +12,7 @@ import { getLikeCount } from './helpers/post.helpers';
 
 // ─── Utility: navigate to a known public post (feed) ─────────────────────────
 async function getFirstPostUrl(page: Page): Promise<string | null> {
-  await page.goto('/feed');
+  await page.goto('/');
   await page.waitForTimeout(2000);
   const postLink = page.locator('a[href*="/posts/"]').first();
   if (!(await postLink.isVisible())) return null;
@@ -169,7 +169,7 @@ test.describe('Social Matrix: Like Count Increases by Exactly 1 Per User', () =>
     for (let postIdx = 1; postIdx <= 5; postIdx++) {
       test(`[SOC-LCT-U${user.index}-P${postIdx}] User ${user.index} like increases count by 1 on post #${postIdx}`, async ({ page }) => {
         await loginAs(page, user);
-        await page.goto('/feed');
+        await page.goto('/');
         await page.waitForTimeout(2000);
         const postLinks = page.locator('a[href*="/posts/"]');
         const count = await postLinks.count();
@@ -210,7 +210,7 @@ test.describe('Social Matrix: Comment Sort Options', () => {
     for (const sort of commentSortOptions) {
       test(`[SOC-SORT-P${postIdx}-${sort.value}] Post #${postIdx} comments sort by "${sort.label}"`, async ({ page }) => {
         await loginAs(page, testUsers[0]);
-        await page.goto('/feed');
+        await page.goto('/');
         await page.waitForTimeout(2000);
         const postLinks = page.locator('a[href*="/posts/"]');
         const count = await postLinks.count();
@@ -390,7 +390,7 @@ test.describe('Social Matrix: Back to Feed Navigation — Each User', () => {
       await page.waitForSelector('.detail-page');
       const backLink = page.getByRole('link', { name: 'Feed' });
       await backLink.click();
-      await expect(page).toHaveURL(/\/feed/);
+      await expect(page).toHaveURL('/');
     });
   }
 });

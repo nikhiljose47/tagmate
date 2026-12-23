@@ -102,7 +102,7 @@ export class PublicProfilePage implements OnInit {
     if (!ok) return;
     if (await this.social.blockUser(profile.uid)) {
       this.toast.show(`${profile.name} blocked.`, 'warning');
-      await this.router.navigate(['/feed']);
+      await this.router.navigate(['/']);
     }
   }
 

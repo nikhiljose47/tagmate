@@ -1,27 +1,19 @@
-import { CanActivateFn, Router, Routes } from '@angular/router';
-import { inject } from '@angular/core';
+import { Routes } from '@angular/router';
 import { adminGuard, authGuard } from './core/guards/auth.guard';
 import { businessPhotosGuard } from './core/guards/business-photos.guard';
 
-export const rootRedirectGuard: CanActivateFn = () => {
-  const router = inject(Router);
-  return router.createUrlTree(['/feed-beta']);
-};
-
 export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/home/pages/home/home').then((m) => m.HomePage),
+  },
+  // Old addresses of the home feed, kept for existing links and bookmarks.
+  { path: 'feed', redirectTo: '' },
+  { path: 'feed-beta', redirectTo: '' },
   {
     path: 'login',
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
-  },
-  {
-    path: 'feed',
-    canActivate: [authGuard, businessPhotosGuard],
-    loadChildren: () => import('./features/feed/feed.routes').then((m) => m.FEED_ROUTES),
-  },
-  {
-    path: 'feed-beta',
-    loadChildren: () =>
-      import('./features/feed-beta/feed-beta.routes').then((m) => m.FEED_BETA_ROUTES),
   },
   {
     path: 'hood',
@@ -105,12 +97,7 @@ export const routes: Routes = [
     path: 'not-found',
     loadComponent: () =>
       import('./features/not-found/pages/not-found/not-found').then((m) => m.NotFoundPage),
-  },
-  {
-    path: '',
-    pathMatch: 'full',
-    canActivate: [rootRedirectGuard],
-    children: [],
+    title: 'Page not found',
   },
   { path: '**', redirectTo: 'not-found' },
 ];

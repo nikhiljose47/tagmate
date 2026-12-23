@@ -27,9 +27,12 @@ describe('AppUpdateService', () => {
     });
   });
 
-  it('hard-reloads when a downloaded version is ready', () => {
+  it('applies a downloaded version only after a long absence', () => {
     const service = TestBed.inject(AppUpdateService);
-    const reloadSpy = spyOn(service as unknown as { hardReload: () => void }, 'hardReload').and.stub();
+    const reloadSpy = spyOn(
+      service as unknown as { hardReload: () => void },
+      'hardReload',
+    ).and.stub();
 
     versionUpdates.next({
       type: 'VERSION_READY',
@@ -37,7 +40,23 @@ describe('AppUpdateService', () => {
       latestVersion: { hash: 'new' },
     });
 
-    expect(reloadSpy).toHaveBeenCalled();
+    expect(reloadSpy).not.toHaveBeenCalled();
+
+    const visibility = spyOnProperty(document, 'visibilityState');
+    const now = spyOn(Date, 'now');
+    const awayFor = (ms: number) => {
+      now.and.returnValue(0);
+      visibility.and.returnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      now.and.returnValue(ms);
+      visibility.and.returnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    awayFor(60_000);
+    expect(reloadSpy).not.toHaveBeenCalled();
+    awayFor(31 * 60_000);
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
   it('allows the notice to be dismissed', () => {

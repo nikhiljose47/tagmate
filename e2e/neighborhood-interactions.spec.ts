@@ -17,7 +17,7 @@ test.describe('E2E Social Suite: Neighborhood Post & Interactions Matrix', () =>
     await page.fill('input[placeholder="Email address"]', testUsers[0].email);
     await page.fill('input[placeholder="Password"]', testUsers[0].password);
     await page.click('button:has-text("Log In")');
-    await expect(page).toHaveURL('/feed');
+    await expect(page).toHaveURL('/');
 
     // Go to posting view
     await page.goto('/post');
@@ -59,7 +59,7 @@ test.describe('E2E Social Suite: Neighborhood Post & Interactions Matrix', () =>
       await userPage.fill('input[placeholder="Email address"]', user.email);
       await userPage.fill('input[placeholder="Password"]', user.password);
       await userPage.click('button:has-text("Log In")');
-      await expect(userPage).toHaveURL('/feed');
+      await expect(userPage).toHaveURL('/');
 
       // Go directly to the posted item
       await userPage.goto(postUrl);
@@ -108,6 +108,6 @@ test.describe('E2E Social Suite: Neighborhood Post & Interactions Matrix', () =>
     // 4. Cleanup: delete the post to prevent test pollution
     await page.click('button[aria-label="More options"], .app-post-menu button');
     await page.click('button:has-text("Delete")');
-    await page.waitForURL('/feed');
+    await page.waitForURL('/');
   });
 });

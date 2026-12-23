@@ -5,7 +5,7 @@ import {
   provideZonelessChangeDetection,
   isDevMode,
 } from '@angular/core';
-import { provideRouter, withInMemoryScrolling } from '@angular/router';
+import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/router';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideStore } from '@ngrx/store';
 
@@ -23,6 +23,7 @@ import { USER_REPOSITORY } from './core/repositories/repository.tokens';
 import { SupabaseUserRepository } from './core/repositories/implementations/supabase-user.repository';
 import { provideServiceWorker } from '@angular/service-worker';
 import { environment } from './environments/environment';
+import { SeoService } from './core/services/seo.service';
 import { validateEnvironment } from './environments/environment.validation';
 
 validateEnvironment(environment);
@@ -33,9 +34,10 @@ export const appConfig: ApplicationConfig = {
     provideZonelessChangeDetection(),
     // Restores the window's scroll offset on browser Back/Forward — was left
     // at Angular's default (disabled) app-wide, so Back always landed at the
-    // top of the page. feed-beta's own scroller is a separate inner element
+    // top of the page. The home feed's own scroller is a separate inner element
     // (not window scroll), so this doesn't touch its scroll-snap behavior.
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
+    { provide: TitleStrategy, useExisting: SeoService },
     provideClientHydration(withEventReplay()),
     provideStore({ userPref: userPrefReducer }, { metaReducers: [hoodPersistMetaReducer] }),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },

@@ -16,7 +16,7 @@ test.describe('Auth: Valid Login — All 5 Users', () => {
       await page.getByRole('button', { name: 'Log In' }).click();
       await expect(page).not.toHaveURL(/\/login/, { timeout: 12000 });
       // Should land on a protected route
-      await expect(page).toHaveURL(/\/(feed|hood|island)/, { timeout: 3000 });
+      await expect(page).toHaveURL(/\/(hood|island)?$/, { timeout: 3000 });
     });
   }
 });

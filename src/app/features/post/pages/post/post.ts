@@ -29,6 +29,7 @@ import { AppRoute } from '../../../../core/enums/route.enum';
 import { TagCategory } from '../../../../core/enums/tag-category.enum';
 import { NetworkService } from '../../../../core/services/network.service';
 import { TelemetryService } from '../../../../core/services/telemetry.service';
+import { HomeFeedCacheService } from '../../../home/services/home-feed-cache.service';
 import { WorkspaceStateService } from '../../../../layout/workspace/workspace-state.service';
 // Legacy personal-post templates (personal categories unchanged)
 import { POST_TEMPLATES } from '../../data/post-templates';
@@ -217,6 +218,7 @@ export class PostPage implements OnDestroy {
   private readonly network = inject(NetworkService);
   private readonly telemetry = inject(TelemetryService);
   private readonly workspace = inject(WorkspaceStateService);
+  private readonly homeFeedCache = inject(HomeFeedCacheService);
   private readonly templateRegistry = inject(PostTemplateRegistryService);
   private readonly templateAnalytics = inject(PostTemplateAnalyticsService);
   private readonly integrationsApi = inject(BusinessIntegrationService);
@@ -1543,13 +1545,14 @@ export class PostPage implements OnDestroy {
       if (status === 'published') {
         this.telemetry.track('activation.post-created', { kind: saved.tag ?? 'tag' });
         this.submitted.emit(saved);
+        this.homeFeedCache.clear();
         this.showPublishedPostInFeed(saved);
         this.resetForm();
         this.toast.show(
           existingId ? 'Post published.' : 'Published to your local feed.',
           'success',
         );
-        void this.router.navigate([AppRoute.FeedBeta]);
+        void this.router.navigate([AppRoute.Home]);
       } else {
         this.resetForm();
         this.toast.show(status === 'draft' ? 'Saved as draft.' : 'Post scheduled.', 'success');
@@ -1665,7 +1668,7 @@ export class PostPage implements OnDestroy {
                 ? 'around'
                 : 'around';
 
-    this.workspace.feedBetaScope.set({
+    this.workspace.feedScope.set({
       areaId,
       location: state || country,
       country: country || state,

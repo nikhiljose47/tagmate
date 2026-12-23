@@ -7,7 +7,7 @@ import { loginAs } from './helpers/auth.helpers';
 import { testUsers } from './helpers/test-users';
 
 const TESTED_PAGES = [
-  { name: 'Feed', path: '/feed' },
+  { name: 'Feed', path: '/' },
   { name: 'Post Composer', path: '/post' },
   { name: 'Messages', path: '/messages' },
   { name: 'Profile', path: '/profile' },
@@ -64,7 +64,7 @@ test.describe('Theme Switching: Theme Persists After Page Reload', () => {
     test(`[THEME-PERSIST-${theme.toUpperCase()}] "${theme}" theme persists after F5 reload`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
       await setTheme(page, theme);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(500);
       await page.reload();
       await page.waitForTimeout(1500);
@@ -111,7 +111,7 @@ test.describe('Theme Switching: Dark/Midnight/Forest Background Is Dark', () => 
     test(`[THEME-DARK-${theme.toUpperCase()}] "${theme}" theme has dark background`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
       await setTheme(page, theme);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       const bgColor = await page.evaluate(() => {
         const body = document.body;
@@ -138,7 +138,7 @@ test.describe('Theme Switching: Light/Sepia Background Is Light', () => {
     test(`[THEME-LIGHT-${theme.toUpperCase()}] "${theme}" theme has light background`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
       await setTheme(page, theme);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       const bgColor = await page.evaluate(() => {
         return window.getComputedStyle(document.body).backgroundColor;
@@ -162,7 +162,7 @@ test.describe('Theme Switching: Each User Sets Each Theme', () => {
       test(`[THEME-USER-U${user.index}-${theme.toUpperCase()}] User ${user.index} can set "${theme}" theme`, async ({ page }) => {
         await loginAs(page, user);
         await setTheme(page, theme);
-        await page.goto('/feed');
+        await page.goto('/');
         await page.waitForTimeout(1000);
         await expect(page).not.toHaveURL(/error/);
       });

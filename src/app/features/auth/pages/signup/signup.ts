@@ -490,7 +490,7 @@ export class SignupPage implements OnInit {
   ngOnInit(): void {
     this.session.user$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (this.destroyed) return;
-      if (!user.isGuest) this.router.navigateByUrl('/feed-beta');
+      if (!user.isGuest) this.router.navigateByUrl('/');
     });
   }
 
@@ -740,7 +740,7 @@ export class SignupPage implements OnInit {
           if (this.accountType() === 'business' && this.businessLogo()) {
             await this.uploadBusinessLogo(res.uid);
           }
-          this.router.navigateByUrl('/feed-beta');
+          this.router.navigateByUrl('/');
         }
       } else {
         if ('code' in res && res.code === 'username_taken') this.usernameTaken.set(true);
@@ -827,7 +827,7 @@ export class SignupPage implements OnInit {
       if (this.accountType() === 'business' && this.businessLogo()) {
         await this.uploadBusinessLogo(res.uid);
       }
-      this.router.navigateByUrl('/feed-beta');
+      this.router.navigateByUrl('/');
     } catch (error) {
       if (!this.destroyed) {
         this.otpError.set(error instanceof Error ? error.message : 'Could not verify that code.');

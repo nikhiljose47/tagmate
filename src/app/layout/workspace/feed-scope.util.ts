@@ -1,15 +1,15 @@
 import { Tag } from '../../core/models/tag.model';
-import { FeedBetaMainCategory } from './workspace-state.service';
+import { FeedMainCategory } from './workspace-state.service';
 
 /**
  * Centralized tag → feed-scope mapping (Step 4.B) — replaces the hardcoded
- * switch/if chain that used to live as a private method on FeedBetaPage.
+ * switch/if chain that used to live as a private method on HomePage.
  *
  * Every current business category (and legacy personal category) has an
  * explicit entry — nothing falls through silently. Adding a new category
  * later means adding one line here, not touching feed component logic.
  */
-export const FEED_SCOPE_BY_TAG: Readonly<Record<string, FeedBetaMainCategory>> = {
+export const FEED_SCOPE_BY_TAG: Readonly<Record<string, FeedMainCategory>> = {
   'hot-now': 'hot-now',
   dating: 'dating',
 
@@ -57,7 +57,7 @@ const JOB_SUBTYPES = new Set(['job']);
  */
 export function resolveFeedScope(
   post: Pick<Tag, 'tag' | 'postSubtype'>,
-): FeedBetaMainCategory | null {
+): FeedMainCategory | null {
   if (post.postSubtype && JOB_SUBTYPES.has(post.postSubtype)) return 'job';
   const tag = post.tag?.trim().toLowerCase();
   return tag ? (FEED_SCOPE_BY_TAG[tag] ?? null) : null;

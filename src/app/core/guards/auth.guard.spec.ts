@@ -33,6 +33,6 @@ describe('adminGuard', () => {
       user: { app_metadata: {}, user_metadata: { role: 'admin' } },
     } as unknown as Session;
     await expectAsync(runGuard(session)).toBeResolvedTo(deniedTree);
-    expect(router.createUrlTree).toHaveBeenCalledWith(['/feed']);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/']);
   });
 });

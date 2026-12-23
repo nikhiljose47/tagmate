@@ -187,7 +187,7 @@ test.describe('DMs: Messages Icon in Topbar — Each User', () => {
   for (const user of testUsers) {
     test(`[DM-TOPBAR-${user.index}] User ${user.index} topbar messages icon navigates to /messages`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1000);
       const messagesLink = page.getByRole('link', { name: 'Open messages' });
       await messagesLink.click();
@@ -201,7 +201,7 @@ test.describe('DMs: Send Message From Post Detail — Each User', () => {
   for (const user of testUsers) {
     test(`[DM-FROM-POST-${user.index}] User ${user.index} can open DM composer from a post`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(2000);
       const postLinks = page.locator('a[href*="/posts/"]');
       if ((await postLinks.count()) === 0) { test.skip(true, 'No posts in feed'); return; }
@@ -233,7 +233,7 @@ test.describe('DMs: Unread Message Badge in Nav', () => {
   for (const user of testUsers) {
     test(`[DM-BADGE-${user.index}] User ${user.index} unread badge count is numeric or absent`, async ({ page }) => {
       await loginAs(page, user);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(1500);
       const badge = page.locator('.nav-unread');
       if (await badge.isVisible()) {

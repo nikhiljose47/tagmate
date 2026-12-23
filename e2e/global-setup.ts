@@ -70,11 +70,11 @@ async function globalSetup(config: FullConfig) {
       await page.getByPlaceholder('Email address').fill(user.email);
       await page.getByPlaceholder('Password').fill(user.password);
       await page.getByRole('button', { name: 'Log In' }).click();
-      await page.waitForURL(/(?:\/$|\/(feed|hood|island))/, {
+      await page.waitForURL(/(?:\/$|\/(hood|island))/, {
         timeout: 20000,
         waitUntil: 'domcontentloaded',
       });
-      await page.goto('/feed', { waitUntil: 'domcontentloaded' });
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
       await context.storageState({ path: sessionFile });
       console.log(`  ✓ Session saved for User ${user.index}`);
     } catch (err) {

@@ -445,7 +445,7 @@ body {
   min-height: 100dvh;
   overflow-x: hidden;
   // Without this, Android Chrome's native pull-to-refresh still fires at the
-  // document level ahead of any in-page pull-to-refresh (e.g. feed-beta's),
+  // document level ahead of any in-page pull-to-refresh (e.g. the home feed's),
   // even though the scrolling element underneath sets its own `contain`.
   overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;

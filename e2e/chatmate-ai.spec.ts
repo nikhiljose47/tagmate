@@ -9,7 +9,7 @@ test.describe('E2E AI Concierge: Chatmate AI Bot Interactions', () => {
     await page.fill('input[placeholder="Email address"]', testUser.email);
     await page.fill('input[placeholder="Password"]', testUser.password);
     await page.click('button:has-text("Log In")');
-    await expect(page).toHaveURL('/feed');
+    await expect(page).toHaveURL('/');
 
     // Go to Neighborhood Detail view
     await page.goto('/neighborhood/nearby');

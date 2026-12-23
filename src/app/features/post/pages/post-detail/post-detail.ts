@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PostStatus, Tag, ThreadedComment } from '../../../../core/models/tag.model';
 import { AppRoute } from '../../../../core/enums/route.enum';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
+import { SeoService } from '../../../../core/services/seo.service';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { SharedStateService } from '../../../../core/services/shared-state.service';
 import { SocialInteractionsService } from '../../../../core/services/social-interactions.service';
@@ -73,6 +74,7 @@ export class PostDetailPage implements OnInit {
   private readonly shared = inject(SharedStateService);
   private readonly toast = inject(ToastService);
   private readonly logger = inject(LoggerService);
+  private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly social = inject(SocialInteractionsService);
   protected readonly platform = inject(SocialPlatformService);
@@ -164,7 +166,7 @@ export class PostDetailPage implements OnInit {
 
       if (this.postKey() === deletedKey) {
         this.toast.show('This post was deleted.', 'info');
-        void this.router.navigate([AppRoute.FeedBeta]);
+        void this.router.navigate([AppRoute.Home]);
       }
     });
 
@@ -272,6 +274,7 @@ export class PostDetailPage implements OnInit {
       .subscribe({
         next: (post) => {
           this.post.set(post);
+          this.seo.setPost(post);
           this.isLoading.set(false);
           if (post) {
             this.loadRelated(post);
@@ -497,14 +500,14 @@ export class PostDetailPage implements OnInit {
     if (!post) return;
     this.social.reportPost(post);
     this.toast.show('Post hidden and flagged for review.', 'warning');
-    void this.router.navigate([AppRoute.FeedBeta]);
+    void this.router.navigate([AppRoute.Home]);
   }
 
   protected async deletePost(): Promise<void> {
     const post = this.post();
     if (!post) return;
     const deleted = await this.social.confirmAndDeletePost(post);
-    if (deleted) void this.router.navigate([AppRoute.FeedBeta]);
+    if (deleted) void this.router.navigate([AppRoute.Home]);
   }
 
   private loadRelated(post: Tag): void {

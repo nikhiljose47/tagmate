@@ -7,7 +7,7 @@ import { loginAs } from './helpers/auth.helpers';
 
 /** Find a post with poll options visible */
 async function findPollPost(page: Page): Promise<string | null> {
-  await page.goto('/feed');
+  await page.goto('/');
   const postLinks = page.locator('a[href*="/posts/"]');
   const count = await postLinks.count();
   const hrefs: string[] = [];
@@ -101,7 +101,7 @@ test.describe('Poll Voting: Percentage Display is Numeric', () => {
   for (let i = 0; i < 5; i++) {
     test(`[POLL-PCT-${i + 1}] Poll percentage values are numeric and ≤ 100% on post #${i + 1}`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(2000);
       const postLinks = page.locator('a[href*="/posts/"]');
       const count = await postLinks.count();
@@ -149,7 +149,7 @@ test.describe('Poll Voting: Poll Options Rendered in Post Detail', () => {
   for (let i = 0; i < 5; i++) {
     test(`[POLL-RENDER-${i + 1}] Poll options render with text and percentage bar on post #${i + 1}`, async ({ page }) => {
       await loginAs(page, testUsers[0]);
-      await page.goto('/feed');
+      await page.goto('/');
       await page.waitForTimeout(2000);
       const postLinks = page.locator('a[href*="/posts/"]');
       const count = await postLinks.count();

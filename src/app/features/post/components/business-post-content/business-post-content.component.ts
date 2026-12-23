@@ -194,7 +194,7 @@ export class BusinessPostContentComponent {
   readonly ctaLabel = computed(() => (this.cta() ? CTA_LABELS[this.cta()!] : ''));
   readonly ctaIcon = computed(() => (this.cta() ? CTA_ICONS[this.cta()!] : ''));
 
-  /** Mirrors the CTA destination rules previously implemented only in FeedBeta. */
+  /** Mirrors the CTA destination rules previously implemented only in the home feed. */
   readonly ctaHref = computed<string | null>(() => {
     const p = this.post();
     switch (p.cta) {

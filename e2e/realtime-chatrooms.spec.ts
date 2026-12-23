@@ -14,7 +14,7 @@ test.describe('E2E Realtime Chatrooms: WebSocket message propagation', () => {
     await pageA.fill('input[placeholder="Email address"]', testUsers[0].email);
     await pageA.fill('input[placeholder="Password"]', testUsers[0].password);
     await pageA.click('button:has-text("Log In")');
-    await expect(pageA).toHaveURL('/feed');
+    await expect(pageA).toHaveURL('/');
     await pageA.goto('/neighborhood/nearby');
     await pageA.click('button:has-text("Chat")');
 
@@ -25,7 +25,7 @@ test.describe('E2E Realtime Chatrooms: WebSocket message propagation', () => {
     await pageB.fill('input[placeholder="Email address"]', testUsers[1].email);
     await pageB.fill('input[placeholder="Password"]', testUsers[1].password);
     await pageB.click('button:has-text("Log In")');
-    await expect(pageB).toHaveURL('/feed');
+    await expect(pageB).toHaveURL('/');
     await pageB.goto('/neighborhood/nearby');
     await pageB.click('button:has-text("Chat")');
 

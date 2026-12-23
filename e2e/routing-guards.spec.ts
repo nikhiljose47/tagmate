@@ -1,6 +1,6 @@
 // e2e/routing-guards.spec.ts
 // ~100 tests: authGuard enforcement, adminGuard enforcement,
-// guest access, rootRedirectGuard, and 404 behavior.
+// guest access, public home page, and 404 behavior.
 
 import { test, expect } from '@playwright/test';
 import { testUsers, protectedRoutes } from './helpers/test-users';
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await setupHermeticNetworkMocks(page);
 });
 
-// ─── UNAUTHENTICATED → REDIRECT TO /LOGIN × 7 routes = 7 tests ───────────────
+// ─── UNAUTHENTICATED → REDIRECT TO /LOGIN × 6 routes = 6 tests ───────────────
 test.describe('Routing Guards: Unauthenticated Access → /login Redirect', () => {
   for (const route of protectedRoutes) {
     test(`[ROUTE-UNAUTH-${route.replace(/\//g, '_')}] Unauthenticated user visiting "${route}" is redirected to /login`, async ({ page }) => {
@@ -35,7 +35,7 @@ test.describe('Routing Guards: Admin Route Unauthenticated', () => {
   });
 });
 
-// ─── AUTHENTICATED USERS ACCESS PROTECTED ROUTES × 5 users × 7 routes = 35 tests
+// ─── AUTHENTICATED USERS ACCESS PROTECTED ROUTES × 5 users × 6 routes = 30 tests
 test.describe('Routing Guards: Authenticated Users Can Access Protected Routes', () => {
   for (const user of testUsers) {
     for (const route of protectedRoutes) {
@@ -57,7 +57,7 @@ test.describe('Routing Guards: Admin Route — Non-Admin Users Redirected', () =
       await loginAs(page, user);
       await page.goto('/admin');
       await page.waitForTimeout(2000);
-      // Should be redirected to /feed (not /admin or /login)
+      // Should be redirected home (not /admin or /login)
       expect(page.url()).not.toContain('/admin');
     });
   }
@@ -74,26 +74,20 @@ test.describe('Routing Guards: Admin Route — Possible Admin User 5', () => {
   });
 });
 
-// ─── ROOT REDIRECT GUARD — AUTHENTICATED = 5 tests ───────────────────────────
-test.describe('Routing Guards: Root "/" Redirects Authenticated Users to /feed', () => {
-  for (const user of testUsers) {
-    test(`[ROUTE-ROOT-AUTH-${user.index}] Authenticated User ${user.index} visiting "/" → /feed`, async ({ page }) => {
-      await loginAs(page, user);
-      await page.goto('/');
-      await page.waitForTimeout(2000);
-      expect(page.url()).toMatch(/\/(feed|hood|island)/);
+// ─── HOME — PUBLIC, SERVED AT "/" ────────────────────────────────────────────
+test.describe('Routing: "/" is the home feed', () => {
+  test('[ROUTE-ROOT-UNAUTH-1] Visitor sees the feed at "/" without logging in', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('app-home')).toBeVisible();
+    await expect(page).toHaveURL('/');
+  });
+
+  for (const old of ['/feed', '/feed-beta']) {
+    test(`[ROUTE-ROOT-OLD-${old}] Old address "${old}" redirects to "/"`, async ({ page }) => {
+      await page.goto(old);
+      await expect(page).toHaveURL('/');
     });
   }
-});
-
-// ─── ROOT REDIRECT GUARD — UNAUTHENTICATED = 1 test ──────────────────────────
-test.describe('Routing Guards: Root "/" Redirects Unauthenticated to /login', () => {
-  test('[ROUTE-ROOT-UNAUTH-1] Unauthenticated user visiting "/" → /login', async ({ page }) => {
-    await page.context().clearCookies();
-    await page.goto('/');
-    await page.waitForTimeout(2000);
-    expect(page.url()).toContain('/login');
-  });
 });
 
 // ─── 404 ROUTE — /not-found = 1 test ─────────────────────────────────────────
@@ -135,14 +129,14 @@ test.describe('Routing Guards: Protected Route After Clearing Session', () => {
       // Clear cookies/session storage to simulate expiry
       await page.context().clearCookies();
       await page.evaluate(() => sessionStorage.clear());
-      await page.goto('/feed');
+      await page.goto('/profile');
       await page.waitForTimeout(3000);
       // Should be bounced to login since session is gone
       const url = page.url();
       const isOnLogin = url.includes('/login');
-      const isOnFeed = url.includes('/feed');
+      const isOnProfile = url.includes('/profile');
       // Either outcome is valid depending on token expiry check timing
-      expect(isOnLogin || isOnFeed).toBeTruthy();
+      expect(isOnLogin || isOnProfile).toBeTruthy();
     });
   }
 });

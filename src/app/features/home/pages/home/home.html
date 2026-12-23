@@ -1,16 +1,6 @@
 <div class="fb-scroller" #scroller>
-  <div
-    class="fb-pull-indicator"
-    [class.settling]="isPullSettling()"
-    [style.transform]="'translateY(' + (pullDistance() - PULL_THRESHOLD) + 'px)'"
-    [style.opacity]="pullDistance() > 0 || refreshing() ? 1 : 0"
-    aria-hidden="true"
-  >
-    <span
-      class="fb-pull-spinner"
-      [class.ready]="pullDistance() >= PULL_THRESHOLD || refreshing()"
-      [class.spinning]="refreshing()"
-    ></span>
+  <div class="fb-pull-indicator" #pullIndicator aria-hidden="true">
+    <span class="fb-pull-spinner" [class.spinning]="refreshing()"></span>
   </div>
 
   @if (isLoading()) {
@@ -38,12 +28,12 @@
   </div>
   } @else if (!slides().length) {
   <div class="fb-notice">
-    @if (workspace.feedBetaScope()?.category === 'hot-now') {
+    @if (workspace.feedScope()?.category === 'hot-now') {
     <div class="fb-first-post fb-first-post--hot-now">
       <span class="fb-first-post-icon">🔥</span>
       <strong>No hot now or emergency posts</strong>
       <p>
-        All quiet in {{ workspace.feedBetaScope()?.location || 'your area' }}. When someone flags a
+        All quiet in {{ workspace.feedScope()?.location || 'your area' }}. When someone flags a
         post as Hot Now, it will show up here for 2 hours.
       </p>
       <div class="fb-first-post-actions">
@@ -59,10 +49,10 @@
         >
       </div>
     </div>
-    } @else if (workspace.feedBetaScope()?.freeform) {
+    } @else if (workspace.feedScope()?.freeform) {
     <div class="fb-first-post">
       <span class="fb-first-post-icon">📍</span>
-      <strong>No posts in {{ workspace.feedBetaScope()!.location }} yet</strong>
+      <strong>No posts in {{ workspace.feedScope()!.location }} yet</strong>
       <p>Be the first to add a post to this place!</p>
       <a class="fb-first-post-btn" routerLink="/post">Add first post</a>
     </div>
@@ -74,7 +64,7 @@
     />
     }
   </div>
-  } @else { @if (workspace.feedBetaScope()?.category === 'hot-now') {
+  } @else { @if (workspace.feedScope()?.category === 'hot-now') {
   <div class="fb-hot-now-banner">
     <span class="fb-hot-now-banner-label">🔥 Showing Hot Now posts</span>
     <button type="button" class="fb-hot-now-banner-clear" (click)="clearHotNowFilter()">

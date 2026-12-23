@@ -47,15 +47,15 @@ export class NavComponent {
   });
 
   onHomeClick(): void {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     if (scope?.category === 'hot-now') {
-      const area = this.workspace.feedBetaAreas().find((a) => a.id === scope.areaId);
+      const area = this.workspace.feedAreas().find((a) => a.id === scope.areaId);
       const fallbackCat = area
         ? area.categoryCounts['around'] > 0
           ? 'around'
           : area.categories[0] || 'around'
         : 'around';
-      this.workspace.feedBetaScope.set({
+      this.workspace.feedScope.set({
         ...scope,
         category: fallbackCat,
       });
@@ -64,7 +64,7 @@ export class NavComponent {
 
   readonly navItems: NavItem[] = [
     {
-      route: '/feed-beta',
+      route: '/',
       icon: 'bi-house',
       activeIcon: 'bi-house-fill',
       label: 'Home',

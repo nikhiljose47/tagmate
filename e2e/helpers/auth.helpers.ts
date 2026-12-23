@@ -43,16 +43,19 @@ export async function loginAs(page: Page, user: TestUser): Promise<void> {
         for (const { name, value } of entries) localStorage.setItem(name, value);
       }, originState.localStorage ?? []);
     }
-    await page.goto('/feed');
+    // Home is public, so check the session on a page the auth guard protects.
+    await page.goto('/profile');
     // Supabase restores from localStorage asynchronously. Give the app time to
-    // validate the session: an expired token may initially render /feed before
+    // validate the session: an expired token may initially render the page before
     // the auth guard redirects to /login.
     await page.waitForTimeout(500);
     await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 3000 }).catch(() => undefined);
     // If the cached session has expired, use the valid test credentials.
     if (page.url().includes('/login')) {
       await _performLogin(page, user);
+      return;
     }
+    await page.goto('/');
     return;
   }
   await _performLogin(page, user);
@@ -65,11 +68,11 @@ async function _performLogin(page: Page, user: TestUser): Promise<void> {
   await page.getByPlaceholder('Password').fill(user.password);
   await page.getByRole('button', { name: 'Log In' }).click();
   // Wait for redirect away from login
-  await page.waitForURL(/(?:\/$|\/(feed|hood|post|messages|profile|island|neighborhood))/, {
+  await page.waitForURL(/(?:\/$|\/(hood|post|messages|profile|island|neighborhood))/, {
     timeout: 20000,
     waitUntil: 'domcontentloaded',
   });
-  await page.goto('/feed', { waitUntil: 'domcontentloaded' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
 }
 
 /** Login as guest */
@@ -77,7 +80,7 @@ export async function loginAsGuest(page: Page): Promise<void> {
   await page.goto('/login');
   await page.waitForSelector('button:has-text("Continue as Guest")');
   await page.getByRole('button', { name: 'Continue as Guest' }).click();
-  await page.waitForURL(/\/(feed|hood)/, { timeout: 15000 });
+  await page.waitForURL(/\/(hood)?$/, { timeout: 15000 });
 }
 
 /** Sign out the current user via topbar user menu */

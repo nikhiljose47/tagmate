@@ -1,7 +1,6 @@
 export enum AppRoute {
   Login = '/login',
-  Feed = '/feed',
-  FeedBeta = '/feed-beta',
+  Home = '/',
   Hood = '/hood',
   Post = '/post',
   Reports = '/reports',

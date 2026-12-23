@@ -19,7 +19,7 @@ import { AppTheme, ThemeService } from '../../core/services/theme.service';
 import { UserSessionService } from '../../core/services/user-session.service';
 import { TAG_REPOSITORY } from '../../core/repositories/repository.tokens';
 import { Tag } from '../../core/models/tag.model';
-import { FeedBetaArea, WorkspaceStateService } from '../workspace/workspace-state.service';
+import { FeedArea, WorkspaceStateService } from '../workspace/workspace-state.service';
 import { SocialInteractionsService } from '../../core/services/social-interactions.service';
 import { ToastService } from '../../core/services/toast.service';
 import { Store } from '@ngrx/store';
@@ -52,7 +52,7 @@ interface HoodModalSelection {
   kind: 'area' | 'nominatim';
   label: string;
   meta: string;
-  payload: FeedBetaArea | NominatimPlace;
+  payload: FeedArea | NominatimPlace;
 }
 
 /** One row in the Google-Maps-style "posts in this hood" search dropdown. */
@@ -92,7 +92,7 @@ export class AppTopbarComponent implements OnDestroy {
     { initialValue: this.router.url },
   );
 
-  protected readonly isFeedBeta = computed(() => this.currentUrl().split('?')[0] === '/feed-beta');
+  protected readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/');
   protected readonly isLoggedIn = computed(() => {
     const u = this.session.user();
     return !!u && !u.isGuest;
@@ -104,7 +104,7 @@ export class AppTopbarComponent implements OnDestroy {
 
   /** Nominatim suggestions that don't already match an existing feed area. */
   protected readonly nominatimSuggestions = computed(() => {
-    const existingIds = new Set(this.workspace.feedBetaAreas().map((a) => a.id));
+    const existingIds = new Set(this.workspace.feedAreas().map((a) => a.id));
     return this.nominatimResults().filter((place) => {
       const id = this.toAreaId(place.address?.state ?? '', place.address?.country ?? '');
       return id && !existingIds.has(id);
@@ -117,13 +117,13 @@ export class AppTopbarComponent implements OnDestroy {
    * the user switches the feed to the hot-now filter.
    */
   protected readonly hotNowBadgeCount = computed(() => {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     if (scope?.category === 'hot-now') return 0;
 
     const h = this.hood();
     const norm = (s: string) => s.trim().toLowerCase();
     const area = this.workspace
-      .feedBetaAreas()
+      .feedAreas()
       .find((a) => (h?.state ? norm(a.label) === norm(h.state) : false));
     return area?.categoryCounts['hot-now'] ?? 0;
   });
@@ -138,7 +138,7 @@ export class AppTopbarComponent implements OnDestroy {
     const h = this.hood();
     const norm = (s: string) => s.trim().toLowerCase();
     const area = this.workspace
-      .feedBetaAreas()
+      .feedAreas()
       .find((a) => (h?.state ? norm(a.label) === norm(h.state) : false));
     return (area?.categoryCounts['hot-now'] ?? 0) > 0;
   });
@@ -153,7 +153,7 @@ export class AppTopbarComponent implements OnDestroy {
 
   /** Full "hood/place" name — used for accessibility labels, not display. */
   protected readonly hoodChipLabel = computed(() => {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     if (scope) return scope.hood?.trim() || scope.location?.trim() || 'Set location';
     const h = this.hood();
     return h?.place?.trim() || h?.district?.trim() || h?.state?.trim() || 'Set location';
@@ -161,7 +161,7 @@ export class AppTopbarComponent implements OnDestroy {
 
   /** State name for the search placeholder — unlike hoodChipLabel, never falls back to a locality count. */
   protected readonly searchStateLabel = computed(() => {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     if (scope?.location?.trim()) return scope.location.trim();
     return this.hood()?.state?.trim() || '';
   });
@@ -210,7 +210,7 @@ export class AppTopbarComponent implements OnDestroy {
   /** Feed areas matching the modal's search box; unfiltered list when it's empty. */
   protected readonly hoodModalAreaResults = computed(() => {
     const query = this.hoodModalQuery().trim().toLowerCase();
-    const options = this.workspace.feedBetaAreas();
+    const options = this.workspace.feedAreas();
     if (!query) return options;
     return options.filter(
       (option) =>
@@ -328,7 +328,7 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   /** Marks a known feed area as the pending (not-yet-saved) pick. */
-  protected pickHoodArea(area: FeedBetaArea): void {
+  protected pickHoodArea(area: FeedArea): void {
     this.hoodModalSelection.set({
       kind: 'area',
       label: area.label,
@@ -350,7 +350,7 @@ export class AppTopbarComponent implements OnDestroy {
 
   protected isPendingArea(id: string): boolean {
     const sel = this.hoodModalSelection();
-    return sel?.kind === 'area' && (sel.payload as FeedBetaArea).id === id;
+    return sel?.kind === 'area' && (sel.payload as FeedArea).id === id;
   }
 
   protected isPendingNominatim(placeId: number): boolean {
@@ -361,9 +361,9 @@ export class AppTopbarComponent implements OnDestroy {
   /** Applies the pending pick to the feed scope and closes the modal. */
   protected submitHoodModal(): void {
     const sel = this.hoodModalSelection();
-    if (sel?.kind === 'area') this.applyFeedBetaArea((sel.payload as FeedBetaArea).id);
+    if (sel?.kind === 'area') this.applyFeedArea((sel.payload as FeedArea).id);
     else if (sel?.kind === 'nominatim')
-      this.applyFeedBetaFromNominatim(sel.payload as NominatimPlace);
+      this.applyFeedFromNominatim(sel.payload as NominatimPlace);
 
     this.closeHoodModal();
   }
@@ -402,7 +402,7 @@ export class AppTopbarComponent implements OnDestroy {
 
   protected toggleAvailableMode(): void {
     const next = !this.workspace.availableMode();
-    if (next && this.workspace.feedBetaScope()?.category === 'hot-now') {
+    if (next && this.workspace.feedScope()?.category === 'hot-now') {
       this.clearHotNowCategory();
     }
     this.workspace.availableMode.set(next);
@@ -440,7 +440,7 @@ export class AppTopbarComponent implements OnDestroy {
       next: (posts) => {
         if (request !== this.postSearchRequest) return;
         const modeMatches = posts.filter((post) => {
-          if (this.workspace.feedBetaScope()?.category === 'hot-now') {
+          if (this.workspace.feedScope()?.category === 'hot-now') {
             return post.tag === 'hot-now';
           }
           const available = isAvailablePost(post);
@@ -466,8 +466,8 @@ export class AppTopbarComponent implements OnDestroy {
 
   /** State name of the currently selected hood/scope, for client-side filtering. */
   private currentHoodStateLabel(): string | null {
-    if (this.isFeedBeta()) {
-      const scope = this.workspace.feedBetaScope();
+    if (this.isHome()) {
+      const scope = this.workspace.feedScope();
       return scope?.location?.trim().toLowerCase() || null;
     }
     const h = this.hood();
@@ -498,15 +498,15 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   /** Commits a known feed area as the active scope. */
-  private applyFeedBetaArea(areaId: string): void {
-    const area = this.workspace.feedBetaAreas().find((option) => option.id === areaId);
+  private applyFeedArea(areaId: string): void {
+    const area = this.workspace.feedAreas().find((option) => option.id === areaId);
     if (!area) return;
-    const currentCategory = this.workspace.feedBetaScope()?.category;
+    const currentCategory = this.workspace.feedScope()?.category;
     const hasPostsIn = (cat: string) =>
       (area.categoryCounts[cat as keyof typeof area.categoryCounts] ?? 0) > 0;
     const category =
       currentCategory && hasPostsIn(currentCategory) ? currentCategory : this.topCategoryFor(area);
-    this.workspace.feedBetaScope.set({
+    this.workspace.feedScope.set({
       areaId: area.id,
       location: area.label,
       country: area.country,
@@ -516,7 +516,7 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   /** Category with the most posts in this area (not just the first present). */
-  private topCategoryFor(area: FeedBetaArea): string {
+  private topCategoryFor(area: FeedArea): string {
     let best = 'around';
     let bestCount = -1;
     for (const category of area.categories) {
@@ -535,7 +535,7 @@ export class AppTopbarComponent implements OnDestroy {
    * can return to the regular feed.
    */
   protected onHotNowChipClick(): void {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     const alreadyActive = scope?.category === 'hot-now';
     if (alreadyActive) {
       this.clearHotNowCategory();
@@ -552,22 +552,22 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   protected onHomeClick(): void {
-    const scope = this.workspace.feedBetaScope();
+    const scope = this.workspace.feedScope();
     if (scope?.category === 'hot-now') {
       this.clearHotNowCategory();
     }
   }
 
   private clearHotNowCategory(): void {
-    const current = this.workspace.feedBetaScope();
+    const current = this.workspace.feedScope();
     if (!current) return;
-    const area = this.workspace.feedBetaAreas().find((a) => a.id === current.areaId);
+    const area = this.workspace.feedAreas().find((a) => a.id === current.areaId);
     const fallbackCat = area
       ? area.categoryCounts['around'] > 0
         ? 'around'
         : area.categories[0] || 'around'
       : 'around';
-    this.workspace.feedBetaScope.set({
+    this.workspace.feedScope.set({
       ...current,
       category: fallbackCat,
     });
@@ -585,7 +585,7 @@ export class AppTopbarComponent implements OnDestroy {
 
     const norm = (s: string) => s.trim().toLowerCase();
     const existing = this.workspace
-      .feedBetaAreas()
+      .feedAreas()
       .find(
         (a) =>
           norm(a.label) === norm(h.state) &&
@@ -593,7 +593,7 @@ export class AppTopbarComponent implements OnDestroy {
       );
 
     if (existing) {
-      this.workspace.feedBetaScope.set({
+      this.workspace.feedScope.set({
         areaId: existing.id,
         location: existing.label,
         country: existing.country,
@@ -609,7 +609,7 @@ export class AppTopbarComponent implements OnDestroy {
           .replace(/^-|-$/g, '');
       const areaId =
         h.state && h.country ? slug(`${h.state}::${h.country}`) : slug(h.country || h.state);
-      this.workspace.feedBetaScope.set({
+      this.workspace.feedScope.set({
         areaId,
         location: h.state,
         country: h.country || h.state,
@@ -619,8 +619,8 @@ export class AppTopbarComponent implements OnDestroy {
       });
     }
 
-    if (this.currentUrl().split('?')[0] !== '/feed-beta') {
-      void this.router.navigateByUrl('/feed-beta');
+    if (this.currentUrl().split(/[?#]/)[0] !== '/') {
+      void this.router.navigateByUrl('/');
     }
   }
 
@@ -666,21 +666,21 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   /** Commits a Nominatim global-search result as the active feed scope. */
-  private applyFeedBetaFromNominatim(place: NominatimPlace): void {
+  private applyFeedFromNominatim(place: NominatimPlace): void {
     const state = place.address?.state ?? '';
     const country = place.address?.country ?? '';
     const areaId = this.toAreaId(state, country);
     if (!areaId) return;
 
     // If an existing area already covers this state+country, use it as-is.
-    const existing = this.workspace.feedBetaAreas().find((a) => a.id === areaId);
+    const existing = this.workspace.feedAreas().find((a) => a.id === areaId);
     if (existing) {
-      this.applyFeedBetaArea(existing.id);
+      this.applyFeedArea(existing.id);
       return;
     }
 
     const label = state || place.display_name.split(',')[0]?.trim() || '';
-    this.workspace.feedBetaScope.set({
+    this.workspace.feedScope.set({
       areaId,
       location: label,
       country: country || label,

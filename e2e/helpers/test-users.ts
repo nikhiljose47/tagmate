@@ -62,7 +62,7 @@ export type AppTheme = typeof appThemes[number];
 
 // Protected routes (require authGuard)
 export const protectedRoutes = [
-  '/feed', '/hood', '/post', '/messages', '/reports', '/analytics', '/profile',
+  '/hood', '/post', '/messages', '/reports', '/analytics', '/profile',
 ];
 
 // Admin-only route

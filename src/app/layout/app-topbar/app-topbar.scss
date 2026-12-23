@@ -4,7 +4,7 @@
 ───────────────────────────────────────────────────────────── */
 
 /* The header is a single grid: row 1 is the main bar (brand/nav/search/
-   actions), row 2 is the optional feed-mode switch (feed-beta only).
+   actions), row 2 is the optional feed-mode switch (home only).
    Both rows share the header's background/blur so the switch reads as part
    of the topbar rather than a separate bar, and height is auto — it just
    collapses to nothing when the strip isn't rendered, so there's no
