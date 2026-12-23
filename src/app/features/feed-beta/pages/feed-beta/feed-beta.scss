@@ -371,6 +371,8 @@
 /* ── Scroller ───────────────────────────────────────────────── */
 
 .fb-scroller {
+  /* Mobile slide height: the remainder (minus the 14px gap) shows the next post. */
+  --fb-slide-h: calc(82% - 14px);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -471,9 +473,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  /* Fills the scroller (minus the gap below) so only one post is in view at
-     a time, but can grow for a long caption instead of clipping it. */
-  height: calc(100% - 14px);
+  /* Leaves the bottom of the scroller free so the next post peeks in below. */
+  height: var(--fb-slide-h);
   margin-bottom: 14px;
   max-width: var(--tm-feed-width, 680px);
   width: 100%;
@@ -1538,11 +1539,11 @@
   width: 100%;
 }
 
-/* A poster slide fills the viewport but grows with its content, so long posts scroll in
+/* A poster slide uses the standard slide height but grows with its content, so long posts scroll in
    the feed itself (one scroll, no nested scroller) and the action is never clipped. */
 .fb-slide:has(.fb-poster) {
   height: auto;
-  min-height: calc(100% - 14px);
+  min-height: var(--fb-slide-h);
 
   .fb-body {
     height: auto;
@@ -1580,8 +1581,8 @@
    scrolls normally, so posters, facts and actions are never clipped. */
 @media (max-width: 300px), (max-height: 500px) {
   .fb-scroller {
+    --fb-slide-h: calc(100% - 14px);
     scroll-snap-type: none;
-
   }
   /* The topbar strip wraps to a second line here; keep posts below it. */
   :host {
