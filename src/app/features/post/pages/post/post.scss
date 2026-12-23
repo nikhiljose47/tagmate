@@ -1088,33 +1088,27 @@
   gap: 8px;
 }
 
-.foot-action {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid var(--tm-border);
-  background: var(--tm-surface);
-  color: var(--tm-text-secondary);
-  font-size: 16px;
-  cursor: pointer;
-  transition: 0.15s;
-  flex-shrink: 0;
+/* Every control in the footer shares one height. */
+.form-foot {
+  --foot-h: 40px;
 
-  /* No browser default active/pressed look */
-  -webkit-appearance: none;
-  appearance: none;
-
-  &:hover {
-    border-color: var(--tm-primary);
-    color: var(--tm-primary-text);
+  .event-toggle--foot,
+  .expiry-pill,
+  .secondary-btn,
+  .post-btn {
+    box-sizing: border-box;
+    height: var(--foot-h);
+    min-height: var(--foot-h);
+    padding-top: 0;
+    padding-bottom: 0;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
   }
 
-  &.foot-action--danger:hover {
-    border-color: var(--tm-danger);
-    color: var(--tm-danger);
-    background: color-mix(in srgb, var(--tm-danger) 10%, transparent);
+  .expiry-pill app-dropdown ::ng-deep .tm-dropdown-trigger {
+    height: auto;
+    min-height: 0;
   }
 }
 

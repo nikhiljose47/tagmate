@@ -403,14 +403,6 @@
           }
         </div>
         <div class="foot-right">
-          <button
-            type="button"
-            class="foot-action foot-action--danger"
-            (click)="onDiscard()"
-            aria-label="Discard"
-          >
-            <i class="bi bi-trash"></i>
-          </button>
           @if (postType() === 'business') {
           <button
             type="button"
@@ -422,7 +414,7 @@
           </button>
           }
           <button type="button" class="post-btn" (click)="openPreview(f)">
-            <i class="bi bi-geo-alt" aria-hidden="true"></i> Set location
+            <i class="bi bi-geo-alt" aria-hidden="true"></i> Where?
             <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </button>
         </div>

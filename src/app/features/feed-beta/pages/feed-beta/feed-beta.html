@@ -135,6 +135,11 @@
 
       @if (mapSlide()?.key === slide.key) {
       <div class="fb-map-canvas" #drawerMap [attr.aria-label]="'Map for ' + slide.location">
+        <div class="fb-map-actions">
+          <button type="button" class="fb-map-action" (click)="openInMaps(slide.post)" aria-label="Navigate in Google Maps" title="Navigate in Google Maps">
+            <i class="bi bi-sign-turn-right-fill" aria-hidden="true"></i>
+          </button>
+        </div>
         @if (mapState() === 'loading') {
         <div class="fb-map-status fb-map-status--loading" role="status" aria-live="polite">
           <span class="fb-map-status-pin"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i></span>

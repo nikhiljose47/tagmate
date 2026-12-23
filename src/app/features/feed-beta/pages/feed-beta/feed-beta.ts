@@ -33,7 +33,6 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { TagEmojiPipe } from '../../../../shared/pipes/tag-emoji.pipe';
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
-import { TimeAgoPipe } from '../../../../shared/pipes/time-ago.pipe';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
 import { environment } from '../../../../environments/environment';
 import { PosterBodyComponent } from '../../../../shared/poster/poster-body.component';
@@ -106,7 +105,6 @@ const GUEST_GATE_THRESHOLD = 5;
     TagEmojiPipe,
     TagGradientPipe,
     ContrastTextPipe,
-    TimeAgoPipe,
     BusinessPostContentComponent,
     PosterBodyComponent,
   ],
@@ -121,7 +119,7 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
   private static readonly MAP_POOL_KEY = 'feed-drawer';
   /** Zoom level the inline post map opens at. */
   /** Furthest the user can zoom in, so the post map never shows street-level detail. */
-  private static readonly POST_MAP_MAX_ZOOM = 14;
+  private static readonly POST_MAP_MAX_ZOOM = 15;
   /** Opening zoom: this many steps out from the max zoom. */
   private static readonly POST_MAP_ZOOM = FeedBetaPage.POST_MAP_MAX_ZOOM - 2;
   /** Furthest the user can zoom out. */
@@ -239,6 +237,9 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
       if (post.tag === 'bulletin') return false;
       if (this.social.isHidden(post)) return false;
       if (this.platform.isBlocked(post.userId)) return false;
+      // An event with a real end time in the past is no longer an opportunity. It stays
+      // reachable from its detail page and the owner's My Posts.
+      if (post.eventEnd && new Date(post.eventEnd).getTime() < Date.now()) return false;
       // Temporarily disabled — expiry filtering was hiding most of the
       // existing test data. `isPostLive()` is still defined below (used by
       // the "time left" label and My Posts) — just not enforced here.
@@ -612,6 +613,17 @@ export class FeedBetaPage implements OnInit, AfterViewInit, OnDestroy {
     };
     this.mapLoadTimer = setTimeout(() => settle('error'), FeedBetaPage.POST_MAP_TIMEOUT_MS);
     map.once('idle', () => settle('ready'));
+  }
+
+  /** Google Maps link — opens the Maps app on mobile and the website on desktop. */
+  private mapsUrl(post: Tag & { lat: number; lng: number }): string {
+    return `https://www.google.com/maps/search/?api=1&query=${post.lat},${post.lng}`;
+  }
+
+  /** Opens the Maps app on mobile (or Google Maps on desktop) at the post's location. */
+  protected openInMaps(post: Tag): void {
+    if (!this.hasCoordinates(post)) return;
+    window.open(this.mapsUrl(post), '_blank', 'noopener');
   }
 
   protected closeLocation(): void {

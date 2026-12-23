@@ -206,7 +206,6 @@ export const BACKGROUND_COLORS: readonly string[] = [
   styleUrls: ['./post.scss'],
 })
 export class PostPage implements OnDestroy {
-  @Output() discarded = new EventEmitter<void>();
   @Output() submitted = new EventEmitter<Tag>();
 
   private readonly elementRef = inject(ElementRef<HTMLElement>);
@@ -1562,12 +1561,6 @@ export class PostPage implements OnDestroy {
     } finally {
       this.isSubmitting.set(false);
     }
-  }
-
-  onDiscard(): void {
-    this.resetForm();
-    this.discarded.emit();
-    void this.router.navigate([AppRoute.Hood]);
   }
 
   /** Delete the draft/scheduled post currently being edited â€” same repository
