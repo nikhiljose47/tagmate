@@ -4,6 +4,7 @@ import {
   SocialProfile,
   PostConfirmation,
   PostStatusEntry,
+  POST_CONFIRMATIONS_ENABLED,
   isActionablePost,
 } from '../models/social.model';
 import { PostStatus, Tag } from '../models/tag.model';
@@ -155,9 +156,12 @@ export class SocialPlatformService implements OnDestroy {
     return !!post.id && isActionablePost(post);
   }
 
+  readonly confirmationsEnabled = POST_CONFIRMATIONS_ENABLED;
+
+  /** Any post type: authors can always end their own post from My Posts. */
   canSetStatus(post: Tag): boolean {
     const uid = this.myUid();
-    return !!uid && this.isActionable(post) && (post.userId === uid || this.isAdmin());
+    return !!uid && !!post.id && (post.userId === uid || this.isAdmin());
   }
 
   isFollowingUser(uid: string): boolean {
@@ -353,13 +357,15 @@ export class SocialPlatformService implements OnDestroy {
   async hydratePostTrust(postId: string): Promise<void> {
     try {
       const [confirmResult, statusResult] = await Promise.all([
-        firstValueFrom(
-          this.supabase.getRows<ConfirmationRow>('post_confirmations', {
-            field: 'post_id',
-            op: '==',
-            value: postId,
-          }),
-        ),
+        this.confirmationsEnabled
+          ? firstValueFrom(
+              this.supabase.getRows<ConfirmationRow>('post_confirmations', {
+                field: 'post_id',
+                op: '==',
+                value: postId,
+              }),
+            )
+          : { data: [] as ConfirmationRow[] },
         firstValueFrom(
           this.supabase.getRows<StatusRow>('post_status_history', {
             field: 'post_id',

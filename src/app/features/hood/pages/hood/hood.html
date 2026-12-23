@@ -99,8 +99,8 @@
       <div>
         <span>Status</span
         ><strong
-          >{{ selectedPost.currentStatus || 'active' }} · {{ selectedPost.verificationCount || 0 }}
-          confirmed</strong
+          >{{ selectedPost.currentStatus || 'active' }}@if (platform.confirmationsEnabled) { · {{
+          selectedPost.verificationCount || 0 }} confirmed }</strong
         >
       </div>
       }

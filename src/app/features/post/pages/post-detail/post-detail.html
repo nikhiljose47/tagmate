@@ -266,17 +266,21 @@
     <section class="verification-panel tm-panel">
       <header>
         <div>
+          @if (platform.confirmationsEnabled) {
           <p>Community verification</p>
           <h2>
             {{ confirmationCount(post) }} confirmation{{ confirmationCount(post) === 1 ? '' : 's' }}
           </h2>
+          } @else {
+          <h2>Post status</h2>
+          }
         </div>
         <span class="status-pill" [attr.data-status]="post.currentStatus || 'active'"
           >{{ post.currentStatus || 'active' }}</span
         >
       </header>
 
-      @if (post.userId !== platform.myUid()) {
+      @if (platform.confirmationsEnabled && post.userId !== platform.myUid()) {
       <button
         class="tm-btn"
         [class.tm-btn-primary]="!platform.hasConfirmed(postKey())"

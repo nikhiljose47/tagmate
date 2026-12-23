@@ -116,7 +116,8 @@
         </p>
         @if (platform.isActionable(post)) {
         <small class="hood-status"
-          >{{ post.currentStatus || 'active' }} · {{ post.verificationCount || 0 }} confirmed</small
+          >{{ post.currentStatus || 'active' }}@if (platform.confirmationsEnabled) { · {{
+          post.verificationCount || 0 }} confirmed }</small
         >
         }
         <button class="tm-btn" type="button" (click)="openMap(post)">

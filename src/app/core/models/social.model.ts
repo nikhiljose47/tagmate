@@ -39,6 +39,10 @@ export interface PostStatusEntry {
   createdAt: string;
 }
 
+/** Neighbour confirmations are hidden: the live database has no `post_confirmations`
+ *  table yet. Add the table first, then turn this on. */
+export const POST_CONFIRMATIONS_ENABLED: boolean = false;
+
 export const ACTIONABLE_TAGS = new Set(['alert', 'help', 'event', 'shop', 'biz', 'health', 'poll']);
 
 /** Business post_subtype ids that make a post actionable (status/RSVP-eligible)
