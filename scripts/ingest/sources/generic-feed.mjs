@@ -45,12 +45,12 @@ function checkUrl(url, hosts) {
   return u;
 }
 
-function request(u, headers, timeoutMs, oldTls) {
+function request(u, headers, timeoutMs, oldTls, maxBytes) {
   countRequest();
   return new Promise((resolve, reject) => {
     const req = https.get(u, { ...(oldTls ? { secureOptions: constants.SSL_OP_LEGACY_SERVER_CONNECT } : {}), lookup: safeLookup, signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity', ...headers } }, (res) => {
       const chunks = []; let size = 0;
-      res.on('data', (c) => { size += c.length; if (size > MAX_BYTES) req.destroy(new Error('response too large')); else chunks.push(c); });
+      res.on('data', (c) => { size += c.length; if (size > maxBytes) req.destroy(new Error('response too large')); else chunks.push(c); });
       res.on('error', reject);
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
     });
@@ -62,7 +62,7 @@ function request(u, headers, timeoutMs, oldTls) {
  * Guarded GET. Returns { status, headers, body }. Redirects must stay on allowed hosts.
  * oldTls: for a public page on a server without secure renegotiation (RFC 5746). The certificate is still checked. Never send a key with it.
  */
-export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, robots = true, oldTls = false }) {
+export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, robots = true, oldTls = false, maxBytes = MAX_BYTES }) {
   for (let hop = 0, next = url; hop <= MAX_REDIRECTS; hop++) {
     const u = checkUrl(next, hosts);
     if (robots) {
@@ -72,7 +72,7 @@ export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, rob
         return { ok: res.status === 200, text: async () => res.body };
       } });
     }
-    const res = await request(u, headers, timeoutMs, oldTls);
+    const res = await request(u, headers, timeoutMs, oldTls, maxBytes);
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) { next = new URL(res.headers.location, u).href; continue; }
     return res;
   }
