@@ -8,6 +8,15 @@ export interface BoundingBox {
   maxLat: number;
 }
 
+export interface FeedPageScope {
+  tag?: string;
+  postSubtype?: string;
+  state?: string;
+  country?: string;
+  /** Only national and international posts (true) or only posts tied to an area (false). */
+  wide?: boolean;
+}
+
 export interface ITagRepository {
   getAll(): Observable<Tag[]>;
   getFiltered(
@@ -40,7 +49,7 @@ export interface ITagRepository {
     limit: number,
     offset: number,
     search?: string,
-    scope?: { tag?: string; postSubtype?: string; state?: string; country?: string },
+    scope?: FeedPageScope,
   ): Observable<Tag[]>;
   getById(id: string): Observable<Tag | null>;
   getByUserId(userId: string): Observable<Tag[]>;

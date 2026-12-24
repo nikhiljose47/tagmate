@@ -7,7 +7,8 @@ import { SocialInteractionsService } from '../../../core/services/social-interac
 export interface HomeFeedSnapshot {
   readonly posts: Tag[];
   readonly offset: number;
-  readonly lastPageSize: number;
+  readonly wide: boolean;
+  readonly localLoaded: number;
   readonly hasMore: boolean;
   readonly loadedAreaId: string | null;
   /** Slide that was centred, so the scroll position can be restored. */

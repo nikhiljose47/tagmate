@@ -20,7 +20,10 @@ describe('WorkspaceStateService browsing area', () => {
     return scope && `${scope.location}/${scope.source}`;
   };
   const store = (key: string, value: unknown, expiresAt?: number) =>
-    localStorage.setItem(key, JSON.stringify({ version: 1, value, expiresAt }));
+    localStorage.setItem(
+      key,
+      JSON.stringify({ version: key === DETECTED_KEY ? 2 : 1, value, expiresAt }),
+    );
 
   beforeEach(() => {
     clear();
@@ -32,7 +35,7 @@ describe('WorkspaceStateService browsing area', () => {
     clear();
   });
 
-  for (const state of ['KA', 'KL']) {
+  for (const state of ['KA', 'KL', 'AS', 'DL']) {
     it(`starts a guest detected in ${state} there`, async () => {
       answer({ country: 'India', state });
       const service = create();
@@ -43,8 +46,8 @@ describe('WorkspaceStateService browsing area', () => {
 
   for (const [name, body, status] of [
     ['unknown', { country: null, state: null }, 200],
-    ['a foreign country', { country: 'United States', state: 'KL' }, 200],
-    ['a state without a feed', { country: 'India', state: 'TN' }, 200],
+    ['an unknown state', { country: 'India', state: null }, 200],
+    ['a made-up state', { country: 'India', state: 'ZZ' }, 200],
     ['malformed', ['?'], 200],
     ['rate limited', {}, 429],
     ['a server error', {}, 500],
@@ -56,6 +59,22 @@ describe('WorkspaceStateService browsing area', () => {
       expect(area(service)).toBe('KA/fallback');
     });
   }
+
+  it('starts a guest outside India on the whole country, also after a manual pick', async () => {
+    answer({ country: 'Portugal', state: null });
+    const service = create();
+    await service.useAutomatic();
+    const scope = service.feedScope()!;
+    expect(area(service)).toBe('Portugal/ip');
+    expect(scope.areaId).toBe('portugal');
+
+    service.pickArea(scope);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const next = create();
+    expect(area(next)).toBe('Portugal/manual');
+    expect(next.feedScope()!.areaId).toBe('portugal');
+  });
 
   it('falls back when the endpoint is unreachable, and does not retry at once', async () => {
     fetchSpy.and.rejectWith(new TypeError('offline'));
@@ -69,13 +88,13 @@ describe('WorkspaceStateService browsing area', () => {
   });
 
   it('uses a fresh cached state without a request, and looks an expired one up once', async () => {
-    store(DETECTED_KEY, { state: 'KL' }, Date.now() + 1000);
+    store(DETECTED_KEY, { area: { state: 'KL', country: 'India' } }, Date.now() + 1000);
     const service = create();
     await service.useAutomatic();
     expect(area(service)).toBe('KL/ip');
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    store(DETECTED_KEY, { state: 'KL' }, Date.now() - 1);
+    store(DETECTED_KEY, { area: { state: 'KL', country: 'India' } }, Date.now() - 1);
     answer({ country: 'India', state: 'KA' });
     await Promise.all([service.useAutomatic(), service.useAutomatic()]);
     expect(area(service)).toBe('KA/ip');

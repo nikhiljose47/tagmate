@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
-import { FEED_STATES, areaIdOf, stateCode } from '../../core/data/state-codes';
+import { INDIAN_STATES, areaIdOf, stateCode } from '../../core/data/state-codes';
 import { Hood } from '../../core/models/hood.model';
 import { Tag } from '../../core/models/tag.model';
 import {
@@ -39,10 +39,17 @@ export interface FeedScope {
   readonly source: FeedScopeSource;
 }
 
+/** An Indian state, or a whole country (empty state) for visitors elsewhere. */
+interface DetectedArea {
+  readonly state: string;
+  readonly country: string;
+}
+
 const MANUAL_KEY = deviceStorageKey('feed-area');
 const DETECTED_KEY = deviceStorageKey('feed-area-detected');
 const HOOD_KEY = deviceStorageKey('hood');
 const STORAGE_VERSION = 1;
+const DETECTED_VERSION = 2;
 const FALLBACK_STATE = 'KA';
 /** Longest the first feed waits for detection before starting on the fallback state. */
 const DETECT_WAIT_MS = 1000;
@@ -65,7 +72,7 @@ export class WorkspaceStateService {
   readonly areaPickerRequested = signal(false);
 
   /** Shared by every caller, so one app instance looks the location up once. */
-  private detection: Promise<string | null> | null = null;
+  private detection: Promise<DetectedArea | null> | null = null;
   /** Bumped whenever a newer decision makes a pending detection irrelevant. */
   private run = 0;
 
@@ -95,30 +102,31 @@ export class WorkspaceStateService {
     this.applyState(home.state, home.country?.trim() || 'India', 'home');
   }
 
-  /** Browses the state the visitor appears to be in, or the fallback state when unknown. */
+  /** Browses the state (or country outside India) the visitor appears to be in, else the fallback. */
   async useAutomatic(): Promise<void> {
     if (!this.isBrowser || this.feedScope()?.source === 'manual') return;
     const run = ++this.run;
-    const commit = (state: string | null) => {
+    const commit = (area: DetectedArea | null) => {
       if (run !== this.run || this.feedScope()?.source === 'manual') return;
-      this.applyState(state ?? FALLBACK_STATE, 'India', state ? 'ip' : 'fallback');
+      if (area) this.applyState(area.state, area.country, 'ip');
+      else this.applyState(FALLBACK_STATE, 'India', 'fallback');
     };
 
-    const cached = readVersionedLocalStorage<{ state?: unknown } | null>(
+    const cached = readVersionedLocalStorage<{ area?: unknown } | null>(
       DETECTED_KEY,
-      STORAGE_VERSION,
+      DETECTED_VERSION,
       null,
     );
     if (cached) {
-      commit(this.supportedState(cached.state, 'India'));
+      commit(this.toArea(cached.area));
       return;
     }
 
     // Past the deadline the fallback feed starts; a later answer may still correct it once.
     const deadline = setTimeout(() => commit(null), DETECT_WAIT_MS);
-    const state = await (this.detection ??= this.detectState());
+    const area = await (this.detection ??= this.detectArea());
     clearTimeout(deadline);
-    commit(state);
+    commit(area);
   }
 
   /** Forgets the chosen area and any earlier detection; the caller then decides what is next. */
@@ -131,12 +139,14 @@ export class WorkspaceStateService {
   }
 
   private applyState(state: string, country: string, source: FeedScopeSource): void {
-    const areaId = areaIdOf(state, country);
+    // A country-wide area is saved with the country as its label.
+    const region = state === country ? '' : stateCode(state, country);
+    const areaId = areaIdOf(region, country);
     const current = this.feedScope();
     if (current?.areaId === areaId && current.source === source) return;
     this.feedScope.set({
       areaId,
-      location: stateCode(state, country),
+      location: region || country,
       country,
       hood: '',
       category: current?.category ?? 'around',
@@ -145,31 +155,32 @@ export class WorkspaceStateService {
   }
 
   /** Never rejects: any failure is an unknown location, remembered briefly to avoid a retry loop. */
-  private async detectState(): Promise<string | null> {
-    let state: string | null = null;
+  private async detectArea(): Promise<DetectedArea | null> {
+    let area: DetectedArea | null = null;
     try {
       const response = await fetch('/api/geo/location', { cache: 'no-store' });
       if (response.ok) {
-        const body = (await response.json()) as { state?: unknown; country?: unknown } | null;
-        state = this.supportedState(body?.state, body?.country);
+        area = this.toArea(await response.json());
       }
     } catch {
       // Offline, blocked, or no edge behind this host.
     }
     writeVersionedLocalStorage(
       DETECTED_KEY,
-      STORAGE_VERSION,
-      { state },
-      Date.now() + (state ? DETECTED_TTL_MS : UNKNOWN_TTL_MS),
+      DETECTED_VERSION,
+      { area },
+      Date.now() + (area ? DETECTED_TTL_MS : UNKNOWN_TTL_MS),
     );
-    return state;
+    return area;
   }
 
-  private supportedState(state: unknown, country: unknown): string | null {
-    if (typeof state !== 'string' || typeof country !== 'string') return null;
-    if (areaIdOf('', country) !== areaIdOf('', 'India')) return null;
-    const code = stateCode(state, country);
-    return FEED_STATES.includes(code) ? code : null;
+  /** Null unless it names a country and, within India, one of its states. */
+  private toArea(value: unknown): DetectedArea | null {
+    const { state, country } = (value ?? {}) as { state?: unknown; country?: unknown };
+    if (typeof country !== 'string' || !areaIdOf('', country)) return null;
+    if (areaIdOf('', country) !== areaIdOf('', 'India')) return { state: '', country };
+    const code = typeof state === 'string' ? stateCode(state, country) : '';
+    return INDIAN_STATES.some((known) => known.code === code) ? { state: code, country } : null;
   }
 
   private saveManualArea(state: string, country: string): void {

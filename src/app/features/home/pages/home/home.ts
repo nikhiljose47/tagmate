@@ -19,8 +19,9 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
-import { Subject, Subscription, interval, takeUntil } from 'rxjs';
+import { Subject, Subscription, forkJoin, interval, take, takeUntil } from 'rxjs';
 import { Tag, isWideScope, wideScopeLabel } from '../../../../core/models/tag.model';
+import { FeedPageScope } from '../../../../core/repositories/interfaces/tag.repository';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { SocialInteractionsService } from '../../../../core/services/social-interactions.service';
@@ -173,9 +174,12 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly pullListeners = new AbortController();
   private syncPullListener?: () => void;
 
+  /** Where the next page starts, within the kind of post being loaded (see `wide`). */
   private offset = 0;
-  /** Size of the last page requested — offsets advance by this, since size varies with bandwidth. */
-  private lastPageSize = 6;
+  /** The area's own posts load first; once they run out, national and international ones follow. */
+  private wide = false;
+  /** How many of the area's own posts were read before moving on to the wide ones. */
+  private localLoaded = 0;
   private readonly destroy$ = new Subject<void>();
   /** The page request in flight; a newer reset replaces it so stale results never land. */
   private feedRequest?: Subscription;
@@ -260,9 +264,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.loadedAreaId = areaId;
 
     untracked(() => {
-      this.offset = 0;
-      this.hasMore.set(true);
-      this.loadPosts(true);
+      this.retry();
     });
   });
 
@@ -290,7 +292,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
     return this.feedCandidates()
       .filter((post) => isPostLive(post) && this.matchesScope(post, scope))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .sort(
+        (a, b) =>
+          Number(isWideScope(a)) - Number(isWideScope(b)) ||
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
       .map((post) => ({
         key: this.social.postKey(post),
         post,
@@ -406,11 +412,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
         if (
           entries[0]?.isIntersecting &&
           this.hasMore() &&
+          !this.loadError() &&
           !this.isLoadingMore() &&
           !this.replacing &&
           !this.isLoading()
         ) {
-          this.offset += this.lastPageSize;
           this.loadPosts();
         }
       },
@@ -852,6 +858,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   protected retry(): void {
     this.offset = 0;
+    this.wide = false;
+    this.localLoaded = 0;
     this.hasMore.set(true);
     this.loadPosts(true);
   }
@@ -859,7 +867,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   /** Continues the scan for current posts from where it stopped. */
   protected keepLooking(): void {
     this.isLoading.set(true);
-    this.offset += this.lastPageSize;
     this.loadPosts(false, 1);
   }
 
@@ -908,13 +915,13 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private currentScopeFilter(): { state?: string; country: string } | undefined {
+  private currentScopeFilter(wide: boolean): FeedPageScope | undefined {
     const scope = this.workspace.feedScope();
     if (!scope) return undefined;
     // `location` falls back to the country name when a post has no `state` (see areasFor/toScope).
     const hasDistinctState =
       scope.location.trim().toLowerCase() !== scope.country.trim().toLowerCase();
-    return { state: hasDistinctState ? scope.location : undefined, country: scope.country };
+    return { state: hasDistinctState ? scope.location : undefined, country: scope.country, wide };
   }
 
   /** Restores the feed left behind by an earlier visit, then quietly picks up what is new. */
@@ -923,7 +930,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (!saved) return;
     this.posts.set(saved.posts);
     this.offset = saved.offset;
-    this.lastPageSize = saved.lastPageSize;
+    this.wide = saved.wide;
+    this.localLoaded = saved.localLoaded;
     this.hasMore.set(saved.hasMore);
     this.loadedAreaId = saved.loadedAreaId;
     this.lastScopeKey = saved.scopeKey;
@@ -944,9 +952,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (this.isLoading() || this.replacing || this.loadError() || !this.posts().length) return;
     this.feedCache.save({
       posts: this.posts(),
-      // A page still loading is dropped with the component, so ask for it again next time.
-      offset: this.isLoadingMore() ? this.offset - this.lastPageSize : this.offset,
-      lastPageSize: this.lastPageSize,
+      offset: this.offset,
+      wide: this.wide,
+      localLoaded: this.localLoaded,
       hasMore: this.hasMore(),
       loadedAreaId: this.loadedAreaId,
       activeKey: this.activeKey(),
@@ -1050,31 +1058,53 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
    */
   private refreshHead(silent: boolean): void {
     const areaId = this.loadedAreaId;
-    const loaded = this.offset + this.lastPageSize;
-    const size = Math.min(loaded, MAX_REFRESH_SIZE);
+    const wide = this.wide;
+    const localLoaded = Math.max(wide ? this.localLoaded : this.offset, this.nextPageSize());
+    const parts = [
+      { wide: false, loaded: localLoaded },
+      ...(wide && this.offset ? [{ wide: true, loaded: this.offset }] : []),
+    ].map((part) => ({ ...part, size: Math.min(part.loaded, MAX_REFRESH_SIZE) }));
     const finish = () => {
       if (silent) return;
       this.refreshing.set(false);
       this.setPull(0, true);
     };
 
-    this.tagRepo
-      .getPaginated(size, 0, undefined, this.currentScopeFilter())
+    forkJoin(
+      parts.map((part) =>
+        this.tagRepo
+          .getPaginated(part.size, 0, undefined, this.currentScopeFilter(part.wide))
+          .pipe(take(1)),
+      ),
+    )
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (newPosts) => {
+        next: (pages) => {
           finish();
-          // The area changed meanwhile; its own load is already under way.
-          if (areaId !== this.loadedAreaId) return;
+          // The area changed or the feed moved on meanwhile; its own load is already under way.
+          if (areaId !== this.loadedAreaId || wide !== this.wide) return;
 
-          const full = newPosts.length === size;
-          const seen = new Set(newPosts.map((post) => this.social.postKey(post)));
           this.posts.update((current) =>
-            full && loaded > size
-              ? [...newPosts, ...current.filter((post) => !seen.has(this.social.postKey(post)))]
-              : newPosts,
+            parts.flatMap((part, i) => {
+              const page = pages[i]!;
+              if (page.length < part.size) return page;
+              // Older posts than this page reaches are still good: keep them below it.
+              const seen = new Set(page.map((post) => this.social.postKey(post)));
+              return [
+                ...page,
+                ...current.filter(
+                  (post) => isWideScope(post) === part.wide && !seen.has(this.social.postKey(post)),
+                ),
+              ];
+            }),
           );
-          if (!full || loaded === size) this.hasMore.set(full);
+          const last = parts.at(-1)!;
+          if (last.wide === wide) {
+            const full = pages.at(-1)!.length === last.size;
+            // The area's own posts running out still leaves the wide ones to load.
+            if (!full) this.hasMore.set(!wide);
+            else if (last.loaded === last.size) this.hasMore.set(true);
+          }
           this.loadError.set(false);
           if (!silent) {
             // Scroll snapping would otherwise hold on to the old first post and hide new ones.
@@ -1082,9 +1112,14 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
             this.scroller?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
           }
 
-          if (this.hasMore() && !this.isLoadingMore() && !this.posts().some((p) => isPostLive(p))) {
-            this.offset += this.lastPageSize;
+          if (
+            this.hasMore() &&
+            !this.isLoadingMore() &&
+            !this.posts().some((p) => this.isWanted(p))
+          ) {
             this.loadPosts(false, 1);
+          } else {
+            this.recheckSentinel();
           }
         },
         error: (err) => {
@@ -1095,9 +1130,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
-  /** 3–6 posts per page depending on connection quality / data-saver; records it for offset math. */
+  /** 3–6 posts per page depending on connection quality / data-saver; more when skipping expired ones. */
   private nextPageSize(skippingExpired = false): number {
-    if (skippingExpired) return (this.lastPageSize = EXPIRED_SKIP_PAGE_SIZE);
+    if (skippingExpired) return EXPIRED_SKIP_PAGE_SIZE;
     const conn =
       typeof navigator !== 'undefined'
         ? (
@@ -1112,7 +1147,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     } else if (conn?.effectiveType === '3g') {
       size = 4;
     }
-    this.lastPageSize = size;
     return size;
   }
 
@@ -1132,7 +1166,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
     this.feedRequest?.unsubscribe();
     this.feedRequest = this.tagRepo
-      .getPaginated(size, this.offset, undefined, this.currentScopeFilter())
+      .getPaginated(size, this.offset, undefined, this.currentScopeFilter(this.wide))
       .subscribe({
         next: (newPosts) => {
           if (reset && !expiredPages) {
@@ -1146,27 +1180,31 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
               ];
             });
           }
-          this.hasMore.set(newPosts.length === size);
+          this.offset += newPosts.length;
+          const full = newPosts.length === size;
+          const wanted = newPosts.some((p) => this.isWanted(p));
+          const capped = expiredPages >= MAX_EXPIRED_PAGES;
+          // Move on when the area's own posts run out, or are all expired as far as we look.
+          const moveOn = !this.wide && (!full || (!wanted && capped));
+          if (moveOn) {
+            this.localLoaded = this.offset;
+            this.wide = true;
+            this.offset = 0;
+          }
+          this.hasMore.set(full || moveOn);
           // Nothing live on this page would leave the feed empty with no scroll to load more.
-          const foundNothing = this.hasMore() && !newPosts.some((p) => this.isWanted(p));
+          const foundNothing = this.hasMore() && !wanted;
           this.scanCapped.set(foundNothing && !this.posts().some((p) => this.isWanted(p)));
-          if (foundNothing && expiredPages < MAX_EXPIRED_PAGES) {
+          if (foundNothing && (moveOn || !capped)) {
             // Nothing to show yet: a skeleton, not a brief "no posts" message.
             if (reset) this.isLoading.set(true);
-            this.offset += this.lastPageSize;
-            this.loadPosts(reset, expiredPages + 1);
+            this.loadPosts(reset, moveOn ? 1 : expiredPages + 1);
             return;
           }
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
-          if (this.replacing) {
-            this.replacing = false;
-            // Observing again re-reports a sentinel that came into view during the swap.
-            if (this.sentinel) {
-              this.observer?.unobserve(this.sentinel.nativeElement);
-              this.observer?.observe(this.sentinel.nativeElement);
-            }
-          }
+          this.replacing = false;
+          if (wanted) this.recheckSentinel();
         },
         error: (err) => {
           this.logger.error('Failed to load feed', err);
@@ -1176,6 +1214,13 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
           this.isLoadingMore.set(false);
         },
       });
+  }
+
+  /** Observing again re-reports a sentinel still in view, so a short feed keeps filling. */
+  private recheckSentinel(): void {
+    if (!this.sentinel || !this.hasMore()) return;
+    this.observer?.unobserve(this.sentinel.nativeElement);
+    this.observer?.observe(this.sentinel.nativeElement);
   }
 
   /** Best available place/address text for the fixed top row. */
@@ -1213,11 +1258,15 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     return parts[1]!;
   }
 
-  /** National posts show in every area of their country, international ones everywhere. */
+  /**
+   * National posts show in every area of their country, international ones everywhere. A
+   * country-wide area holds every post of that country.
+   */
   private isInArea(post: Tag, scope: FeedScope): boolean {
     if (post.geoScope === 'international') return true;
-    if (post.geoScope === 'national') {
-      return areaIdOf('', this.countryFor(post)) === areaIdOf('', scope.country);
+    const country = areaIdOf('', scope.country);
+    if (post.geoScope === 'national' || scope.areaId === country) {
+      return areaIdOf('', this.countryFor(post)) === country;
     }
     return this.areaIdFor(post) === scope.areaId;
   }

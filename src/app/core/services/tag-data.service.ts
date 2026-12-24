@@ -218,7 +218,13 @@ export class TagDataService {
     limit: number,
     offset: number,
     search?: string,
-    scope?: { tag?: string; postSubtype?: string; state?: string; country?: string },
+    scope?: {
+      tag?: string;
+      postSubtype?: string;
+      state?: string;
+      country?: string;
+      wide?: boolean;
+    },
   ): Observable<{ data: T[] | null; error: unknown }> {
     let query = this.client
       .from(table)
@@ -229,6 +235,10 @@ export class TagDataService {
 
     if (scope?.tag) query = query.eq('tag', scope.tag);
     if (scope?.postSubtype) query = query.eq('post_subtype', scope.postSubtype);
+    if (scope?.wide === true) query = query.in('geo_scope', ['national', 'international']);
+    if (scope?.wide === false) {
+      query = query.not('geo_scope', 'in', '(national,international)');
+    }
     if (scope?.state) {
       // Rows older than the state-code migration may still hold the full name.
       const spellings = stateSpellings(scope.state, scope.country);

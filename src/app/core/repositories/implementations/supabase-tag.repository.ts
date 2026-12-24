@@ -4,7 +4,7 @@ import { Tag } from '../../models/tag.model';
 import { TagDataService } from '../../services/tag-data.service';
 import { RealtimeService } from '../../services/realtime.service';
 import { tagToRow, rowToTag, TagRow } from '../../services/tag.mapper';
-import { BoundingBox, ITagRepository } from '../interfaces/tag.repository';
+import { BoundingBox, FeedPageScope, ITagRepository } from '../interfaces/tag.repository';
 
 @Injectable({ providedIn: 'root' })
 export class SupabaseTagRepository implements ITagRepository {
@@ -40,7 +40,7 @@ export class SupabaseTagRepository implements ITagRepository {
     limit: number,
     offset: number,
     search?: string,
-    scope?: { tag?: string; postSubtype?: string; state?: string; country?: string },
+    scope?: FeedPageScope,
   ): Observable<Tag[]> {
     return this.tagData.getLatestPaginated<TagRow>('tags', limit, offset, search, scope).pipe(
       retry({ count: 3, delay: 2000 }),

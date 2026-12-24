@@ -2,7 +2,7 @@ import { stateCode } from '../../data/state-codes';
 import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Tag, isWideScope } from '../../models/tag.model';
-import { BoundingBox, ITagRepository } from '../interfaces/tag.repository';
+import { BoundingBox, FeedPageScope, ITagRepository } from '../interfaces/tag.repository';
 
 /**
  * A hermetic, stateful in-memory implementation of ITagRepository for unit testing.
@@ -107,7 +107,7 @@ export class InMemoryTagRepository implements ITagRepository {
     limit: number,
     offset: number,
     search?: string,
-    scope?: { tag?: string; postSubtype?: string; state?: string; country?: string },
+    scope?: FeedPageScope,
   ): Observable<Tag[]> {
     return this.tags$.pipe(
       map((all) => {
@@ -115,6 +115,9 @@ export class InMemoryTagRepository implements ITagRepository {
 
         if (scope?.tag) result = result.filter((t) => t.tag === scope.tag);
         if (scope?.postSubtype) result = result.filter((t) => t.postSubtype === scope.postSubtype);
+        if (scope?.wide !== undefined) {
+          result = result.filter((t) => isWideScope(t) === scope.wide);
+        }
         if (scope?.state) {
           const state = stateCode(scope.state, scope.country).toLowerCase();
           result = result.filter(

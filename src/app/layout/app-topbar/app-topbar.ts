@@ -27,7 +27,7 @@ import { Store } from '@ngrx/store';
 import { selectHood } from '../../store/user-preferences/user-preference.selectors';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
 import {
-  FEED_STATES,
+  INDIAN_STATES,
   areaIdOf,
   placeCode,
   stateCode,
@@ -109,9 +109,9 @@ export class AppTopbarComponent implements OnDestroy {
   protected readonly isNominatimLoading = signal(false);
   private nominatimAbort?: AbortController;
 
-  /** Nominatim suggestions that don't already match an existing feed area. */
+  /** Nominatim suggestions that aren't already listed: searching a city may lead to its state. */
   protected readonly nominatimSuggestions = computed(() => {
-    const existingIds = new Set(this.areaOptions().map((a) => a.id));
+    const existingIds = new Set(this.hoodModalAreaResults().map((a) => a.id));
     return this.nominatimResults().filter((place) => {
       const id = areaIdOf(place.address?.state, place.address?.country);
       return id && !existingIds.has(id);
@@ -213,13 +213,13 @@ export class AppTopbarComponent implements OnDestroy {
     () => this.hoodModalSelection()?.meta ?? null,
   );
 
-  /** Loaded areas plus the states that always have a feed, so the picker is never empty. */
+  /** Loaded areas plus every Indian state, so any of them can be picked without a lookup. */
   private readonly areaOptions = computed<readonly FeedArea[]>(() => {
     const areas = this.workspace.feedAreas();
-    const stocked = FEED_STATES.map(
-      (state): FeedArea => ({
-        id: areaIdOf(state, 'India'),
-        label: state,
+    const states = INDIAN_STATES.map(
+      ({ code }): FeedArea => ({
+        id: areaIdOf(code, 'India'),
+        label: code,
         country: 'India',
         hood: '',
         categories: [],
@@ -227,7 +227,7 @@ export class AppTopbarComponent implements OnDestroy {
         postCount: 0,
       }),
     );
-    return [...areas, ...stocked.filter((s) => !areas.some((area) => area.id === s.id))];
+    return [...areas, ...states.filter((s) => !areas.some((area) => area.id === s.id))];
   });
 
   /** Feed areas matching the modal's search box; unfiltered list when it's empty. */
@@ -488,7 +488,9 @@ export class AppTopbarComponent implements OnDestroy {
             : !available;
         });
         const inScope = scopeLabel
-          ? modeMatches.filter((post) => (post.state ?? '').trim().toLowerCase() === scopeLabel)
+          ? modeMatches.filter((post) =>
+              [post.state, post.country].some((v) => v?.trim().toLowerCase() === scopeLabel),
+            )
           : modeMatches;
         const list = (inScope.length ? inScope : modeMatches)
           .slice(0, 8)
@@ -683,11 +685,11 @@ export class AppTopbarComponent implements OnDestroy {
       return;
     }
 
-    const label = state || place.display_name.split(',')[0]?.trim() || '';
+    const label = state || country;
     this.workspace.pickArea({
       areaId,
       location: label,
-      country: country || label,
+      country,
       hood: place.display_name.split(',')[0]?.trim() || '',
       category: 'around',
     });

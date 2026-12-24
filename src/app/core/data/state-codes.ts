@@ -55,9 +55,6 @@ export const INDIAN_STATES: readonly {
   { code: 'WB', name: 'West Bengal' },
 ];
 
-/** States whose feeds are kept stocked, so a visitor detected there can start on them. */
-export const FEED_STATES: readonly string[] = ['KA', 'KL'];
-
 /** Badge codes for regions outside India; display only, never stored. */
 const FOREIGN_BADGES: Record<string, string> = {
   ontario: 'ON',

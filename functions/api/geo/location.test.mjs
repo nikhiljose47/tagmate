@@ -12,6 +12,7 @@ test('maps the spellings Cloudflare may use to the stored state code', () => {
     [undefined, 'Karnātaka', 'KA'],
     ['TG', 'Telangana', 'TS'],
     ['OR', undefined, 'OD'],
+    ['AS', 'Assam', 'AS'],
   ]) {
     assert.equal(indianState({ country: 'IN', regionCode, region }), code);
   }
@@ -45,6 +46,14 @@ test('returns only the state and is never cached by a shared cache', async () =>
   const unknown = await get(undefined);
   assert.equal(unknown.status, 200);
   assert.deepEqual(await unknown.json(), { country: null, state: null, source: 'unknown' });
+});
+
+test('names a foreign country without its region, and rejects codes that are not countries', async () => {
+  const abroad = await get({ country: 'PT', regionCode: '11', region: 'Lisbon' });
+  assert.deepEqual(await abroad.json(), { country: 'Portugal', state: null, source: 'ip' });
+  for (const country of ['T1', 'XX', '', null]) {
+    assert.equal((await (await get({ country })).json()).country, null);
+  }
 });
 
 test('only GET is allowed', async () => {

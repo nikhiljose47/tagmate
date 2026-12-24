@@ -13,7 +13,7 @@ import { HomePage } from './home';
 interface Request {
   limit: number;
   offset: number;
-  scope?: { state?: string; country?: string };
+  scope?: { state?: string; country?: string; wide?: boolean };
   result: Subject<Tag[]>;
 }
 
@@ -56,6 +56,11 @@ describe('HomePage feed area', () => {
       hood: '',
       category: 'around',
     });
+  const fullPage = (prefix: string) =>
+    Array.from({ length: requests[0]!.limit }, (_, i) => post(`${prefix}${i}`));
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 50 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+  };
   const answer = async (index: number, posts: Tag[]) => {
     requests[index]!.result.next(posts);
     requests[index]!.result.complete();
@@ -111,28 +116,59 @@ describe('HomePage feed area', () => {
 
     workspace.useHome({ state: 'KA', country: 'India' });
     await fixture.whenStable();
-    expect(requests.map((r) => r.scope)).toEqual([{ state: 'KA', country: 'India' }]);
+    expect(requests.map((r) => r.scope)).toEqual([{ state: 'KA', country: 'India', wide: false }]);
 
-    await answer(0, [post('a')]);
-    expect(shown()).toEqual(['a']);
-    expect(requests.length).toBe(1);
+    await answer(0, fullPage('a'));
+    expect(shown().length).toBe(requests[0]!.limit);
+    expect(requests.filter((r) => r.offset === 0).length).toBe(1);
   });
 
-  it('keeps the area and shows the posts when a page is entirely international', async () => {
+  it("shows the area's own posts first, then newer international ones once those run out", async () => {
     workspace.useHome({ state: 'KA', country: 'India' });
     await fixture.whenStable();
-    await answer(0, ['1', '2', '3'].map(worldwide));
+    await answer(0, [post('local', { createdAt: new Date(Date.now() - 3600e3).toISOString() })]);
+    await until(() => requests.length === 2);
+    expect(requests[1]).toEqual(
+      jasmine.objectContaining({
+        offset: 0,
+        scope: { state: 'KA', country: 'India', wide: true },
+      }),
+    );
+    await answer(1, [worldwide('w')]);
+    expect(shown()).toEqual(['local', 'w']);
+  });
+
+  it('keeps the area and shows international posts when it has none of its own', async () => {
+    workspace.useHome({ state: 'KA', country: 'India' });
+    await fixture.whenStable();
+    await answer(0, []);
+    expect(skeleton()).not.toBeNull();
+    await answer(1, ['1', '2', '3'].map(worldwide));
     expect(workspace.feedScope()?.location).toBe('KA');
     expect(shown().length).toBe(3);
-    expect(requests.length).toBe(1);
+    expect(requests.length).toBe(2);
   });
 
   it('keeps the area on a truly empty result and says so', async () => {
     workspace.useHome({ state: 'KA', country: 'India' });
     await fixture.whenStable();
     await answer(0, []);
+    await answer(1, []);
     expect(workspace.feedScope()?.location).toBe('KA');
     expect(text()).toContain('in Karnataka');
+    expect(requests.length).toBe(2);
+  });
+
+  it('shows posts from every region of a country-wide area, and no other country', async () => {
+    workspace.useHome({ state: 'Portugal', country: 'Portugal' });
+    await fixture.whenStable();
+    expect(requests[0]!.scope).toEqual({ state: undefined, country: 'Portugal', wide: false });
+    await answer(0, [
+      post('lisbon', { state: 'Lisbon', country: 'Portugal' }),
+      post('no-region', { state: undefined, country: 'Portugal' }),
+      post('bengaluru'),
+    ]);
+    expect(shown().sort()).toEqual(['lisbon', 'no-region']);
   });
 
   it('shows an error, not an empty feed, when the request fails', async () => {
@@ -158,10 +194,10 @@ describe('HomePage feed area', () => {
   it('does not load again when the same area is picked', async () => {
     workspace.useHome({ state: 'KA', country: 'India' });
     await fixture.whenStable();
-    await answer(0, [post('a')]);
+    await answer(0, fullPage('a'));
     pick('KA');
     await fixture.whenStable();
-    expect(requests.length).toBe(1);
+    expect(requests.filter((r) => r.offset === 0).length).toBe(1);
   });
 
   it('looks past a page of ads hidden by the current switch', async () => {
