@@ -1,6 +1,6 @@
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequestPost } from './ingest.js';
+import { onRequestOptions, onRequestPost } from './ingest.js';
 
 const env = {
   SUPABASE_URL: 'https://p.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc',
@@ -34,6 +34,12 @@ describe('POST /api/admin/ingest', () => {
   let orig;
   beforeEach(() => { orig = globalThis.fetch; });
   afterEach(() => { globalThis.fetch = orig; });
+
+  test('the hosted admin page may read the answer; other sites may not', async () => {
+    const allowed = async (Origin) => (await onRequestOptions({ request: new Request('https://x/api/admin/ingest', { method: 'OPTIONS', headers: { Origin } }), env })).headers.get('Access-Control-Allow-Origin');
+    assert.equal(await allowed('https://todbook-admin.pages.dev'), 'https://todbook-admin.pages.dev');
+    assert.equal(await allowed('https://evil.pages.dev'), null);
+  });
 
   test('rejects non-admins and anonymous callers', async () => {
     mockFetch({ admin: false });

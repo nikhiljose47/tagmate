@@ -1,4 +1,4 @@
-// RSS/Atom and JSON feeds described by a row in public.ingest_sources, so a new permitted feed
+// RSS/Atom, JSON, partner sheet and calendar feeds described by a row in public.ingest_sources, so a new permitted feed
 // needs no code. The address comes from an admin form, so every connection is checked: https on
 // port 443, a host the source lists, a public IP address (checked on the address really used),
 // few redirects, and limits on size and time. Content is data only: nothing in it is run.
@@ -7,11 +7,12 @@ import https from 'node:https';
 import net from 'node:net';
 import { cleanText, countRequest, isoOrNull, safeHttpsUrl } from '../contract.mjs';
 import { assertRobotsAllowed } from '../robots.mjs';
-import { UA, decodeEntities } from './common.mjs';
+import { UA, decodeEntities, istEndOfDay } from './common.mjs';
+import { parseIcs, parseSheet, sheetCsvUrl, tagOf } from './structured.mjs';
 
 const MAX_BYTES = 5_000_000;
 const MAX_REDIRECTS = 3;
-const TYPES = /^(application|text)\/([a-z0-9.+-]+\+)?(json|xml|rss|atom|plain)\b/i;
+const TYPES = /^(application|text)\/([a-z0-9.+-]+\+)?(json|xml|rss|atom|plain|csv|calendar)\b/i;
 
 const privateRanges = new net.BlockList();
 for (const [ip, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
@@ -80,9 +81,13 @@ const clean = (v, max) => cleanText(decodeEntities(String(v ?? '')), max).replac
 export function feedDate(v) {
   if (typeof v === 'number') return isoOrNull(new Date(v < 1e11 ? v * 1000 : v).toISOString());
   const s = String(v ?? '').trim();
+  if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/.test(s)) return null; // 3/4/2027 is April in India and March to a computer: never guess
   const local = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(:\d{2})?)?$/);
   return isoOrNull(local ? `${local[1]}T${local[2] ?? '00:00'}${local[3] ?? ':00'}+05:30` : s);
 }
+
+/** An end or last date without a time means the whole of that day. */
+const lastMoment = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '').trim()) ? istEndOfDay(String(v).trim()) : feedDate(v));
 
 /** Same page, same address: drops tracking parameters and the fragment. */
 export function cleanUrl(v) {
@@ -116,7 +121,8 @@ export function parseFeed(xml) {
   });
 }
 
-const FIELDS = ['id', 'title', 'description', 'url', 'published', 'start', 'end', 'expires', 'lat', 'lng', 'location', 'state', 'status'];
+const FIELDS = ['id', 'title', 'description', 'url', 'published', 'start', 'end', 'expires', 'lat', 'lng', 'location', 'state', 'status', 'tag', 'scope', 'online', 'district'];
+const SCOPES = ['district', 'state', 'national', 'international'];
 const at = (o, path) => (path ? String(path).split('.').reduce((v, k) => (v != null && Object.hasOwn(Object(v), k) ? v[k] : undefined), o) : undefined);
 
 /** adapter_config = { items: "data.events", fields: { title: "name", start: "starts_at", ... } } */
@@ -127,30 +133,42 @@ export function parseJson(text, config) {
   return list.map((r) => Object.fromEntries(FIELDS.map((k) => [k, at(r, config.fields?.[k] ?? k)])));
 }
 
+// Rows of a sheet or calendar are items themselves; the publisher's own page stands in when a row has no link.
+const OWN_PAGE = ['sheet', 'ics'];
+
 /** One record to the shared contract. Nothing is invented: a missing place or date stays missing. */
 export function toItem(r, row) {
   const cfg = row.adapter_config ?? {};
-  const url = cleanUrl(r.url);
+  const url = cleanUrl(r.url) ?? (OWN_PAGE.includes(row.adapter) ? cleanUrl(row.homepage) : null);
   const title = clean(r.title, 200);
   const published = feedDate(r.published);
-  const start = feedDate(r.start); const end = feedDate(r.end);
-  const expires = feedDate(r.expires) ?? end ?? (start ? new Date(Date.parse(start) + 86400_000).toISOString() : null)
+  const start = feedDate(r.start); const end = lastMoment(r.end);
+  const expires = lastMoment(r.expires) ?? end ?? (start ? new Date(Date.parse(start) + 86400_000).toISOString() : null)
     ?? (published && row.ttl_hours ? new Date(Date.parse(published) + row.ttl_hours * 3600_000).toISOString() : null);
   const number = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
   let lat = number(r.lat); let lng = number(r.lng);
   if (lat === null || lng === null || (lat === 0 && lng === 0)) lat = lng = null;
+  const bad = ['start', 'end', 'expires'].filter((k) => r[k] && !feedDate(r[k]));
+  const problem = bad.length ? `unreadable date: ${bad.join(', ')}` : r.problem;
+  const scope = SCOPES.includes(r.scope) ? r.scope : null;
+  // A ground or club that always hosts at one address: the owner checked and saved its position once.
+  const home = !scope && !r.online && lat === null && !r.location && typeof cfg.place?.lat === 'number' && typeof cfg.place?.lng === 'number' ? cfg.place : null;
+  if (home) ({ lat, lng } = home);
+  if (scope) lat = lng = null;
+  const district = clean(r.district, 100) || row.district; const state = clean(r.state, 100) || row.state || null;
   // The text is copied only when the recorded permission covers it; photos never are.
   const text = (row.permitted_fields ?? []).includes('description') ? clean(r.description, 1200) : '';
-  const place = clean(r.location, 300) || [row.district, row.state].filter(Boolean).join(', ') || null;
+  const place = clean(r.location, 300) || clean(home?.name, 300) || [district, state].filter(Boolean).join(', ') || null;
   return {
     source: row.key, externalId: clean(r.id, 512) || url, sourceUrl: url, expiresAt: expires,
     attribution: row.attribution_text ?? `Source: ${row.name}`, license: row.license, permissionState: 'source_licence',
-    regionScope: row.district ? 'district' : row.state ? 'state' : 'national',
-    locationPrecision: lat !== null ? 'venue' : row.district ? 'district' : row.state ? 'state' : 'none',
+    regionScope: scope ?? (district ? 'district' : state ? 'state' : 'national'),
+    locationPrecision: lat !== null ? 'venue' : district ? 'district' : state ? 'state' : 'none',
     sourcePublishedAt: published,
     normalized: {
-      title, highlight: text || title, tag: cfg.tag ?? row.allowed_tags?.[0] ?? null, lat, lng, event_start: start, event_end: end,
-      product_link: url, state: clean(r.state, 100) || row.state || null, country: 'India', hood_id: place,
+      title, highlight: text || title, tag: tagOf(r.tag) ?? cfg.tag ?? row.allowed_tags?.[0] ?? null, lat, lng, event_start: start, event_end: end,
+      product_link: url, state, country: 'India', hood_id: place,
+      ...(r.online === true ? { online_only: true } : {}), ...(problem ? { needs_review: true, review_reason: problem } : {}),
     },
   };
 }
@@ -160,7 +178,7 @@ export async function read(row) {
   const headers = {};
   if (row.etag) headers['If-None-Match'] = row.etag;
   if (row.last_modified) headers['If-Modified-Since'] = row.last_modified;
-  const res = await safeGet(row.feed_url, { hosts: row.allowed_hosts, headers });
+  const res = await safeGet(row.adapter === 'sheet' ? sheetCsvUrl(row.feed_url) : row.feed_url, { hosts: row.allowed_hosts, headers });
   if (res.status === 304) return Object.assign([], { cache: { etag: row.etag, lastModified: row.last_modified } });
   if (res.status !== 200) {
     const wait = res.headers['retry-after'];
@@ -169,9 +187,12 @@ export async function read(row) {
   }
   const type = res.headers['content-type'] ?? '';
   if (!TYPES.test(type)) throw new Error(`not a feed (content type ${type.split(';')[0] || 'missing'})`);
-  const records = row.adapter === 'rss' ? parseFeed(res.body) : parseJson(res.body, row.adapter_config ?? {});
-  const open = records.filter((r) => !/cancel/i.test(String(r.status ?? '')));
+  const records = row.adapter === 'rss' ? parseFeed(res.body) : row.adapter === 'sheet' ? parseSheet(res.body) : row.adapter === 'ics' ? parseIcs(res.body) : parseJson(res.body, row.adapter_config ?? {});
+  const off = (r) => /cancel/i.test(String(r.status ?? ''));
+  const open = records.filter((r) => !off(r));
   const items = open.map((r) => toItem(r, row));
+  // Said to be cancelled: hidden even when the feed does not list everything.
+  items.cancelledIds = records.filter(off).map((r) => String(toItem(r, row).externalId));
   // Only when the owner says the feed always lists everything may a missing item count as cancelled.
   if (row.adapter_config?.complete === true && items.length) items.presentIds = items.map((i) => String(i.externalId));
   return Object.assign(items, { cache: { etag: res.headers.etag, lastModified: res.headers['last-modified'] } });

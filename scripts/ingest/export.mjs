@@ -19,6 +19,7 @@ export function toImport(row) {
     category: n.tag,
     title: n.title,
     description: n.highlight,
+    ...(lat == null && ['district', 'state', 'national', 'international'].includes(row.region_scope) ? { scope: row.region_scope } : {}),
     location: n.hood_id ?? null,
     state: n.state ?? null,
     lat,

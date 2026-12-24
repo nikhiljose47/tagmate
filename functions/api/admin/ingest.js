@@ -23,17 +23,20 @@ const ADAPTERS = {
   technopark: 'ingest.yml',
   asap_kerala: 'ingest.yml',
   bic_bengaluru: 'ingest.yml',
+  openfootball: 'ingest.yml',
   cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };
 // Adapters that work for any registered feed (public.ingest_sources.adapter).
-const GENERIC = ['rss', 'json_feed'];
+const GENERIC = ['rss', 'json_feed', 'sheet', 'ics'];
 
 /** CORS only lets the page read the answer; the caller's admin session is what authorizes. */
 function cors(request, env, response) {
-  const allowed = ['https://admin.todbook.com', ...(env.ADMIN_ORIGIN ?? '').split(',')].map((o) =>
-    o.trim(),
-  );
+  const allowed = [
+    'https://admin.todbook.com',
+    'https://todbook-admin.pages.dev',
+    ...(env.ADMIN_ORIGIN ?? '').split(','),
+  ].map((o) => o.trim());
   const origin = request.headers.get('Origin');
   if (origin && allowed.includes(origin)) {
     response.headers.set('Access-Control-Allow-Origin', origin);

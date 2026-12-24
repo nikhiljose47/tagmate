@@ -239,3 +239,13 @@ All adapters share `contract.mjs` (`ingest()` now also writes the foundation col
 ## Post scope (24 December 2026)
 
 `tags.geo_scope`: `place` (needs a map pin), `district`, `state`, `national`, `international` (no pin). Only the publishing functions can set a wider scope. National posts appear in every state feed of their country, never on the map. Events, matches, shops and offers need a pin unless `online_only` is true. **Apply `20270104000000` before releasing the app:** the feed query reads the new column.
+
+## Control hub, partner sheets and calendars (24 December 2026)
+
+- **Release order:** back up, apply `20270105000000`, merge this repo, then deploy the admin page (`node deploy.mjs`).
+- **Adapter `sheet`:** a Google Sheet shared as "Anyone with the link: Viewer", or any https CSV. No Google account or key. First row = column names (admin: Copy sheet column names). Unknown columns, such as phone numbers, are never stored. Dates must be `2027-01-10 18:30`; `10/01/2027` is refused because it is ambiguous.
+- **Adapter `ics`:** public event calendars on the organizer's own site. Handles time zones, all-day, cancelled, daily and weekly events; a repeating event gives its next date only. Google Calendar forbids robots, so its addresses are refused.
+- **`adapter_config.place`** `{name, lat, lng}`: the owner-checked position of a partner that is always at one address, used only for rows without a place.
+- **Adapter `openfootball`:** Premier League fixtures of the next 4 days (CC0).
+- **Kerala government feeds:** district notices apply to the whole district and need no pin. An item that names one clear date can publish by itself once the owner chooses Auto publish; emergencies, closures and items with several dates always wait for a person.
+- **`admin_tasks`:** private reminders shown in the admin calendar. The calendar itself stores nothing: it reads posts, review items, runs, sources and tasks.

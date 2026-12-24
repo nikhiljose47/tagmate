@@ -4,13 +4,13 @@
 // title, summary, detail link). Copyright page: free reproduction in any format if accurate,
 // not misleading, source acknowledged; third-party material excluded.
 // Releases are Malayalam; text is copied verbatim (no translation). Category comes from deterministic
-// keyword rules (classify); anything unmatched or emergency-like stays 'notice'. EVERY release is
-// flagged needs_review: explicit eligibility/deadline/area cannot be verified deterministically, so
-// none is auto-published (File 03 policy: uncertain -> manual review).
+// keyword rules (classify); anything unmatched or emergency-like stays 'notice'. Emergency and civic
+// releases, and those naming more than one coming date, are flagged needs_review and never publish by
+// themselves (uncertain -> manual review). The rest are dated statewide news, word for word.
 import crypto from 'node:crypto';
 import { cleanText, safeHttpsUrl } from '../contract.mjs';
 import { decodeEntities, getText, istEndOfDay } from './common.mjs';
-import { classify as actionable, lastDate } from './kerala-districts.mjs';
+import { classify as actionable, datesIn } from './kerala-districts.mjs';
 
 export const SOURCE = 'kerala_iprd';
 export const ENV_FLAG = 'INGEST_KERALA_IPRD_ENABLED';
@@ -59,10 +59,12 @@ export function mapCard(c) {
   if (!url) return null;
   const published = new Date(`${c.date}T00:00:00+05:30`);
   // A closing date named in the text beats the default lifetime.
-  const last = lastDate(`${c.title} ${c.body}`, c.date);
+  const dates = datesIn(`${c.title} ${c.body}`, c.date);
+  const last = dates.at(-1);
   const expiresAt = (last && last > c.date && istEndOfDay(last)) || new Date(published.getTime() + (TTL_DAYS + 1) * 86400_000).toISOString();
   const title = cleanText(c.title, 200);
   const cls = classify(c.title, c.body);
+  const clear = ['benefit', 'other'].includes(cls.category) && dates.filter((d) => d > c.date).length <= 1;
   const highlight = [title, cleanText(c.body, 600), `Published ${c.date}`, ATTRIBUTION].filter(Boolean).join('\n');
   return {
     source: SOURCE,
@@ -80,8 +82,7 @@ export function mapCard(c) {
     normalized: {
       title, highlight, tag: cls.tag, category: cls.category, lat: null, lng: null, product_link: url, state: 'Kerala', country: 'India',
       hood_id: 'Kerala (statewide)', language: 'ml',
-      needs_review: true,
-      review_reason: cls.category === 'emergency' ? 'emergency_or_high_consequence' : 'eligibility_deadline_area_unverified',
+      ...(clear ? {} : { needs_review: true, review_reason: cls.category === 'emergency' ? 'emergency_or_high_consequence' : 'eligibility_deadline_area_unverified' }),
     },
   };
 }

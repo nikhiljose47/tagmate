@@ -1,8 +1,8 @@
 // Kerala I&PRD district notices: jobs, courses, benefit deadlines, fairs and road closures from the
 // 14 district pages of https://pressrelease.kerala.gov.in. Same portal, robots.txt (nothing
 // disallowed) and copyright policy (free reuse if accurate and acknowledged) as kerala-iprd.mjs.
-// Text stays in Malayalam, word for word. Only notices with a readable future date are kept, and
-// every one needs a person to check that the date found is the right one.
+// Text stays in Malayalam, word for word. Only notices with a readable future date are kept. Each applies to
+// its whole district. One that names several dates, or a road closure or fair, needs a person to check it.
 import { cleanText, safeHttpsUrl } from '../contract.mjs';
 import { decodeEntities, getText, istEndOfDay } from './common.mjs';
 
@@ -48,8 +48,8 @@ export function parseCards(html) {
   return out;
 }
 
-/** Latest calendar date named in the text that falls within 120 days after publication. */
-export function lastDate(text, published) {
+/** The different calendar dates named in the text, from publication to 120 days after it, in order. */
+export function datesIn(text, published) {
   const t = plain(text);
   const from = Date.parse(published);
   const found = [];
@@ -66,8 +66,9 @@ export function lastDate(text, published) {
     const days = /\d/.test(m[3]) ? m[3].split(',').map(Number) : [Object.entries(NUMBER_WORDS).find(([w]) => w.startsWith(m[3]))?.[1]];
     for (const d of days) if (d) add(d, MONTHS[m[2]], m[1] ? +m[1] : null);
   }
-  return found.length ? new Date(Math.max(...found)).toISOString().slice(0, 10) : null;
+  return [...new Set(found)].sort((a, b) => a - b).map((ms) => new Date(ms).toISOString().slice(0, 10));
 }
+export const lastDate = (text, published) => datesIn(text, published).at(-1) ?? null;
 
 const has = (t, words) => words.some((w) => t.includes(w));
 /** What a resident can act on; null for reports of past functions, tenders and official meetings. */
@@ -88,18 +89,20 @@ const wholeSentences = (s) => (/[.!?]$/.test(s) ? s : s.slice(0, Math.max(s.last
 
 export function mapCard(c, district, now = new Date()) {
   const tag = classify(c.title, c.body);
-  const last = tag && lastDate(`${c.title} ${c.body}`, c.date);
+  const dates = tag ? datesIn(`${c.title} ${c.body}`, c.date) : [];
+  const last = dates.at(-1);
   const expiresAt = last && istEndOfDay(last);
   if (!expiresAt || Date.parse(expiresAt) <= now.getTime()) return null;
+  const clear = dates.length === 1 && ['notice', 'job', 'learn'].includes(tag);
   return {
     source: SOURCE, externalId: c.id, sourceUrl: c.url, expiresAt, attribution: ATTRIBUTION, license: LICENSE,
-    permissionState: PERMISSION, regionScope: 'city', locationPrecision: 'city', sourcePublishedAt: `${c.date}T00:00:00.000Z`,
+    permissionState: PERMISSION, regionScope: 'district', locationPrecision: 'district', sourcePublishedAt: `${c.date}T00:00:00.000Z`,
     normalized: {
       title: cleanText(c.title, 200),
       highlight: [cleanText(wholeSentences(c.body), 1200), ATTRIBUTION].join('\n'),
       tag, lat: null, lng: null, product_link: c.url, state: 'Kerala', country: 'India',
-      hood_id: `Collectorate, ${district}, Kerala`, language: 'ml',
-      needs_review: true, review_reason: 'confirm_date_and_place',
+      hood_id: `${district}, Kerala`, language: 'ml',
+      ...(clear ? {} : { needs_review: true, review_reason: 'confirm_date_and_place' }),
     },
   };
 }

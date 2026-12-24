@@ -46,7 +46,9 @@ test('kerala districts: Malayalam dates roll into the new year; tenders and unda
   const card = { id: '1', url: 'https://pressrelease.kerala.gov.in/readpradesika/x', date: '2026-12-22', title: 'താത്കാലിക നിയമനം', body: 'അഭിമുഖം ജനുവരി 5 ന്.' };
   const item = districts.mapCard(card, 'Kollam', NOW);
   assert.equal(item.normalized.tag, 'job');
-  assert.equal(item.normalized.needs_review, true);
+  assert.equal(item.normalized.needs_review, undefined);
+  assert.equal(item.regionScope, 'district');
+  assert.equal(districts.mapCard({ ...card, body: 'അപേക്ഷ ജനുവരി 5 വരെ. അഭിമുഖം ജനുവരി 9 ന്.' }, 'Kollam', NOW).normalized.needs_review, true);
   assert.equal(districts.mapCard({ ...card, title: 'ടെൻഡർ ക്ഷണിച്ചു' }, 'Kollam', NOW), null);
   assert.equal(districts.mapCard({ ...card, body: 'ഉടൻ' }, 'Kollam', NOW), null);
 });

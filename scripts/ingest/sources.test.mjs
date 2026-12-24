@@ -72,12 +72,16 @@ test('kerala psc: parses table, statewide scope, expires end of last date IST', 
 const card = (day, month, title, body) => `<article class="card news-card-modern border-0"><span class="d-block h5 mb-0 fw-bold">${day}</span>
 <small class="d-block text-uppercase">${month}</small><small class="d-block text-muted">2026</small><h2 class="h5">${title}</h2>
 <p class="text-secondary small mb-3">${body}</p><a href="https://pressrelease.kerala.gov.in/samsthnathalalist/abc123">വായിക്കുക</a></article>`;
-test('kerala iprd: parses Malayalam dates, never guesses unknown months, flags everything for review', () => {
+test('kerala iprd: parses Malayalam dates, never guesses unknown months, flags what is unclear or serious', () => {
   const cards = iprd.parseCards(card(22, 'ഡിസംബർ', 'ബിഡ് ക്ഷണിച്ചു', 'വിവരങ്ങൾ') + card(5, 'തെറ്റ്', 'x', 'y'));
   assert.equal(cards.length, 1);
   const it = iprd.mapCard(cards[0]);
   assert.equal(cards[0].date, '2026-12-22');
-  assert.equal(it.normalized.needs_review, true);
+  assert.equal(it.normalized.needs_review, undefined);
+  const flag = (title, body) => iprd.mapCard({ ...cards[0], title, body }).normalized.needs_review;
+  assert.equal(flag('ചുഴലിക്കാറ്റ് മുന്നറിയിപ്പ്', ''), true);
+  assert.equal(flag('കുടിവെള്ള വിതരണം മുടങ്ങും', ''), true);
+  assert.equal(flag('അപേക്ഷ', 'ജനുവരി 5 വരെ, അഭിമുഖം ജനുവരി 9 ന്'), true);
   assert.equal(it.externalId.length, 32);
   assert.equal(it.permissionState, 'official_public');
 });

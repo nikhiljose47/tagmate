@@ -3,7 +3,7 @@
 //   node scripts/ingest/run.mjs <source|all> [--export candidates.json]   # dry run, saved for admin import
 //   node scripts/ingest/run.mjs <source> [--write] [--db path/to/events.db] [--run-id <uuid>]
 //   node scripts/ingest/run.mjs due --write --scheduled          # the scheduler tick
-// Sources: the adapters below, or any row of public.ingest_sources that uses the rss or json_feed adapter.
+// Sources: the adapters below, or any row of public.ingest_sources that uses the rss, json_feed, sheet or ics adapter.
 // Which sources may run, and when, is decided by public.ingest_sources: enabled, licensed, rights_state
 // 'enabled', not leased by another worker and, for a tick, scheduled and due with no global pause.
 // INGEST_<NAME>_ENABLED=false is an extra kill switch outside the database.
@@ -24,6 +24,7 @@ import * as asapKerala from './sources/asap-kerala.mjs';
 import * as keralaDistricts from './sources/kerala-districts.mjs';
 import * as bic from './sources/bic.mjs';
 import * as genericFeed from './sources/generic-feed.mjs';
+import * as openfootball from './sources/openfootball.mjs';
 import { toImport } from './export.mjs';
 
 const args = process.argv.slice(2);
@@ -48,10 +49,11 @@ const ADAPTERS = {
   [technopark.SOURCE]: { flag: technopark.ENV_FLAG, read: () => technopark.read() },
   [asapKerala.SOURCE]: { flag: asapKerala.ENV_FLAG, read: () => asapKerala.read() },
   [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
+  [openfootball.SOURCE]: { flag: openfootball.ENV_FLAG, read: () => openfootball.read() },
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
 
-const GENERIC = ['rss', 'json_feed'];
+const GENERIC = ['rss', 'json_feed', 'sheet', 'ics'];
 
 // Sources whose pages allow collection and that need no key or licence decision beyond facts plus a link.
 const DAILY = [keralaPsc, keralaIprd, keralaDistricts, technopark, asapKerala, bic].map((a) => a.SOURCE);
@@ -182,6 +184,8 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
     const changed = findChanged(items, stored);
     const { counts, rows, insertedIds } = await ingest(items, { env: process.env, dryRun: !write, runId });
     counts.duplicate += known;
+    // A feed that marks cancellations: everything stored is still on, except those.
+    if (items.cancelledIds?.length && !items.presentIds) items.presentIds = stored.map((r) => r.external_id).filter((id) => !items.cancelledIds.includes(id));
     if (write && items.presentIds && !counts.errors) {
       try {
         counts.withdrawn = await rest('rpc/ingest_mark_missing', { method: 'POST', body: { p_source: key, p_present: items.presentIds, p_run_id: runId } });

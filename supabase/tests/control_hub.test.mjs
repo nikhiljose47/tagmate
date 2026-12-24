@@ -1,0 +1,92 @@
+// Calendar tasks, partner status and the sheet, calendar and fixtures connectors (PGlite, all ingest migrations).
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const dir = new URL('../migrations/', import.meta.url);
+const sql = (start) => fs.readFileSync(new URL(fs.readdirSync(dir).find((f) => f.startsWith(start)), dir), 'utf8');
+const A = '00000000-0000-0000-0000-00000000000a';
+const U = '00000000-0000-0000-0000-00000000000b';
+const SYS = '00000000-0000-0000-0000-00000000000c';
+let db;
+async function as(uid, query, claims = {}) {
+  await db.query(`select set_config('request.uid', $1, false), set_config('request.jwt.claims', $2, false)`, [uid ?? '', JSON.stringify(claims)]);
+  await db.exec(`set role ${uid ? 'authenticated' : claims.role ?? 'anon'}`);
+  try { return (await db.query(query)).rows; } finally { await db.exec('reset role'); }
+}
+const admin = (q) => as(A, q, { app_metadata: { role: 'admin' } });
+const service = (q) => as(null, q, { role: 'service_role' });
+
+before(async () => {
+  db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+    create function auth.role() returns text language sql stable as $$ select auth.jwt()->>'role' $$;
+    grant usage on schema auth, public to anon, authenticated, service_role;
+    create function public.canonical_state(s text, c text) returns text language sql immutable as $$ select s $$;
+    create table public.users(uid text primary key);
+    create table public.tags(id uuid primary key default gen_random_uuid(), user_id text not null, username text not null,
+      highlight text not null, title text, tag text not null, lat double precision, lng double precision,
+      expires_in integer not null, created_at timestamptz not null, images text[] not null, event_start timestamptz, event_end timestamptz,
+      product_link text, post_type text, template_data jsonb, publish_status text not null default 'published',
+      published_at timestamptz, state text, country text, hood_id text);
+    insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
+  for (const m of ['20261220000000', '20261220010000', '20261220020000', '20261221', '20261222', '20261223', '20261226', '20261227', '20261228', '20261229', '20270101', '20270102', '20270103']) await db.exec(sql(m));
+  await db.exec(`insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook')`);
+  for (const m of ['20270104', '20270105', '20270105']) await db.exec(sql(m)); // re-running is harmless
+});
+
+test('tasks: admins only', async () => {
+  await admin(`insert into admin_tasks (title, due_at) values ('Call the turf', now())`);
+  assert.equal((await admin('select * from admin_tasks')).length, 1);
+  assert.equal((await as(U, 'select * from admin_tasks')).length, 0);
+  await assert.rejects(as(U, `insert into admin_tasks (title, due_at) values ('x', now())`), /row-level security/);
+  await assert.rejects(as(null, 'select * from admin_tasks'), /permission denied/);
+});
+
+test('new candidates are off with no rights recorded', async () => {
+  const rows = (await db.query(`select enabled, licensed, schedule_enabled, approval_mode, rights_state from ingest_sources where key in ('openfootball', 'telangana_gov', 'mandi_prices', 'fca_prices', 'myscheme', 'enam', 'delhi_transit', 'eraktkosh')`)).rows;
+  assert.equal(rows.length, 8);
+  for (const r of rows) assert.ok(!r.enabled && !r.licensed && !r.schedule_enabled && r.approval_mode === 'manual' && /^pending/.test(r.rights_state));
+});
+
+async function item(source, id, n, cols = {}) {
+  const c = { url: 'https://turf.example/', scope: null, precision: 'venue', ...cols };
+  return (await db.query(`insert into ingested_items (source, external_id, source_url, normalized, expires_at, permission_state, license, region_scope, location_precision)
+    values ($1, $2, $3, $4::jsonb, now() + interval '9 days', 'source_licence', 'x', $5, $6) returning id`, [source, id, c.url, JSON.stringify({ tag: 'game', lat: 10, lng: 76, ...n }), c.scope, c.precision])).rows[0].id;
+}
+const start = (days) => new Date(Date.now() + days * 864e5).toISOString();
+
+test('a partner sheet: allowed, collected once, then publishes by itself; same page is fine, same match is not', async () => {
+  await admin(`insert into ingest_sources (key, name, kind, homepage, feed_url, adapter, source_type, allowed_tags, partner_status)
+    values ('turf', 'Turf', 'automatic', 'https://turf.example/', 'https://docs.google.com/spreadsheets/d/x', 'sheet', 'sheet', '{game}', 'approved')`);
+  await assert.rejects(admin(`select set_ingest_source_mode('turf', 'auto_collect')`), /rights first/);
+  await admin(`select set_ingest_source_rights('turf', true, 'Owner agreed in writing', 'Written permission')`);
+  await assert.rejects(admin(`select set_ingest_source_mode('turf', 'auto_publish')`), /at least once/);
+  await admin(`select set_ingest_source_mode('turf', 'auto_collect')`);
+  const [run] = await service(`select * from ingest_claim_source('turf')`);
+  await service(`select ingest_release_source('turf', '${run.lease_token}', true)`);
+  await admin(`select set_ingest_source_mode('turf', 'auto_publish')`);
+  await admin('select set_ingest_auto_approve(true)');
+  const auto = async (id) => (await service(`select auto_publish_ingested_item('${id}') t`))[0].t;
+  assert.ok(await auto(await item('turf', '1', { title: 'Sunday 5s', event_start: start(2) })));
+  assert.ok(await auto(await item('turf', '2', { title: 'Sunday 5s', event_start: start(3) })), 'next date of the same match');
+  assert.ok(await auto(await item('turf', '3', { title: 'Cup final', event_start: start(2) })), 'another match on the same page');
+  const same = await item('turf', '4', { title: 'Sunday 5s', event_start: (await db.query(`select normalized->>'event_start' s from ingested_items where external_id = '1' and source = 'turf'`)).rows[0].s });
+  assert.equal(await auto(same), null);
+  assert.equal(await auto(await item('turf', '5', { title: 'Unclear', event_start: start(4), needs_review: true, review_reason: 'unreadable date' })), null);
+  await admin(`select set_ingest_pause(true)`);
+  assert.equal(await auto(await item('turf', '6', { title: 'While paused', event_start: start(5) })), null);
+  await admin(`select set_ingest_pause(false)`);
+});
+
+test('fixtures publish without a pin, for every state', async () => {
+  await admin(`select set_ingest_source_rights('openfootball', true, 'CC0 licence in the repository', 'CC0 1.0')`);
+  const id = await item('openfootball', 'a', { title: 'Premier League: A v B', event_start: start(1), lat: null, lng: null, online_only: true }, { scope: 'international', precision: 'none', url: 'https://github.com/openfootball/football.json' });
+  const [{ t }] = await admin(`select approve_ingested_item('${id}') t`);
+  assert.equal((await db.query(`select geo_scope from tags where id = '${t}'`)).rows[0].geo_scope, 'international');
+});
