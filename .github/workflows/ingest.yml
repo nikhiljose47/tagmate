@@ -1,8 +1,10 @@
 name: ingest
 
-# Content ingestion → public.ingested_items (pending review only).
-# Manual trigger only. Enable the daily schedule ONLY after owner approval
-# (migration applied, ODbL accepted, secrets set).
+# Content ingestion → public.ingested_items. One tick every two hours reads the sources that are due;
+# which ones, how often and whether they publish is set per source in the admin app
+# (public.ingest_sources). Not for emergency alerts: GitHub may start a tick late or skip it.
+# The schedule is inert unless vars.INGEST_SCHEDULE_ENABLED == 'true' and vars.INGEST_SCHEDULE_MODE == 'write'.
+# About 12 ticks x 30 days x 1-3 minutes = 360-1080 minutes a month.
 on:
   workflow_dispatch:
     inputs:
@@ -12,27 +14,15 @@ on:
         type: choice
         options: [dry-run, write]
       source:
-        description: 'source adapter'
-        default: blr_today
-        type: choice
-        options:
-          [
-            blr_today,
-            techsnap,
-            kerala_psc,
-            kerala_iprd,
-            kerala_districts,
-            technopark,
-            asap_kerala,
-            bic_bengaluru,
-            cuelinks,
-          ]
+        description: 'source key, as in the admin app'
+        default: kerala_iprd
+        type: string
       run_id:
         description: 'ingest_runs id (set by the admin Fetch button)'
         required: false
         default: ''
   schedule:
-    - cron: '30 0 * * *' # 06:00 IST daily; inert unless vars.INGEST_SCHEDULE_ENABLED == 'true'
+    - cron: '17 */2 * * *' # 05:47, 07:47, 09:47 ... IST
 
 concurrency:
   group: ingest-${{ inputs.source || 'scheduled' }}
@@ -46,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Scheduled runs are OFF by default; manual dispatch always allowed.
-    if: github.event_name == 'workflow_dispatch' || vars.INGEST_SCHEDULE_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch' || (vars.INGEST_SCHEDULE_ENABLED == 'true' && vars.INGEST_SCHEDULE_MODE == 'write')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,18 +58,17 @@ jobs:
           INGEST_BIC_BENGALURU_ENABLED: ${{ vars.INGEST_BIC_BENGALURU_ENABLED }}
           RUN_ID: ${{ inputs.run_id }}
           SOURCE: ${{ inputs.source }}
+          TICK_CRON: ${{ github.event.schedule }}
           # Writes only ever run from the default branch; a review branch can dry-run.
           ON_DEFAULT: ${{ github.ref_name == github.event.repository.default_branch }}
           WRITE: ${{ (inputs.mode == 'write' || (github.event_name == 'schedule' && vars.INGEST_SCHEDULE_MODE == 'write')) && '--write' || '' }}
         run: |
-          # Schedule (06:00 IST, only when vars.INGEST_SCHEDULE_ENABLED=true) runs 'all': each source is
-          # isolated; sources that are flag-off, unlicensed, paused or credential-less are skipped, not fatal.
-          # Manual dispatch runs the chosen source (explicit: a blocked source is reported as failed).
+          # A tick claims due sources one by one; a manual dispatch runs the named source.
           if [ -n "$WRITE" ] && [ "$ON_DEFAULT" != "true" ]; then
             echo "::error::write mode is only allowed on the default branch"; exit 1
           fi
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            node scripts/ingest/run.mjs all $WRITE --scheduled
+            node scripts/ingest/run.mjs due $WRITE --scheduled
           else
-            node scripts/ingest/run.mjs "${SOURCE:-blr_today}" $WRITE ${RUN_ID:+--run-id "$RUN_ID"}
+            node scripts/ingest/run.mjs "$SOURCE" $WRITE ${RUN_ID:+--run-id "$RUN_ID"}
           fi

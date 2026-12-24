@@ -69,13 +69,22 @@ export function validateItem(item, now = new Date()) {
   return errors;
 }
 
+// Requests to content providers in the current source's run, and the most it may make.
+const requests = { made: 0, max: Infinity };
+export function startRequestCount(max = Infinity) { requests.made = 0; requests.max = max; }
+export const requestsMade = () => requests.made;
+export function countRequest() {
+  if (requests.made >= requests.max) throw Object.assign(new Error(`request limit reached (${requests.max})`), { stop: true });
+  requests.made++;
+}
+
 /** Bounded-retry fetch with timeout. Stops at once when the provider says to slow down (429). */
 export async function fetchWithRetry(url, init = {}, { retries = 3, timeoutMs = 30000 } = {}) {
   let lastError;
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
-      if (res.status === 429) throw Object.assign(new Error('HTTP 429 (rate limited, stopped)'), { stop: true });
+      if (res.status === 429) throw Object.assign(new Error('HTTP 429 (rate limited, stopped)'), { stop: true, retryAfter: Number(res.headers?.get('retry-after')) || undefined });
       if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
       return res;
     } catch (e) {

@@ -1,18 +1,19 @@
 // Ingestion runner. Dry-run by default; pass --write to insert pending items.
 //   npm run ingest:daily                                       # permitted sources -> ../todbook-private/daily/<date>.json
 //   node scripts/ingest/run.mjs <source|all> [--export candidates.json]   # dry run, saved for admin import
-//   node scripts/ingest/run.mjs <source|all> [--write] [--scheduled] [--db path/to/events.db] [--run-id <uuid>]
-// Sources: blr_today, techsnap, kerala_psc, kerala_iprd, kerala_districts, technopark, asap_kerala, bic_bengaluru, cuelinks.
-// Each source has its own kill-switch env flag (INGEST_<NAME>_ENABLED=true) so a blocked or
-// unauthorized source never affects the others. Write mode also requires the source to be
-// enabled AND licensed (and rights_state 'enabled') in public.ingest_sources.
+//   node scripts/ingest/run.mjs <source> [--write] [--db path/to/events.db] [--run-id <uuid>]
+//   node scripts/ingest/run.mjs due --write --scheduled          # the scheduler tick
+// Sources: the adapters below, or any row of public.ingest_sources that uses the rss or json_feed adapter.
+// Which sources may run, and when, is decided by public.ingest_sources: enabled, licensed, rights_state
+// 'enabled', not leased by another worker and, for a tick, scheduled and due with no global pause.
+// INGEST_<NAME>_ENABLED=false is an extra kill switch outside the database.
 // Env (write mode): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Cuelinks also CUELINKS_API_KEY.
 // Overlap protection: the GitHub Actions `concurrency` group plus the
 // UNIQUE(source, external_id) insert make reruns/overlaps idempotent.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fetchWithRetry, findChanged, ingest } from './contract.mjs';
+import { fetchWithRetry, findChanged, ingest, requestsMade, startRequestCount, validateItem } from './contract.mjs';
 import * as blrToday from './sources/blr-today.mjs';
 import * as techsnap from './sources/techsnap.mjs';
 import * as keralaPsc from './sources/kerala-psc.mjs';
@@ -22,6 +23,7 @@ import * as technopark from './sources/technopark.mjs';
 import * as asapKerala from './sources/asap-kerala.mjs';
 import * as keralaDistricts from './sources/kerala-districts.mjs';
 import * as bic from './sources/bic.mjs';
+import * as genericFeed from './sources/generic-feed.mjs';
 import { toImport } from './export.mjs';
 
 const args = process.argv.slice(2);
@@ -48,6 +50,8 @@ const ADAPTERS = {
   [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
+
+const GENERIC = ['rss', 'json_feed'];
 
 // Sources whose pages allow collection and that need no key or licence decision beyond facts plus a link.
 const DAILY = [keralaPsc, keralaIprd, keralaDistricts, technopark, asapKerala, bic].map((a) => a.SOURCE);
@@ -80,11 +84,34 @@ async function finishRun(id, patch) {
   catch (e) { console.error('run report failed:', e.message); }
 }
 
-/** Write mode: the register must show the source enabled, licensed and rights-confirmed (paused stops retrieval). */
-async function registerRow(key) {
-  const [row] = await rest(`ingest_sources?key=eq.${key}&select=enabled,licensed,rights_state,approval_mode`);
-  const ready = !!row && row.enabled && row.licensed && (!row.rights_state || row.rights_state === 'enabled');
-  return { row, ready };
+const rpc = async (name, body = {}) => {
+  const res = await fetchWithRetry(`${process.env.SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers: restHeaders(), body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${name} HTTP ${res.status}`);
+  const text = await res.text(); // void functions answer 204 with no body
+  return text ? JSON.parse(text) : null;
+};
+
+/** Takes the named source, or the longest overdue one. Null when none may run now. */
+const claim = async (key = null) => (await rpc('ingest_claim_source', { p_key: key }))[0] ?? null;
+
+async function release(row, ok, { error = null, retryAfter = null, cache = {} } = {}) {
+  try {
+    await rpc('ingest_release_source', { p_key: row.key, p_token: row.lease_token, p_ok: ok, p_error: error?.slice(0, 400) ?? null,
+      p_retry_seconds: retryAfter, p_etag: cache.etag ?? null, p_last_modified: cache.lastModified ?? null });
+  } catch (e) { console.error('release failed (the lease will expire):', e.message); }
+}
+
+/** Items the source changed: the database decides whether to update, flag or ignore each one. */
+async function applyChanges(key, items, changed, runId, counts) {
+  const byId = new Map(items.map((i) => [String(i.externalId), i]));
+  for (const id of changed) {
+    const it = byId.get(id);
+    if (validateItem(it).length) continue;
+    try {
+      const did = await rpc('ingest_apply_source_change', { p_source: key, p_external_id: id, p_normalized: it.normalized, p_expires_at: it.expiresAt ?? null, p_run_id: runId });
+      if (did === 'updated') counts.updated++; else if (did === 'flagged') counts.flagged++;
+    } catch (e) { console.error('update failed:', e.message); }
+  }
 }
 
 async function downloadDb() {
@@ -115,29 +142,28 @@ async function autoPublish(ids, runId, counts) {
   }
 }
 
-/** One source, fully isolated. Returns { source, status, counts?, error?, skipped? }. */
-async function runSource(key, { explicit }) {
-  const adapter = ADAPTERS[key];
-  if (!adapter) throw new Error(`unknown source: ${key ?? '(none)'} (known: ${Object.keys(ADAPTERS).join(', ')})`);
-  let runId = null;
+const withTimeout = (promise, minutes) => {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`stopped after ${minutes} minutes`)), minutes * 60_000); })])
+    .finally(() => clearTimeout(timer));
+};
+
+/** One source, fully isolated. `row` is its claimed register row (write mode). Returns { source, status, counts?, error? }. */
+async function runSource(key, { row = null, queuedId = null } = {}) {
+  let runId = queuedId;
   try {
-    let reg = null;
-    if (write) {
-      if (process.env[adapter.flag] !== 'true') {
-        if (explicit) throw new Error(`${key} disabled (${adapter.flag})`);
-        return { source: key, status: 'skipped', reason: 'flag off' };
-      }
-      for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) if (!process.env[k]) throw new Error(`missing env ${k}`);
-      reg = await registerRow(key);
-      if (!reg.ready) {
-        if (explicit) throw new Error(`${key} is not enabled+licensed+rights-confirmed in ingest_sources`);
-        return { source: key, status: 'skipped', reason: 'not enabled/licensed/rights-confirmed' };
-      }
-      runId = await startRun(key, explicit ? argRunId : null);
-    }
-    const items = await adapter.read();
+    const name = row?.adapter ?? key;
+    const adapter = GENERIC.includes(name) ? { read: () => genericFeed.read(row) } : ADAPTERS[name];
+    if (!adapter) throw new Error(`no adapter for ${key}`);
+    if (write && process.env[adapter.flag] === 'false') throw new Error(`${key} disabled (${adapter.flag}=false)`);
+    if (write) runId = await startRun(key, queuedId);
+    startRequestCount(row?.max_requests);
+    const items = await withTimeout(adapter.read(), row?.max_run_minutes ?? 10);
+    if (row && items.length > row.max_items) items.length = row.max_items;
+    const leaseOk = () => rpc('ingest_lease_ok', { p_key: key, p_token: row.lease_token, p_scheduled: trigger === 'scheduled' });
     const stored = write ? await existingItems(key) : [];
     if (write && adapter.enrich) await adapter.enrich(items, { existingIds: new Set(stored.map((r) => r.external_id)), log: console.error });
+    if (write && !(await leaseOk())) throw new Error('paused, blocked or changed while running; nothing was saved');
     const changed = findChanged(items, stored);
     const { counts, rows, insertedIds } = await ingest(items, { env: process.env, dryRun: !write, runId });
     if (write && items.presentIds && !counts.errors) {
@@ -145,32 +171,60 @@ async function runSource(key, { explicit }) {
         counts.withdrawn = await rest('rpc/ingest_mark_missing', { method: 'POST', body: { p_source: key, p_present: items.presentIds, p_run_id: runId } });
       } catch (e) { console.error('cancellation check failed:', e.message); }
     }
-    Object.assign(counts, { new: counts.inserted, blocked: counts.rejected, pending: 0, auto_published: 0, manual_published: 0, failed: counts.errors, source_changed: changed.length });
-    if (changed.length) console.log(`changed at source, please re-check in admin: ${changed.slice(0, 20).join(' ')}`);
-    if (write && reg.row.approval_mode === 'auto') await autoPublish(insertedIds, runId, counts);
+    Object.assign(counts, { new: counts.inserted, blocked: counts.rejected, pending: 0, auto_published: 0, manual_published: 0, failed: counts.errors, source_changed: changed.length, updated: 0, flagged: 0, requests: requestsMade() });
+    if (write) await applyChanges(key, items, changed, runId, counts);
+    if (write && row.approval_mode === 'auto') await autoPublish(insertedIds, runId, counts);
     else counts.pending = counts.inserted;
     if (exportTo) exported.push(...rows.map(toImport));
     else if (!write) for (const r of rows.slice(0, 3)) console.log(JSON.stringify(r.normalized).slice(0, 300));
     console.log(JSON.stringify({ source: key, mode: write ? 'write' : 'dry-run', ...counts }));
     await finishRun(runId, { status: counts.failed ? 'failed' : 'succeeded', counts });
+    if (row) await release(row, !counts.failed, counts.failed ? { error: `${counts.failed} item(s) could not be saved` } : { cache: items.cache });
     return { source: key, status: counts.failed ? 'failed' : 'succeeded', counts };
   } catch (e) {
     console.error(`ingest failed (${key}):`, e.message);
     await finishRun(runId, { status: 'failed', error: String(e.message).slice(0, 500) });
+    if (row) await release(row, false, { error: e.message, retryAfter: e.retryAfter });
     return { source: key, status: 'failed', error: e.message };
   }
 }
 
+/** Scheduler tick: due sources one after another, until none is left or the time is used up. */
+async function runDue() {
+  await rpc('ingest_record_tick', { p_cron: process.env.TICK_CRON || null });
+  const stopAt = Date.now() + 10 * 60_000; // the job is stopped at 20 minutes; the longest source takes 10
+  const results = [];
+  while (Date.now() < stopAt && results.length < 60) {
+    const row = await claim();
+    if (!row) break;
+    results.push(await runSource(row.key, { row }));
+  }
+  return results;
+}
+
 async function main() {
-  if (source === 'all' || source === 'daily') {
-    // Scheduled path: every source independently; one failing/blocked source never stops the rest.
-    const results = [];
-    for (const key of source === 'daily' ? DAILY : Object.keys(ADAPTERS)) results.push(await runSource(key, { explicit: false }));
+  if (write) for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) if (!process.env[k]) throw new Error(`missing env ${k}`);
+  if (source === 'due' && !write) throw new Error('due needs --write; use "all" or a source name for a dry run');
+  if (source === 'all' && write) throw new Error('all is a dry run; use "due --write"');
+  if (source === 'all' || source === 'daily' || source === 'due') {
+    // One failing source never stops the rest.
+    const results = source === 'due' ? await runDue() : [];
+    if (source !== 'due') for (const key of source === 'daily' ? DAILY : Object.keys(ADAPTERS)) results.push(await runSource(key));
     console.log(JSON.stringify(results.map((r) => ({ source: r.source, status: r.status, reason: r.reason, error: r.error }))));
     if (results.some((r) => r.status === 'failed')) process.exitCode = 1;
     return;
   }
-  const r = await runSource(source, { explicit: true });
+  if (!/^[a-z0-9_-]{2,40}$/.test(source ?? '')) throw new Error('name a source');
+  let row = null;
+  if (write) {
+    row = await claim(source);
+    if (!row) {
+      const error = `${source} cannot run: it is already running, or it is not enabled, allowed and connected to an adapter`;
+      await finishRun(argRunId, { status: 'failed', error });
+      throw new Error(error);
+    }
+  } else if (!ADAPTERS[source]) throw new Error(`unknown source: ${source} (known: ${Object.keys(ADAPTERS).join(', ')})`);
+  const r = await runSource(source, { row, queuedId: argRunId });
   if (r.status === 'failed') process.exitCode = 1;
 }
 

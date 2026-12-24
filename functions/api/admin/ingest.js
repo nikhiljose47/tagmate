@@ -26,6 +26,8 @@ const ADAPTERS = {
   cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };
+// Adapters that work for any registered feed (public.ingest_sources.adapter).
+const GENERIC = ['rss', 'json_feed'];
 
 function cors(env, response) {
   if (env.ADMIN_ORIGIN) {
@@ -76,14 +78,18 @@ export async function onRequestPost({ request, env }) {
   if (!uid) return reply({ error: 'Admin sign-in required.' }, 403);
 
   const source = (await readJson(request))?.source;
-  const workflow = ADAPTERS[source];
-  if (!workflow) return reply({ error: 'No automatic adapter for this source.' }, 400);
+  if (typeof source !== 'string' || !/^[a-z0-9_-]{2,40}$/.test(source)) {
+    return reply({ error: 'Unknown source.' }, 400);
+  }
+  const known = Object.hasOwn(ADAPTERS, source) ? ADAPTERS[source] : null;
 
   const srcRes = await serviceRoleRest(
     env,
-    `ingest_sources?key=eq.${source}&select=enabled,licensed`,
+    `ingest_sources?key=eq.${source}&select=enabled,licensed${known ? '' : ',adapter'}`,
   );
   const [src] = srcRes.ok ? await srcRes.json() : [];
+  const workflow = known ?? (GENERIC.includes(src?.adapter) ? 'ingest.yml' : null);
+  if (!workflow) return reply({ error: 'No automatic adapter for this source.' }, 400);
   if (!src?.enabled || !src?.licensed) {
     return reply(
       { error: 'Source is disabled or its licensing is not confirmed (see Sources).' },

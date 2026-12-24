@@ -1,5 +1,5 @@
 // Shared helpers for official/licensed feed adapters (IST handling, bounded fetch).
-import { fetchWithRetry } from '../contract.mjs';
+import { countRequest, fetchWithRetry } from '../contract.mjs';
 import { assertRobotsAllowed } from '../robots.mjs';
 
 export const UA = 'TodbookIngest/1.0 (+https://todbook.com; content aggregation, respects robots and terms)';
@@ -25,6 +25,7 @@ export function istDateOf(iso) {
 
 export async function getText(url, { headers = {}, timeoutMs = 30000, maxBytes = 5_000_000 } = {}) {
   await assertRobotsAllowed(url);
+  countRequest();
   const res = await fetchWithRetry(url, { headers: { 'User-Agent': UA, ...headers }, redirect: 'follow' }, { timeoutMs });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
