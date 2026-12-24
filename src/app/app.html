@@ -48,7 +48,34 @@
     <i class="bi bi-x-lg" aria-hidden="true"></i>
   </button>
 </aside>
-} @if (session.needsLocationPrompt()) {
+} @else if (appUpdate.newVersionReady()) {
+<aside class="app-update" [class.with-nav]="showNav()" role="status" aria-label="New version">
+  <span class="app-update-icon" aria-hidden="true">
+    <i class="bi bi-arrow-clockwise"></i>
+  </span>
+  <span class="app-update-copy">
+    <strong>New version available</strong>
+    <span>Refresh when you're ready.</span>
+  </span>
+  <button
+    type="button"
+    class="app-update-action"
+    [disabled]="appUpdate.reloading()"
+    (click)="appUpdate.reload()"
+  >
+    {{ appUpdate.reloading() ? 'Refreshing...' : 'Refresh' }}
+  </button>
+  <button
+    type="button"
+    class="app-update-dismiss"
+    aria-label="Dismiss notice"
+    (click)="appUpdate.dismiss()"
+  >
+    <i class="bi bi-x-lg" aria-hidden="true"></i>
+  </button>
+</aside>
+} @if ( session.needsLocationPrompt() && !appUpdate.updateReady() && !appUpdate.newVersionReady() )
+{
 <aside
   class="hood-prompt"
   [class.with-nav]="showNav()"

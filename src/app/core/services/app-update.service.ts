@@ -4,19 +4,26 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter, timer } from 'rxjs';
 
-const FIRST_UPDATE_CHECK_MS = 60_000;
+const FIRST_UPDATE_CHECK_MS = 3_000;
 const UPDATE_CHECK_INTERVAL_MS = 10 * 60_000;
 /** Away at least this long, the user is starting afresh: safe to switch to a new version. */
 const IDLE_RELOAD_MS = 30 * 60_000;
+/** Just opened and still untouched: switching to the new version interrupts nothing. */
+const LAUNCH_RELOAD_MS = 60_000;
+const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'] as const;
 
 @Injectable({ providedIn: 'root' })
 export class AppUpdateService {
   /** True only when the SW enters an unrecoverable state — triggers a manual-reload banner. */
   readonly updateReady = signal(false);
+  /** True when a new version is downloaded and the user is mid-visit — offers a refresh. */
+  readonly newVersionReady = signal(false);
   readonly reloading = signal(false);
 
   private pendingUpdate = false;
   private hiddenAt = Infinity;
+  private touched = false;
+  private readonly startedAt = Date.now();
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
@@ -26,9 +33,22 @@ export class AppUpdateService {
   constructor() {
     if (!isPlatformBrowser(this.platformId) || !this.swUpdate?.isEnabled) return;
 
-    // VERSION_READY: new version fully downloaded. Never reload under the user: the service
-    // worker keeps serving this tab its own version, and the next launch or refresh gets the
-    // new one. Only a tab coming back from a long absence is reloaded (see onVisibility).
+    const markTouched = () => {
+      this.touched = true;
+      stopWatching();
+    };
+    const stopWatching = () =>
+      INTERACTION_EVENTS.forEach((name) =>
+        this.document.removeEventListener(name, markTouched, true),
+      );
+    INTERACTION_EVENTS.forEach((name) =>
+      this.document.addEventListener(name, markTouched, { capture: true, passive: true }),
+    );
+    this.destroyRef.onDestroy(stopWatching);
+
+    // VERSION_READY: new version fully downloaded. A page that was just opened and not touched
+    // yet switches by itself; anyone already using the app is asked, never reloaded under them.
+    // A tab coming back from a long absence is also reloaded (see onVisibility).
     this.swUpdate.versionUpdates
       .pipe(
         filter((event): event is VersionReadyEvent => event.type === 'VERSION_READY'),
@@ -36,13 +56,18 @@ export class AppUpdateService {
       )
       .subscribe((event) => {
         console.info(
-          '[AppUpdate] VERSION_READY — applied on next launch.',
+          '[AppUpdate] VERSION_READY',
           'current:',
           event.currentVersion.hash,
           'latest:',
           event.latestVersion.hash,
         );
         this.pendingUpdate = true;
+        if (!this.touched && Date.now() - this.startedAt < LAUNCH_RELOAD_MS) {
+          this.hardReload();
+          return;
+        }
+        this.newVersionReady.set(true);
       });
 
     // Unrecoverable SW state — cannot silently reload, show a banner instead so
@@ -73,12 +98,13 @@ export class AppUpdateService {
     );
   }
 
-  /** Called from the unrecoverable-state banner. */
+  /** Called from either notice. */
   dismiss(): void {
     this.updateReady.set(false);
+    this.newVersionReady.set(false);
   }
 
-  /** Called from the unrecoverable-state banner. */
+  /** Called from either notice. */
   reload(): void {
     this.reloading.set(true);
     this.hardReload();

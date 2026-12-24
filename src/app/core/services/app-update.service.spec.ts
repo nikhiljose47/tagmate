@@ -27,19 +27,47 @@ describe('AppUpdateService', () => {
     });
   });
 
-  it('applies a downloaded version only after a long absence', () => {
+  const ready: VersionEvent = {
+    type: 'VERSION_READY',
+    currentVersion: { hash: 'old' },
+    latestVersion: { hash: 'new' },
+  };
+
+  it('switches by itself when just opened and untouched', () => {
+    const service = TestBed.inject(AppUpdateService);
+    const reloadSpy = spyOn(service as unknown as { hardReload: () => void }, 'hardReload');
+
+    versionUpdates.next(ready);
+
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(service.newVersionReady()).toBeFalse();
+  });
+
+  it('asks instead of reloading an untouched page that has been open a while', () => {
+    const service = TestBed.inject(AppUpdateService);
+    const reloadSpy = spyOn(service as unknown as { hardReload: () => void }, 'hardReload');
+    const later = Date.now() + 61_000;
+    spyOn(Date, 'now').and.returnValue(later);
+
+    versionUpdates.next(ready);
+
+    expect(reloadSpy).not.toHaveBeenCalled();
+    expect(service.newVersionReady()).toBeTrue();
+    service.dismiss();
+    expect(service.newVersionReady()).toBeFalse();
+  });
+
+  it('asks before refreshing once the page has been used, and after a long absence reloads', () => {
     const service = TestBed.inject(AppUpdateService);
     const reloadSpy = spyOn(
       service as unknown as { hardReload: () => void },
       'hardReload',
     ).and.stub();
 
-    versionUpdates.next({
-      type: 'VERSION_READY',
-      currentVersion: { hash: 'old' },
-      latestVersion: { hash: 'new' },
-    });
+    document.dispatchEvent(new Event('pointerdown'));
+    versionUpdates.next(ready);
 
+    expect(service.newVersionReady()).toBeTrue();
     expect(reloadSpy).not.toHaveBeenCalled();
 
     const visibility = spyOnProperty(document, 'visibilityState');
