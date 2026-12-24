@@ -99,6 +99,12 @@ Write facts in your own words and link to the page. Do not copy descriptions, ph
 | MahaSamvad, Hyderabad Metro | Feed is connected and works; ask for permission first |
 | Pune Metro, Chennai Metro, Chennai, GHMC and Kolkata corporations, TN DIPR, Invest Telangana, the Pune, Mumbai, Chennai and Hyderabad districts | By hand, after permission |
 
+## Gujarat, Madhya Pradesh, Odisha, Rajasthan (needs migration `20270108000000`)
+| Source | How it works |
+|---|---|
+| SACHET warnings and news leads | As for Assam and Noida |
+| All others: state information departments, Ahmedabad, Bhopal and Indore districts, Gujarat and Jaipur Metro, Bhubaneswar corporation, Ama Bus, Odisha relief commissioner, Rajasthan Tourism | By hand, after permission. None offers a working feed |
+
 Any other state's SACHET feed: **+ Source**, adapter "SACHET state warnings", address `https://sachet.ndma.gov.in/cap_public_website/rss/rss_<state>.xml`. To keep only some districts, put `{"districts": ["144"]}` (LGD codes) in the settings.
 
 ## Blocked sources: do not collect
@@ -111,6 +117,9 @@ Any other state's SACHET feed: **+ Source**, adapter "SACHET state warnings", ad
 | Kerala Tourism festival calendar | `https://www.keralatourism.org/` (calendar pages) | `robots.txt` | written permission |
 | NIC district sites, such as Bengaluru Urban and Kozhikode | district websites | reuse needs permission | email to the district office |
 | KEA jobs | `https://cetonline.karnataka.gov.in/kea/` | dates could not be read on the official page | a person reads them there |
+| Rajasthan DIPR | `https://dipr.rajasthan.gov.in/` | refuses our reader | a feed or daily email from them |
+| Bhubaneswar Municipal Corporation | `https://www.bmc.gov.in/` | `robots.txt` refuses all automated reading | written permission |
+| capitalregiontransport.in | the old Ama Bus address | now carries betting app spam | never use it |
 | BIEC, IMTEX, Goethe-Institut, KSOU, IIMB, STPI | their event or notice pages | refuse automated reading | permission |
 
 ## Commands

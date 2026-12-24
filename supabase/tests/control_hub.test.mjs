@@ -37,12 +37,12 @@ before(async () => {
     insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
   for (const m of ['20261220000000', '20261220010000', '20261220020000', '20261221', '20261222', '20261223', '20261226', '20261227', '20261228', '20261229', '20270101', '20270102', '20270103']) await db.exec(sql(m));
   await db.exec(`insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook')`);
-  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107']) await db.exec(sql(m)); // re-running is harmless
+  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107', '20270108', '20270108']) await db.exec(sql(m)); // re-running is harmless
 });
 
 test('tasks: admins only', async () => {
   await admin(`insert into admin_tasks (title, due_at) values ('Call the turf', now())`);
-  assert.equal((await admin('select * from admin_tasks')).length, 1);
+  assert.equal((await admin(`select * from admin_tasks where title = 'Call the turf'`)).length, 1);
   assert.equal((await as(U, 'select * from admin_tasks')).length, 0);
   await assert.rejects(as(U, `insert into admin_tasks (title, due_at) values ('x', now())`), /row-level security/);
   await assert.rejects(as(null, 'select * from admin_tasks'), /permission denied/);
@@ -93,7 +93,7 @@ test('fixtures publish without a pin, for every state', async () => {
 
 test('Assam and Noida: every source starts off; warnings run on request only and a cancelled one is hidden', async () => {
   const rows = (await db.query(`select * from ingest_sources where state in ('Assam', 'Uttar Pradesh') or key = 'pb_shabd' or key like 'sachet\\_%' or key like 'gdelt\\_%'`)).rows;
-  assert.equal(rows.length, 29);
+  assert.equal(rows.length, 37);
   for (const r of rows) assert.ok(!r.enabled && !r.licensed && !r.schedule_enabled && r.approval_mode === 'manual' && r.rights_state === 'pending_permission', r.key);
   assert.equal((await db.query(`select count(*)::int n from ingest_sources s where not exists (select 1 from ingest_source_arenas where source_key = s.key) and (state in ('Assam', 'Uttar Pradesh') or adapter = 'sachet')`)).rows[0].n, 0);
   assert.equal((await db.query(`select cities from ingest_regions where key = 'delhi'`)).rows[0].cities, 'New Delhi, Delhi');
@@ -116,6 +116,18 @@ test('news leads can be collected daily but never published', async () => {
   const id = await item('gdelt_noida', 'lead', { title: 'Metro timings change', tag: 'notice', lat: null, lng: null, state: 'Uttar Pradesh' }, { scope: 'state', precision: 'none' });
   await db.query(`update ingested_items set permission_state = 'blocked' where id = '${id}'`);
   await assert.rejects(admin(`select approve_ingested_item('${id}')`), /rights not confirmed/);
+});
+
+test('Gujarat, Madhya Pradesh, Odisha, Rajasthan: all off and grouped; leads can be scheduled, warnings cannot', async () => {
+  const states = `('Gujarat', 'Madhya Pradesh', 'Odisha', 'Rajasthan')`;
+  const rows = (await db.query(`select s.*, exists (select 1 from ingest_source_arenas a where a.source_key = s.key) grouped from ingest_sources s where state in ${states}`)).rows;
+  assert.equal(rows.length, 21);
+  for (const r of rows) assert.ok(r.grouped && !r.enabled && !r.licensed && !r.schedule_enabled && r.rights_state === 'pending_permission', r.key);
+  assert.equal((await db.query(`select count(*)::int n from ingest_regions where state in ${states}`)).rows[0].n, 4);
+  assert.equal((await db.query(`select count(*)::int n from admin_tasks where source_key is not null and all_day`)).rows[0].n, 10, 'next steps are added once');
+  for (const k of ['gdelt_odisha', 'sachet_odisha']) await admin(`select set_ingest_source_rights('${k}', true, 'Open terms', 'terms')`);
+  await admin(`select set_ingest_source_mode('gdelt_odisha', 'auto_collect')`);
+  await assert.rejects(admin(`select set_ingest_source_mode('sachet_odisha', 'auto_collect')`));
 });
 
 test('four states: all off and grouped; the West Bengal events can be scheduled once allowed', async () => {
