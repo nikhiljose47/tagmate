@@ -179,12 +179,12 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
     else if (!write) for (const r of rows.slice(0, 3)) console.log(JSON.stringify(r.normalized).slice(0, 300));
     console.log(JSON.stringify({ source: key, mode: write ? 'write' : 'dry-run', ...counts }));
     await finishRun(runId, { status: counts.failed ? 'failed' : 'succeeded', counts });
-    if (row) await release(row, !counts.failed, counts.failed ? { error: `${counts.failed} item(s) could not be saved` } : { cache: items.cache });
+    if (write) await release(row, !counts.failed, counts.failed ? { error: `${counts.failed} item(s) could not be saved` } : { cache: items.cache });
     return { source: key, status: counts.failed ? 'failed' : 'succeeded', counts };
   } catch (e) {
     console.error(`ingest failed (${key}):`, e.message);
     await finishRun(runId, { status: 'failed', error: String(e.message).slice(0, 500) });
-    if (row) await release(row, false, { error: e.message, retryAfter: e.retryAfter });
+    if (write) await release(row, false, { error: e.message, retryAfter: e.retryAfter });
     return { source: key, status: 'failed', error: e.message };
   }
 }
@@ -223,7 +223,11 @@ async function main() {
       await finishRun(argRunId, { status: 'failed', error });
       throw new Error(error);
     }
-  } else if (!ADAPTERS[source]) throw new Error(`unknown source: ${source} (known: ${Object.keys(ADAPTERS).join(', ')})`);
+  } else if (!ADAPTERS[source]) {
+    // Dry run of a registered feed: reads its settings, takes no lease and saves nothing.
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) [row] = await rest(`ingest_sources?key=eq.${source}&adapter=in.(${GENERIC})&feed_url=not.is.null&select=*`);
+    if (!row) throw new Error(`unknown source: ${source} (known: ${Object.keys(ADAPTERS).join(', ')}, or a registered feed)`);
+  }
   const r = await runSource(source, { row, queuedId: argRunId });
   if (r.status === 'failed') process.exitCode = 1;
 }

@@ -797,6 +797,16 @@ update public.ingest_sources set state = 'Kerala', interval_minutes = 240, recom
 update public.ingest_sources set state = 'Kerala' where key in ('kerala_psc', 'technopark', 'asap_kerala') and state is null;
 update public.ingest_sources set state = 'Karnataka' where key = 'bic_bengaluru' and state is null;
 
+-- PIB: connected, but still off and undecided. On 24 December 2026 both feeds and the policy page answered
+-- 403 Access Denied to our reader. Test it first: Actions > ingest > dry-run, source "pib".
+update public.ingest_sources set adapter = 'rss', source_type = 'rss',
+  feed_url = 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3', allowed_hosts = '{pib.gov.in,www.pib.gov.in}',
+  terms_url = 'https://www.pib.gov.in/ContentPage.aspx?lang=1&menuid=3622&reg=17',
+  attribution_text = 'Press Information Bureau, Government of India', attribution_url = 'https://www.pib.gov.in/',
+  allowed_tags = '{notice}', ttl_hours = 168, interval_minutes = 240,
+  notes = 'Alternative feed: https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=48. Both refused our reader (403) on 2026-12-24.'
+  where key = 'pib' and adapter is null and feed_url is null;
+
 commit;
 
 notify pgrst, 'reload schema';
