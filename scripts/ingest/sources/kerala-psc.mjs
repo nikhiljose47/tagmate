@@ -37,7 +37,17 @@ const stripNotes = (s) => s
   .replace(/\(?\s*\bPart\s*-?\s*I+\b\s*(?:\(\s*(?:Grl\.?|General|Society)\s*\.?\s*Category\s*\))?\s*\)?/gi, ' ')
   .replace(/\s+/g, ' ').trim();
 
-/** The individual vacancy notices on one gazette page: [{ url, post, dept, cat, reserved }]. */
+const COMMUNITY = { SC: 'Scheduled Castes', ST: 'Scheduled Tribes', SCCC: 'Scheduled Caste converts to Christianity', 'LC/AI': 'Latin Catholics/Anglo-Indians',
+  E: 'Ezhava', T: 'Thiyya', B: 'Billava', M: 'Muslim', V: 'Viswakarma', D: 'Dheevara', HN: 'Hindu Nadar', OBC: 'Other Backward Classes' };
+/** "I NCA-SC&LC/AI" → "Scheduled Castes, Latin Catholics/Anglo-Indians (PSC code: SC&LC/AI)". Unknown codes stay as printed. */
+export function reservedFor(label) {
+  const code = label.match(/\bNCA\s*-\s*([^()]+?)\s*\)/i)?.[1];
+  if (!code) return null;
+  const names = code.replace(/LC\/AI/g, 'LC|AI').split(/[/&,]/).map((c) => c.trim().replace('|', '/')).filter(Boolean).map((c) => COMMUNITY[c] ?? c);
+  return cleanText(`${names.join(', ')} (PSC code: ${code})`, 300);
+}
+
+/** The individual vacancy notices on one gazette page: [{ url, post, dept, cat, reserved, reservedFor }]. */
 export function parsePosts(html) {
   return [...html.matchAll(/<a[^>]+href="([^"]+\.pdf)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => {
     const label = decodeEntities(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -47,7 +57,7 @@ export function parsePosts(html) {
     const [post, ...rest] = stripNotes(label.slice(0, cat.index)).split(/\s*[-–]\s+/).filter(Boolean);
     const url = safeHttpsUrl(new URL(m[1], BASE).toString().replace(/^http:/, 'https:'));
     if (!url || !rest.length) return null;
-    return { url, post: post.replace(/[\s(-]+$/, ''), dept: rest.join(' - ').replace(/\.$/, '').trim(), cat: cat[1].trim(), reserved: /\bNCA\b/i.test(label) };
+    return { url, post: post.replace(/[\s(-]+$/, ''), dept: rest.join(' - ').replace(/\.$/, '').trim(), cat: cat[1].trim(), reserved: /\bNCA\b/i.test(label), reservedFor: reservedFor(label) };
   }).filter(Boolean);
 }
 
@@ -64,13 +74,14 @@ export function mapPost(p, row) {
       title: `Kerala PSC: ${post}, ${cleanText(p.dept, 80)}${p.reserved ? ` (reserved vacancy, ${p.cat})` : ''}`,
       highlight: [
         `Kerala PSC invites applications for ${post} in ${cleanText(p.dept, 100)} (category no. ${p.cat}).`,
-        p.reserved && 'This notice is only for candidates of the communities named in it.',
+        p.reserved && (p.reservedFor ? `Reserved: only candidates from ${p.reservedFor} can apply.` : 'This notice is only for candidates of the communities named in it.'),
+        'Check the age limit and qualifications in the official notice before you apply.',
         `Last date to apply: ${last}. Apply through the official Kerala PSC One Time Registration portal.`,
         ATTRIBUTION,
       ].filter(Boolean).join('\n'),
       tag: 'job', lat: null, lng: null, product_link: p.url, state: 'Kerala', country: 'India',
       hood_id: 'Kerala Public Service Commission, Pattom, Thiruvananthapuram, Kerala',
-      employer: 'Kerala Public Service Commission', last_date: row.lastDate, reserved: p.reserved,
+      employer: 'Kerala Public Service Commission', last_date: row.lastDate, reserved: p.reserved, ...(p.reservedFor ? { reserved_for: p.reservedFor } : {}),
     },
   };
 }
