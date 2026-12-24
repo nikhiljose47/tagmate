@@ -14,7 +14,7 @@
    page scrollbar. */
 @media (max-width: 760px) {
   .inbox-container {
-    height: calc(100dvh - 37px - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 37px - 64px);
   }
 }
 

@@ -1112,7 +1112,7 @@
 
 @media (max-width: 768px) {
   .map-wrapper {
-    height: calc(100dvh - 37px - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 37px - 64px);
     min-height: 440px;
   }
 

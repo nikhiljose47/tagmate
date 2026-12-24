@@ -5,7 +5,7 @@
 /* Mobile only: space for bottom nav bar */
 @media (max-width: 760px) {
   .main-container.with-nav {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: 64px;
   }
 }
 
@@ -18,7 +18,7 @@
 
 @media (max-width: 1023px) {
   .main-container.with-nav {
-    --tm-bottom-nav-h: calc(64px + env(safe-area-inset-bottom));
+    --tm-bottom-nav-h: 64px;
   }
 }
 
@@ -145,7 +145,7 @@
   }
 
   .workspace-router.authenticated {
-    min-height: calc(100dvh - 48px - 64px - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - 48px - 64px);
   }
 }
 
@@ -277,7 +277,7 @@
   }
 
   .app-update.with-nav {
-    bottom: calc(64px + env(safe-area-inset-bottom) + 10px);
+    bottom: calc(64px + 10px);
   }
 
   .app-update-icon {

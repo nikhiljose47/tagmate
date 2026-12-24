@@ -19,7 +19,8 @@
     flex-direction: row;
     align-items: stretch;
     border-top: 1px solid var(--tm-border);
-    padding-bottom: env(safe-area-inset-bottom);
+    /* No safe-area padding: without viewport-fit=cover the browser already keeps the page clear of
+       the system bar, and some (Opera Mini) report an inset anyway, lifting the tabs. */
     box-shadow: 0 -4px 24px rgba(15, 23, 42, 0.07);
   }
 

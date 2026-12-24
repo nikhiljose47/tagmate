@@ -23,11 +23,11 @@
    while the drawer is open, instead of the drawer covering it. */
 @media (max-width: 1023px) {
   .notification-backdrop {
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    bottom: 64px;
   }
 
   .notification-drawer {
-    height: calc(100dvh - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 64px);
   }
 }
 .notification-drawer header {

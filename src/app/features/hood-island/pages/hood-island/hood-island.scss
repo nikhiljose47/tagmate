@@ -15,10 +15,10 @@
   overflow: hidden;
 }
 
-// On mobile leave room for the bottom nav (64px + safe-area-inset-bottom).
+// On mobile leave room for the bottom nav (64px).
 @media (max-width: 1023px) {
   .island-wrapper {
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    bottom: 64px;
   }
 }
 

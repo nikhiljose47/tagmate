@@ -19,7 +19,7 @@
        padding-bottom on mobile. Omitting it made this element's own
        min-height taller than its ancestors', which forces them to grow
        past 100dvh and triggers an outer page scrollbar. */
-    min-height: calc(100dvh - 37px - 64px - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - 37px - 64px);
   }
 }
 
