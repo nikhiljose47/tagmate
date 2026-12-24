@@ -3,16 +3,6 @@
    Full-width edge-to-edge, logo left, search center, actions right
 ───────────────────────────────────────────────────────────── */
 
-/* The header is a single grid: row 1 is the main bar (brand/nav/search/
-   actions), row 2 is the optional feed-mode switch (home on phones only;
-   wider screens show it beside Hot Now).
-   Both rows share the header's background/blur so the switch reads as part
-   of the topbar rather than a separate bar, and height is auto — it just
-   collapses to nothing when the strip isn't rendered, so there's no
-   separate "tagged" height to keep in sync by hand. The strip is placed in
-   the SAME grid column as `.topbar-center` (see `.topbar-service-strip` below)
-   so it centers under the search bar itself, not under the full header
-   width — the two rows can have very different left/right column widths. */
 .app-topbar {
   position: fixed;
   top: 0;
@@ -21,7 +11,7 @@
   z-index: 9000;
   display: grid;
   grid-template-columns: minmax(176px, auto) auto minmax(320px, 1fr) auto;
-  grid-template-rows: var(--tm-topbar-h, 52px) auto;
+  grid-template-rows: var(--tm-topbar-h, 52px);
   align-items: center;
   column-gap: 16px;
   padding: 0 20px;
@@ -118,192 +108,6 @@
   gap: 6px;
   width: min(100%, 660px);
   min-width: 0;
-}
-
-/* ── Hot Now chip ────────────────────────────────────────── */
-.home-hot-now-wrap {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-}
-
-.home-hot-now-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  min-height: 35px;
-  padding: 0 7px;
-  border: 1px solid color-mix(in srgb, #dc2626 35%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, #dc2626 7%, var(--tm-bg));
-  color: #dc2626;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.1s ease;
-
-  &:hover {
-    background: color-mix(in srgb, #dc2626 12%, var(--tm-bg));
-    border-color: #dc2626;
-  }
-
-  &:active {
-    transform: scale(0.96);
-  }
-
-  &.active {
-    background: #dc2626;
-    border-color: #dc2626;
-    color: #fff;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #dc2626 18%, transparent);
-  }
-}
-
-.home-hot-now-icon {
-  flex: 0 0 auto;
-  font-size: 13px;
-  line-height: 1;
-}
-
-.home-hot-now-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  font-size: 9.5px;
-  font-weight: 800;
-  line-height: 1.15;
-  white-space: nowrap;
-  text-align: left;
-}
-
-.home-hot-now-badge {
-  position: absolute;
-  top: -5px;
-  right: -6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 0 0 2px var(--tm-surface);
-  animation: hotNowBadgePulse 1.6s ease-in-out infinite;
-}
-
-.home-hot-now-chip.active .home-hot-now-badge {
-  display: none;
-}
-
-@keyframes hotNowBadgePulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.12);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-hot-now-badge {
-    animation: none;
-  }
-}
-
-/* Click-triggered "no hot news" tip — small, simple, grey; appears below the chip */
-.home-hot-now-info {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  /* Purely informational tip — must never intercept clicks meant for
-     sibling controls (search, filter) it happens to overlap while shown. */
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
-  border-radius: 5px;
-  background: var(--tm-surface);
-  color: var(--tm-secondary-text, #888);
-  font-size: 10px;
-  font-weight: 600;
-  white-space: nowrap;
-  line-height: 1.2;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-  animation: hotNowInfoFade 0.15s ease-out;
-
-  i {
-    font-size: 11px;
-    color: #9aa0a6;
-  }
-
-  &::before {
-    content: '';
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 4px solid transparent;
-    border-bottom-color: var(--tm-surface);
-  }
-}
-
-@keyframes hotNowInfoFade {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-@media (max-width: 760px) {
-  .home-hot-now-info {
-    white-space: normal;
-    max-width: 46vw;
-    text-align: center;
-  }
-}
-
-@media (max-width: 760px) {
-  .home-hot-now-chip {
-    justify-content: flex-start;
-    min-height: 32px;
-    gap: 4px;
-    padding: 0 7px;
-  }
-
-  .home-hot-now-icon {
-    font-size: 13px;
-  }
-
-  .home-hot-now-label {
-    display: flex;
-    font-size: 9.5px;
-  }
-
-  .home-hot-now-badge {
-    top: -4px;
-    right: -4px;
-    min-width: 16px;
-    height: 16px;
-    font-size: 9px;
-  }
 }
 
 .home-district-empty {
@@ -890,34 +694,29 @@
   }
 }
 
-/* ── Local / advertisements mode switch below the search row ───── */
-.topbar-service-strip {
-  grid-row: 2;
-  display: none;
-  align-items: center;
-  justify-content: flex-end;
-}
-
+/* ── Local / advertisements mode switch beside the search box ───── */
 .service-mode-inline {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 7px;
-  margin-left: 6px;
+  gap: 5px;
+  margin-left: 4px;
 }
 
 .service-mode-question {
-  color: var(--tm-muted);
-  font-size: 11.5px;
-  font-weight: 700;
+  color: var(--tm-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .service-mode-toggle {
   display: inline-flex;
   align-items: center;
-  width: 34px;
-  height: 20px;
+  position: relative;
+  width: 30px;
+  height: 18px;
   flex: 0 0 auto;
   border: 0;
   border-radius: 999px;
@@ -925,6 +724,13 @@
   padding: 2px;
   cursor: pointer;
   transition: background 0.15s ease;
+
+  /* Small to look at, full size to touch. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
+  }
 
   &.on {
     background: var(--tm-primary);
@@ -937,8 +743,8 @@
 }
 
 .service-mode-knob {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
@@ -946,7 +752,7 @@
 }
 
 .service-mode-toggle.on .service-mode-knob {
-  transform: translateX(14px);
+  transform: translateX(12px);
 }
 
 /* ── Hood search results ──────────────────────────────────── */
@@ -1065,12 +871,11 @@
 .topbar-login-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: var(--tm-primary, #3b82f6);
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -1081,18 +886,9 @@
     background: var(--tm-primary-hover, #2563eb);
   }
 
-  i {
-    font-size: 16px;
-  }
-
   @media (max-width: 480px) {
-    padding: 5px 10px;
+    padding: 5px 9px;
     font-size: 12px;
-    gap: 4px;
-
-    i {
-      font-size: 14px;
-    }
   }
 }
 
@@ -1364,24 +1160,10 @@
 @media (max-width: 760px) {
   .app-topbar {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: 48px auto;
+    grid-template-rows: 48px;
     grid-template-areas: 'left center actions';
     column-gap: 8px;
     padding: 0 12px;
-  }
-
-  /* Row 1 uses named areas here (3 columns instead of 4, since .topbar-nav
-     is hidden) — "column 3" no longer means the search column, so the strip
-     needs its own mobile override to stay under column 2 (center/search). */
-  .topbar-service-strip {
-    display: flex;
-    grid-column: 2;
-    width: 100%;
-    justify-self: stretch;
-  }
-
-  .service-mode-inline {
-    display: none;
   }
 
   /* Messages icon lives in the mobile bottom nav — hide the topbar duplicate. */
@@ -1452,20 +1234,6 @@
     right: -42px;
   }
 
-  .topbar-service-strip {
-    gap: 7px;
-    min-height: 27px;
-    padding: 3px 0 4px;
-  }
-
-  .service-mode-question {
-    max-width: none;
-    overflow: visible;
-    text-overflow: clip;
-    font-size: 11px;
-    line-height: 1.2;
-  }
-
   .topbar-icon-btn {
     width: 44px;
     height: 44px;
@@ -1487,6 +1255,14 @@
   }
 }
 
+/* Narrowest phones: leave the search box enough room to type in. */
+@media (max-width: 350px) {
+  .service-mode-question > span,
+  .hood-search-icon {
+    display: none;
+  }
+}
+
 /* ── Responsive: tablet / narrow desktop ──────────────────── */
 
 @media (min-width: 761px) and (max-width: 1023px) {
@@ -1498,9 +1274,5 @@
 
   .topbar-search-row {
     width: min(100%, 560px);
-  }
-
-  .home-hot-now-chip {
-    padding: 0 7px;
   }
 }

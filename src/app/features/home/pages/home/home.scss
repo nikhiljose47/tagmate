@@ -13,24 +13,11 @@
    predictably and the app shell — topbar + nav — never moves.
 ───────────────────────────────────────────────────────────── */
 
-/* The phone topbar grows a second row (the services switch) only on this
-   page — `main-container`'s shared padding-top doesn't know about that, so
-   this page alone has to push its own content down to clear it on phones. This MUST be `padding-top`, not
-   `margin-top`: :host has no border/padding of its own otherwise, so a
-   margin on it collapses straight through `.workspace-router` (which also
-   has no padding) and escapes into `.main-container` — extra space that
-   isn't deducted from anyone's height budget, overflowing the page by
-   exactly this amount. Padding never collapses, so the height below
-   subtracts only the topbar's base (untagged) size — the strip's height
-   is accounted for by shrinking the box from the inside via padding, not
-   by an outer offset. */
 :host {
   display: flex;
   flex-direction: column;
   /* Wide desktop: app topbar, no bottom bar. */
   height: calc(100dvh - var(--tm-topbar-h, 52px));
-  /* The services switch sits in the main topbar row here; only phones have a second row. */
-  padding-top: 0;
   overflow: hidden;
 }
 
@@ -41,214 +28,10 @@
   }
 }
 
-/* Phones: compact topbar rows. */
+/* Phones: the app shell uses a shorter topbar. */
 @media (max-width: 760px) {
   :host {
     height: calc(100dvh - 48px - var(--tm-bottom-nav-h, 0px));
-    padding-top: 24px;
-  }
-}
-
-/* ── Locus card (pinned location surface, mirrors the centred slide) ─── */
-
-.fb-locus {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
-  flex: 0 0 auto;
-  height: clamp(98px, 13.5dvh, 136px);
-  max-width: 640px;
-  width: calc(100% - 20px);
-  margin: 8px auto 7px;
-  padding: 10px 10px 10px 14px;
-  border: 1px solid var(--tm-border);
-  border-radius: 14px;
-  background: var(--tm-surface);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.06),
-    0 8px 22px -12px rgba(15, 23, 42, 0.22);
-  z-index: 2;
-}
-
-.fb-locus-content {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: 9px;
-}
-
-.fb-locus-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.fb-locus-kicker {
-  color: var(--tm-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.fb-locus-body {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-
-.fb-locus-pin {
-  display: inline-grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-top: 1px;
-  border-radius: 10px;
-  background: color-mix(in srgb, #2563eb 12%, transparent);
-  color: #2563eb;
-
-  i {
-    font-size: 18px;
-    line-height: 1;
-  }
-}
-
-.fb-locus-pin--skeleton {
-  background: color-mix(in srgb, var(--tm-muted) 16%, transparent);
-}
-
-.fb-locus-place {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--tm-text);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
-  line-height: 1.18;
-  overflow-wrap: anywhere;
-}
-
-.fb-locus-tag {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  max-width: 120px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tm-muted) 12%, transparent);
-  color: var(--tm-text);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.fb-locus-tag-glyph {
-  font-size: 13px;
-  line-height: 1;
-}
-
-.fb-locus-tag-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fb-locus-map {
-  position: relative;
-  flex: 0 0 clamp(92px, 24%, 132px);
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--tm-border) 82%, transparent);
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.12), transparent 42%),
-    color-mix(in srgb, var(--tm-muted) 10%, transparent);
-  isolation: isolate;
-}
-
-.fb-locus-map-tile {
-  position: absolute;
-  width: 256px;
-  height: 256px;
-  max-width: none;
-  user-select: none;
-  transform: translate(-50%, -50%);
-}
-
-.fb-locus-map-marker {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 14px;
-  height: 14px;
-  border: 2px solid #ffffff;
-  border-radius: 50% 50% 50% 0;
-  background: #2563eb;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
-  transform: translate(-50%, -50%) rotate(-45deg);
-  z-index: 2;
-}
-
-.fb-locus-map--skeleton {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--tm-muted) 14%, transparent) 25%,
-    color-mix(in srgb, var(--tm-muted) 26%, transparent) 37%,
-    color-mix(in srgb, var(--tm-muted) 14%, transparent) 63%
-  );
-  background-size: 400% 100%;
-  animation: fb-shimmer 1.4s ease-in-out infinite;
-}
-
-@media (max-width: 760px) {
-  .fb-locus {
-    height: clamp(88px, 13.5dvh, 112px);
-    width: calc(100% - 20px);
-    margin: 7px auto 6px;
-    padding: 9px 9px 9px 12px;
-    border-radius: 12px;
-    gap: 9px;
-  }
-
-  .fb-locus-content {
-    gap: 8px;
-  }
-
-  .fb-locus-pin {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-
-    i {
-      font-size: 16px;
-    }
-  }
-
-  .fb-locus-place {
-    font-size: 16px;
-  }
-
-  .fb-locus-tag {
-    max-width: 112px;
-    padding: 4px 8px;
-    font-size: 11px;
-  }
-
-  .fb-locus-map {
-    flex-basis: clamp(76px, 26%, 96px);
-    border-radius: 10px;
   }
 }
 
@@ -410,6 +193,48 @@
       &:hover {
         background: color-mix(in srgb, var(--tm-text) 36%, transparent);
       }
+    }
+  }
+}
+
+/* ── Stories bar and category banner ──────────────────────────── */
+
+.fb-stories {
+  /* A resting place of its own; otherwise mandatory snapping would scroll it out of view. */
+  scroll-snap-align: start;
+  margin-bottom: 8px;
+}
+
+.fb-category-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--tm-feed-width, 680px);
+  margin: 0 auto 8px;
+  padding: 4px 8px 4px 14px;
+  background: var(--tm-surface);
+  color: var(--tm-text);
+  font-size: 13px;
+  font-weight: 600;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--tm-text);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--tm-surface-hover);
     }
   }
 }
@@ -580,11 +405,6 @@
   }
 }
 
-.fb-media-glyph {
-  font-size: clamp(64px, 18vw, 112px);
-  line-height: 1;
-}
-
 .fb-media-textcard {
   display: flex;
   flex-direction: column;
@@ -738,19 +558,6 @@
   padding: 14px 16px 16px;
 }
 
-.fb-business-tag {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tm-primary) 12%, transparent);
-  color: var(--tm-primary-text);
-  font-size: 11px;
-  font-weight: 700;
-}
-
 .fb-business-badges {
   display: flex;
   align-items: center;
@@ -766,81 +573,6 @@
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-}
-
-.fb-business-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--tm-muted);
-  font-size: 11.5px;
-  font-weight: 700;
-
-  i {
-    font-size: 10px;
-  }
-}
-
-.fb-business-price-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.fb-business-price {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--tm-text);
-}
-
-.fb-business-price-original {
-  font-size: 13px;
-  color: var(--tm-muted);
-  text-decoration: line-through;
-}
-
-.fb-business-availability {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, #16a34a 14%, transparent);
-  color: #16a34a;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-.fb-business-cta-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.fb-business-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border-radius: 10px;
-  background: var(--tm-primary);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--tm-primary-hover, var(--tm-primary));
-  }
-}
-
-.fb-business-text {
-  margin: 0;
-  color: var(--tm-text);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 /* ── Non-mobile: natural content height, NEVER an inner scrollbar ────────
@@ -966,89 +698,6 @@
   line-height: 1.2;
 }
 
-.fb-map-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 9400;
-  border: 0;
-  background: rgba(15, 23, 42, 0.46);
-  backdrop-filter: blur(2px);
-  cursor: default;
-}
-
-.fb-map-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 9500;
-  display: flex;
-  width: min(460px, 100vw);
-  min-width: 0;
-  flex-direction: column;
-  border-left: 1px solid var(--tm-border);
-  background: var(--tm-surface);
-  box-shadow: -18px 0 48px rgba(15, 23, 42, 0.22);
-  animation: fb-drawer-in 180ms ease-out;
-}
-
-.fb-map-drawer-header {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 104px;
-  padding: 18px;
-  border-bottom: 1px solid var(--tm-border);
-}
-
-.fb-map-drawer-header > div {
-  min-width: 0;
-}
-
-.fb-map-drawer-kicker {
-  color: var(--tm-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.fb-map-drawer-header h2,
-.fb-map-drawer-header p {
-  overflow: hidden;
-  margin: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fb-map-drawer-header h2 {
-  margin-top: 4px;
-  color: var(--tm-text);
-  font-size: 19px;
-  line-height: 1.25;
-}
-
-.fb-map-drawer-header p {
-  margin-top: 4px;
-  color: var(--tm-muted);
-  font-size: 13px;
-}
-
-.fb-map-drawer-header button {
-  display: grid;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--tm-border);
-  border-radius: 8px;
-  background: var(--tm-surface);
-  color: var(--tm-text);
-  cursor: pointer;
-  place-items: center;
-}
-
 .fb-map-canvas {
   position: relative;
   overflow: hidden;
@@ -1085,31 +734,6 @@
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
   cursor: pointer;
   font-size: 16px;
-}
-
-.fb-map-drawer-footer {
-  display: flex;
-  flex: 0 0 52px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 18px;
-  border-top: 1px solid var(--tm-border);
-  color: var(--tm-muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.fb-map-drawer-footer i {
-  color: #e11d48;
-}
-
-@keyframes fb-drawer-in {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
 }
 
 /* ── Notices, sentinel, paging spinner ──────────────────────── */
@@ -1268,7 +892,6 @@
 
 /* ── Skeleton (matches the real slide box to avoid layout shift) ── */
 
-.fb-topbar--skeleton,
 .fb-slide--skeleton {
   pointer-events: none;
 }
@@ -1284,12 +907,6 @@
   );
   background-size: 400% 100%;
   animation: fb-shimmer 1.4s ease-in-out infinite;
-}
-
-.fb-sk--loc-big {
-  width: 180px;
-  height: 22px;
-  border-radius: 4px;
 }
 
 .fb-sk--card-avatar {
@@ -1310,13 +927,6 @@
   margin-top: 4px;
 }
 
-.fb-sk--tag {
-  flex-shrink: 0;
-  width: 80px;
-  height: 26px;
-  border-radius: 999px;
-}
-
 .fb-sk--media {
   flex: 1;
   border-radius: 0;
@@ -1331,16 +941,6 @@
 
   .fb-card-map span {
     display: none;
-  }
-
-  .fb-map-drawer {
-    width: 100vw;
-    border-left: 0;
-  }
-
-  .fb-sk--tag {
-    width: 64px;
-    height: 22px;
   }
 }
 
@@ -1361,10 +961,6 @@
 
   .fb-scroller {
     scroll-snap-type: none;
-  }
-
-  .fb-map-drawer {
-    animation: none;
   }
 }
 
@@ -1577,17 +1173,6 @@
   }
 }
 
-/* The state prompt is fixed at the bottom (above the bar when signed in): give it its own
-   space while it is open so it never covers a post. */
-@media (max-width: 760px) {
-  :host-context(body:has(.hood-prompt)) {
-    padding-bottom: calc(76px + env(safe-area-inset-bottom));
-  }
-  :host-context(body:has(.hood-prompt.with-nav)) {
-    padding-bottom: 68px;
-  }
-}
-
 /* Enlarged text / 200% zoom (tiny CSS viewport): stop forcing each post into the
    remaining viewport height. Slides take their natural height and the feed
    scrolls normally, so posters, facts and actions are never clipped. */
@@ -1600,14 +1185,6 @@
   @media (max-width: 760px) {
     :host {
       padding-top: 2.75rem;
-    }
-  }
-  :host-context(body:has(.hood-prompt)) {
-    padding-bottom: 28px;
-  }
-  @media (max-width: 1023px) {
-    :host-context(body:has(.hood-prompt)) {
-      padding-bottom: 92px;
     }
   }
   .fb-slide {

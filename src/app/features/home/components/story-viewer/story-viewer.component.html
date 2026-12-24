@@ -1,0 +1,132 @@
+<dialog
+  #dialog
+  class="sv"
+  aria-label="Stories"
+  (cancel)="onCancel($event)"
+  (keydown)="onKeydown($event)"
+  (click)="onBackdrop($event)"
+>
+  @if (group(); as g) { @if (story(); as s) {
+  <div class="sv-panel" [style.--sv-tone]="g.category.tone">
+    <div class="sv-progress" aria-hidden="true">
+      @for (post of g.posts; track $index) {
+      <span [class.done]="$index <= storyIndex()"></span>
+      }
+    </div>
+
+    <header class="sv-head">
+      <span class="sv-disc"><i class="bi" [class]="g.category.icon" aria-hidden="true"></i></span>
+      <span class="sv-head-text">
+        <strong>{{ g.category.label }}</strong>
+        <small>{{ s.date | date: 'd MMM y' }} @if (s.place) { &middot; {{ s.place }} }</small>
+      </span>
+      <button type="button" class="sv-icon" aria-label="Close stories" (click)="close()">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <div
+      #page
+      class="sv-page"
+      (pointerdown)="onPointerDown($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="cancelPress()"
+    >
+      @if (s.media) { @if (s.isVideo) {
+      <video
+        class="sv-media"
+        [src]="s.media"
+        controls
+        playsinline
+        preload="metadata"
+        (error)="mediaFailed(s.media)"
+      ></video>
+      } @else {
+      <img
+        class="sv-media"
+        [src]="s.media"
+        alt=""
+        decoding="async"
+        draggable="false"
+        (error)="mediaFailed(s.media)"
+      />
+      } }
+      <article class="sv-text" aria-live="polite" [class.sv-text--only]="!s.media">
+        <h2>{{ s.title }}</h2>
+        @if (s.post.eventStart) {
+        <p class="sv-when">
+          <i class="bi bi-clock" aria-hidden="true"></i>
+          {{ s.post.eventStart | date: 'EEE, d MMM, h:mm a' }}
+        </p>
+        } @if (s.body) {
+        <p class="sv-body">{{ s.body }}</p>
+        } @if (s.source) {
+        <p class="sv-source">
+          Source: @if (s.link) {
+          <a [href]="s.link" target="_blank" rel="noopener noreferrer"
+            >{{ s.source }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i
+          ></a>
+          } @else { {{ s.source }} }
+        </p>
+        }
+      </article>
+    </div>
+
+    @if (toast.message(); as message) {
+    <!-- The app's own toast sits behind a modal dialog, so it is repeated here. -->
+    <p class="sv-toast" role="status">{{ message.text }}</p>
+    }
+
+    <footer class="sv-foot">
+      <div class="sv-row">
+        <button
+          type="button"
+          class="sv-icon"
+          aria-label="Previous story"
+          [disabled]="isFirst()"
+          (click)="previous()"
+        >
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <span class="sv-count">
+          {{ storyIndex() + 1 }} of {{ g.posts.length }} &middot;
+          <!-- The list was fixed on opening with its unread stories first. -->
+          @if (storyIndex() < g.unseen) { <strong>New</strong> } @else { Read }
+        </span>
+        <button type="button" class="sv-icon" aria-label="Next story" (click)="next()">
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+        <span class="sv-space"></span>
+        <button
+          type="button"
+          class="sv-icon"
+          aria-label="Save story"
+          [attr.aria-pressed]="social.isSaved(s.post)"
+          (click)="saved.emit(s.post)"
+        >
+          <i
+            class="bi"
+            [class.bi-bookmark-fill]="social.isSaved(s.post)"
+            [class.bi-bookmark]="!social.isSaved(s.post)"
+            aria-hidden="true"
+          ></i>
+        </button>
+        <button
+          type="button"
+          class="sv-icon"
+          aria-label="Share story"
+          (click)="shared.emit(s.post)"
+        >
+          <i class="bi bi-send" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="sv-row">
+        <a class="sv-btn sv-btn--main" [routerLink]="['/posts', s.key]">Open details</a>
+        <button type="button" class="sv-btn" (click)="explore(g.category.id)">
+          All {{ g.category.label }}
+        </button>
+      </div>
+    </footer>
+  </div>
+  } }
+</dialog>

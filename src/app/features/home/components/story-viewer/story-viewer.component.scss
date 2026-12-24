@@ -1,0 +1,260 @@
+.sv {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--tm-surface);
+  color: var(--tm-text);
+
+  &::backdrop {
+    background: rgba(15, 23, 42, 0.6);
+  }
+}
+
+.sv-panel {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.sv-progress {
+  display: flex;
+  gap: 3px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+
+  span {
+    height: 2.5px;
+    flex: 1 1 0;
+    border-radius: 2px;
+    background: var(--tm-border);
+  }
+
+  .done {
+    background: var(--tm-text);
+  }
+}
+
+.sv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+}
+
+.sv-disc {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sv-tone) 10%, var(--tm-surface));
+  color: color-mix(in srgb, var(--sv-tone) 72%, var(--tm-text));
+  font-size: 16px;
+}
+
+.sv-head-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+
+  strong {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+
+  small {
+    color: var(--tm-text-secondary);
+    font-size: 12px;
+  }
+}
+
+.sv-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tm-text);
+  font-size: 18px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--tm-surface-hover);
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+}
+
+.sv-page {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Vertical movement scrolls the text; sideways is left for the category swipe. */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sv-media {
+  width: 100%;
+  max-height: 52%;
+  flex: 0 0 auto;
+  background: var(--tm-surface-secondary);
+  object-fit: contain;
+}
+
+.sv-text {
+  padding: 18px 20px 24px;
+  overflow-wrap: anywhere;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+
+  p {
+    margin: 12px 0 0;
+  }
+}
+
+/* Auto margins centre short text but, unlike centring, never cut off the top of long text. */
+.sv-text--only {
+  width: 100%;
+  box-sizing: border-box;
+  margin: auto 0;
+
+  h2 {
+    padding-top: 16px;
+    border-top: 3px solid color-mix(in srgb, var(--sv-tone) 60%, var(--tm-surface));
+    font-size: 24px;
+  }
+}
+
+.sv-when {
+  color: var(--tm-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sv-body {
+  color: var(--tm-text-secondary);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.sv-source {
+  color: var(--tm-text-secondary);
+  font-size: 12.5px;
+
+  a {
+    color: var(--tm-text);
+    text-underline-offset: 2px;
+  }
+
+  i {
+    font-size: 10px;
+  }
+}
+
+.sv-toast {
+  position: absolute;
+  bottom: 128px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--tm-text);
+  color: var(--tm-surface);
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+
+.sv-foot {
+  display: grid;
+  gap: 4px;
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--tm-border-subtle);
+}
+
+.sv-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sv-row .sv-icon {
+  margin: 0 -4px;
+}
+
+.sv-count {
+  color: var(--tm-text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    color: var(--tm-text);
+    font-weight: 600;
+  }
+}
+
+.sv-space {
+  flex: 1;
+}
+
+.sv-btn {
+  display: grid;
+  min-height: 42px;
+  flex: 1;
+  place-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--tm-border);
+  border-radius: 10px;
+  background: none;
+  color: var(--tm-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sv-btn--main {
+  border-color: var(--tm-text);
+  background: var(--tm-text);
+  color: var(--tm-surface);
+}
+
+.sv :is(a, button):focus-visible {
+  outline: 2px solid var(--tm-primary);
+  outline-offset: 2px;
+}
+
+@media (min-width: 761px) {
+  .sv {
+    width: 440px;
+    height: min(780px, calc(100dvh - 48px));
+    margin: auto;
+    border-radius: 16px;
+    box-shadow: var(--tm-shadow-lg);
+  }
+}

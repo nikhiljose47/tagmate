@@ -118,49 +118,6 @@ export class AppTopbarComponent implements OnDestroy {
     });
   });
 
-  /** A signed-in user's home, or the state a guest is browsing: guests have no home on file. */
-  protected readonly homeState = computed(() => {
-    const h = this.isLoggedIn() ? this.hood() : null;
-    if (h?.state) return { state: h.state, country: h.country || h.state };
-    const scope = this.workspace.feedScope();
-    return scope ? { state: scope.location, country: scope.country } : null;
-  });
-
-  /** That state among the areas the feed knows about. */
-  private readonly homeArea = computed(() => {
-    const home = this.homeState();
-    const id = home ? areaIdOf(home.state, home.country) : '';
-    return id ? this.workspace.feedAreas().find((a) => a.id === id) : undefined;
-  });
-
-  /**
-   * Number of unread hot-now posts to badge the 🔥 chip with. Currently the
-   * count of hot-now posts in the user's home hood; the badge disappears once
-   * the user switches the feed to the hot-now filter.
-   */
-  protected readonly hotNowBadgeCount = computed(() => {
-    const scope = this.workspace.feedScope();
-    if (scope?.category === 'hot-now') return 0;
-
-    const area = this.homeArea();
-    return area?.categoryCounts['hot-now'] ?? 0;
-  });
-
-  /**
-   * Whether the home hood actually has any hot-now posts, independent of the
-   * unread badge (which zeroes out once the hot-now scope is active). Used to
-   * decide whether clicking the chip should navigate or just explain there's
-   * nothing to see.
-   */
-  protected readonly hasHotNowActivity = computed(() => {
-    const area = this.homeArea();
-    return (area?.categoryCounts['hot-now'] ?? 0) > 0;
-  });
-
-  /** Shows a brief "no hot news around" tip when the chip is clicked with nothing to show. */
-  protected readonly hotNowInfoOpen = signal(false);
-  private hotNowInfoTimer?: ReturnType<typeof setTimeout>;
-
   /** Mobile-only compact place code with a tap-to-reveal full-name tip. */
   protected readonly hoodInfoOpen = signal(false);
   private hoodInfoTimer?: ReturnType<typeof setTimeout>;
@@ -300,7 +257,6 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.hotNowInfoTimer) clearTimeout(this.hotNowInfoTimer);
     if (this.hoodInfoTimer) clearTimeout(this.hoodInfoTimer);
     if (this.postSearchTimeout) clearTimeout(this.postSearchTimeout);
     this.routerEvents.unsubscribe();
@@ -576,28 +532,6 @@ export class AppTopbarComponent implements OnDestroy {
     });
   }
 
-  /**
-   * Home-hood shortcut: jump to the user's home hood on the feed, filtered to
-   * `hot-now`. If already active, toggles off the hot-now filter so the user
-   * can return to the regular feed.
-   */
-  protected onHotNowChipClick(): void {
-    const scope = this.workspace.feedScope();
-    const alreadyActive = scope?.category === 'hot-now';
-    if (alreadyActive) {
-      this.clearHotNowCategory();
-      return;
-    }
-    if (!this.hasHotNowActivity()) {
-      this.showHotNowInfo();
-      return;
-    }
-    this.workspace.availableMode.set(false);
-    this.workspace.availableCategory.set(null);
-    this.availableCategoryMenuOpen.set(false);
-    this.openHomeHoodFeed();
-  }
-
   protected onHomeClick(): void {
     const scope = this.workspace.feedScope();
     if (scope?.category === 'hot-now') {
@@ -618,36 +552,6 @@ export class AppTopbarComponent implements OnDestroy {
       ...current,
       category: fallbackCat,
     });
-  }
-
-  private showHotNowInfo(): void {
-    clearTimeout(this.hotNowInfoTimer);
-    this.hotNowInfoOpen.set(true);
-    this.hotNowInfoTimer = setTimeout(() => this.hotNowInfoOpen.set(false), 2500);
-  }
-
-  protected openHomeHoodFeed(): void {
-    const home = this.homeState();
-    if (!home) return;
-
-    const areaId = areaIdOf(home.state, home.country);
-    const current = this.workspace.feedScope();
-    this.workspace.feedScope.set(
-      current?.areaId === areaId
-        ? { ...current, category: 'hot-now' }
-        : {
-            areaId,
-            location: home.state,
-            country: home.country,
-            hood: '',
-            category: 'hot-now',
-            source: 'home',
-          },
-    );
-
-    if (this.currentUrl().split(/[?#]/)[0] !== '/') {
-      void this.router.navigateByUrl('/');
-    }
   }
 
   /** True when the given state+country matches the signed-in user's home hood. */

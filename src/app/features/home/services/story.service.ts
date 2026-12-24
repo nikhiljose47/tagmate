@@ -1,0 +1,155 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subscription, forkJoin, map, take } from 'rxjs';
+import { TagCategory } from '../../../core/enums/tag-category.enum';
+import { Tag } from '../../../core/models/tag.model';
+import { FeedPageScope } from '../../../core/repositories/interfaces/tag.repository';
+import { TAG_REPOSITORY } from '../../../core/repositories/repository.tokens';
+import { LoggerService } from '../../../core/services/logger.service';
+import { SocialInteractionsService } from '../../../core/services/social-interactions.service';
+import { SocialPlatformService } from '../../../core/services/social-platform.service';
+import {
+  deviceStorageKey,
+  readVersionedLocalStorage,
+  writeVersionedLocalStorage,
+} from '../../../core/utils/local-storage.util';
+import { isPostLive } from '../../../shared/utils/post-lifetime.util';
+import {
+  NEWS_AUTHOR_ID,
+  STORY_CATEGORIES,
+  StoryCategory,
+  storyCategoryOf,
+} from '../data/story-categories';
+
+export type StoryArea = Pick<FeedPageScope, 'state' | 'country'>;
+
+export interface StoryGroup {
+  readonly category: StoryCategory;
+  /** Unseen first, newest first within each half. */
+  readonly posts: readonly Tag[];
+  readonly unseen: number;
+}
+
+const MAX_PER_CATEGORY = 30;
+const LOCAL_LIMIT = 100;
+const WIDE_LIMIT = 50;
+const HOT_NOW_LIMIT = 20;
+const CATEGORY_LIMIT = 60;
+const FRESH_MS = 5 * 60_000;
+const SEEN_KEY = deviceStorageKey('stories-seen');
+const SEEN_VERSION = 1;
+const MAX_SEEN = 500;
+
+/** Published posts behind the home page's stories bar. Reads the same rows as the feed. */
+@Injectable({ providedIn: 'root' })
+export class StoryService {
+  private readonly tagRepo = inject(TAG_REPOSITORY);
+  private readonly social = inject(SocialInteractionsService);
+  private readonly platform = inject(SocialPlatformService);
+  private readonly logger = inject(LoggerService);
+
+  private readonly posts = signal<readonly Tag[]>([]);
+  private readonly seen = signal<ReadonlySet<string>>(
+    new Set(readVersionedLocalStorage<string[]>(SEEN_KEY, SEEN_VERSION, [])),
+  );
+  /** Moves on with `checkExpiry`, so ended posts leave while the page stays open. */
+  private readonly now = signal(Date.now());
+
+  readonly loading = signal(false);
+  /** The news could not be read: the feed shows it instead, so it is never lost. */
+  readonly failed = signal(false);
+
+  private areaKey = '';
+  private loadedAt = 0;
+  private request?: Subscription;
+
+  readonly groups = computed<readonly StoryGroup[]>(() => {
+    const seen = this.seen();
+    const now = this.now();
+    const current = this.posts().filter(
+      (post) =>
+        isPostLive(post, now) &&
+        !this.social.isHidden(post) &&
+        !this.platform.isBlocked(post.userId),
+    );
+    return STORY_CATEGORIES.map((category) => {
+      const all = current.filter((post) => storyCategoryOf(post) === category);
+      const unseen = all.filter((post) => !seen.has(this.social.postKey(post)));
+      const read = all.filter((post) => seen.has(this.social.postKey(post)));
+      return {
+        category,
+        posts: [...unseen, ...read].slice(0, MAX_PER_CATEGORY),
+        unseen: Math.min(unseen.length, MAX_PER_CATEGORY),
+      };
+    }).filter((group) => group.posts.length > 0);
+  });
+
+  constructor() {
+    this.social.postDeleted$.pipe(takeUntilDestroyed()).subscribe((key) => {
+      this.posts.update((posts) => posts.filter((post) => this.social.postKey(post) !== key));
+    });
+  }
+
+  /** Loads an area's stories. Recent ones are reused unless `force` is set. */
+  load(area: StoryArea, force = false): void {
+    const key = `${area.state ?? ''}|${area.country ?? ''}`;
+    const sameArea = key === this.areaKey;
+    if (!force && sameArea && Date.now() - this.loadedAt < FRESH_MS) return;
+
+    this.areaKey = key;
+    this.loadedAt = Date.now();
+    if (!sameArea) this.posts.set([]);
+    this.loading.set(!this.posts().length);
+
+    const page = (limit: number, scope: FeedPageScope) =>
+      this.tagRepo.getPaginated(limit, 0, undefined, { ...area, ...scope }).pipe(take(1));
+
+    this.request?.unsubscribe();
+    this.request = forkJoin([
+      page(LOCAL_LIMIT, { userId: NEWS_AUTHOR_ID, wide: false }),
+      page(WIDE_LIMIT, { userId: NEWS_AUTHOR_ID, wide: true }),
+      page(HOT_NOW_LIMIT, { tag: TagCategory.HotNow }),
+    ]).subscribe({
+      next: (pages) => {
+        this.posts.set(this.merge(pages));
+        this.now.set(Date.now());
+        this.failed.set(false);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.logger.error('Failed to load stories', err);
+        this.loadedAt = 0;
+        this.failed.set(!this.posts().length);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** Every author's posts in one category, for browsing it as a feed. */
+  categoryPosts(category: StoryCategory, area: StoryArea): Observable<Tag[]> {
+    return forkJoin(
+      category.tags.map((tag) =>
+        this.tagRepo.getPaginated(CATEGORY_LIMIT, 0, undefined, { ...area, tag }).pipe(take(1)),
+      ),
+    ).pipe(map((pages) => this.merge(pages).filter((post) => storyCategoryOf(post) === category)));
+  }
+
+  markSeen(post: Tag): void {
+    const key = this.social.postKey(post);
+    if (this.seen().has(key)) return;
+    const seen = [...this.seen(), key].slice(-MAX_SEEN);
+    this.seen.set(new Set(seen));
+    writeVersionedLocalStorage(SEEN_KEY, SEEN_VERSION, seen);
+  }
+
+  checkExpiry(): void {
+    this.now.set(Date.now());
+  }
+
+  private merge(pages: readonly (readonly Tag[])[]): Tag[] {
+    const byKey = new Map(pages.flat().map((post) => [this.social.postKey(post), post]));
+    return [...byKey.values()].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }
+}

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EMPTY, Subject } from 'rxjs';
+import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { Tag } from '../../../../core/models/tag.model';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
 import { SocialInteractionsService } from '../../../../core/services/social-interactions.service';
@@ -8,12 +8,14 @@ import { SocialPlatformService } from '../../../../core/services/social-platform
 import { UserSessionService } from '../../../../core/services/user-session.service';
 import { WorkspaceStateService } from '../../../../layout/workspace/workspace-state.service';
 import { testProviders } from '../../../../test-providers';
+import { Router } from '@angular/router';
+import { NEWS_AUTHOR_ID } from '../../data/story-categories';
 import { HomePage } from './home';
 
 interface Request {
   limit: number;
   offset: number;
-  scope?: { state?: string; country?: string; wide?: boolean };
+  scope?: { state?: string; country?: string; wide?: boolean; tag?: string; userId?: string };
   result: Subject<Tag[]>;
 }
 
@@ -39,6 +41,8 @@ const worldwide = (id: string) =>
 
 describe('HomePage feed area', () => {
   let requests: Request[];
+  /** What the stories bar and category feed get back; null makes them fail. */
+  let storyRows: Tag[] | null;
   let workspace: WorkspaceStateService;
   let fixture: ComponentFixture<HomePage>;
 
@@ -69,7 +73,9 @@ describe('HomePage feed area', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('tagmate:device:feed-area');
+    localStorage.removeItem('tagmate:device:stories-seen');
     requests = [];
+    storyRows = [];
     await TestBed.configureTestingModule({
       imports: [HomePage],
       providers: [
@@ -78,6 +84,15 @@ describe('HomePage feed area', () => {
           provide: TAG_REPOSITORY,
           useValue: {
             getPaginated: (limit: number, offset: number, _q: unknown, scope: Request['scope']) => {
+              if (scope?.userId || scope?.tag) {
+                const rows = storyRows?.filter(
+                  (p) =>
+                    (!scope.userId || p.userId === scope.userId) &&
+                    (!scope.tag || p.tag === scope.tag) &&
+                    (scope.wide === undefined || (p.geoScope === 'international') === scope.wide),
+                );
+                return rows ? of(rows) : throwError(() => new Error('offline'));
+              }
               const result = new Subject<Tag[]>();
               requests.push({ limit, offset, scope, result });
               return result;
@@ -213,5 +228,94 @@ describe('HomePage feed area', () => {
     expect(skeleton()).not.toBeNull();
     await answer(1, [post('visible')]);
     expect(shown()).toEqual(['visible']);
+  });
+
+  describe('stories', () => {
+    const news = (id: string, over: Partial<Tag> = {}) =>
+      post(id, { userId: NEWS_AUTHOR_ID, title: `Title ${id}`, ...over });
+    const psc = 'https://www.keralapsc.gov.in/a.pdf';
+    const el = () => fixture.nativeElement as HTMLElement;
+    const circles = () =>
+      [...el().querySelectorAll('.dc-label')].map((label) => label.textContent?.trim());
+    const circle = (n: number) => el().querySelectorAll<HTMLButtonElement>('.dc-item')[n]!;
+    const heading = () => el().querySelector('dialog h2')?.textContent?.trim();
+    const click = async (selector: string) => {
+      el().querySelector<HTMLElement>(selector)!.click();
+      await fixture.whenStable();
+    };
+    const settle = async (done: () => boolean) => {
+      await until(done);
+      await fixture.whenStable();
+    };
+    const start = async (rows: Tag[] | null, feed: Tag[]) => {
+      storyRows = rows;
+      workspace.useHome({ state: 'KA', country: 'India' });
+      await fixture.whenStable();
+      await answer(0, feed);
+      await until(() => requests.length === 2);
+      if (requests[1]) await answer(1, []);
+    };
+
+    it("takes Todbook news out of the feed but never a resident's notice", async () => {
+      const rows = [
+        news('road'),
+        news('exam', { tag: 'job', productLink: psc }),
+        news('job', { tag: 'job' }),
+        news('fire', { tag: 'hot-now' }),
+      ];
+      await start(rows, [...rows, post('resident')]);
+      expect(circles()).toEqual(['Hot Now', 'Local', 'Exams', 'Jobs']);
+      expect(shown().sort()).toEqual(['fire', 'job', 'resident']);
+    });
+
+    it('leaves the news in the feed when the bar cannot load', async () => {
+      await start(null, [news('road')]);
+      expect(circles()).toEqual([]);
+      expect(shown()).toEqual(['road']);
+    });
+
+    it('leaves out expired news and the empty categories that follow', async () => {
+      await start([news('old', { createdAt: '2020-01-01T00:00:00Z' })], []);
+      expect(circles()).toEqual([]);
+    });
+
+    it('reads through a category into the next, then marks them read', async () => {
+      TestBed.inject(Router).initialNavigation(); // starts listening for "back"
+      const older = { createdAt: new Date(Date.now() - 60_000).toISOString() };
+      await start(
+        [news('a'), news('b', older), news('exam', { tag: 'job', productLink: psc })],
+        [],
+      );
+      circle(0).click();
+      await settle(() => !!heading());
+      const seen = [heading()];
+      for (let i = 0; i < 2; i++) {
+        await click('[aria-label="Next story"]');
+        seen.push(heading());
+      }
+      expect(seen).toEqual(['Title a', 'Title b', 'Title exam']);
+      expect(TestBed.inject(Router).url).toContain('story=local');
+
+      await click('[aria-label="Close stories"]');
+      await settle(() => !heading());
+      expect(heading()).toBeUndefined();
+      expect(TestBed.inject(Router).url).not.toContain('story=');
+      expect(circle(0).getAttribute('aria-label')).toBe('Local, all read');
+    });
+
+    it('browses a whole category, then returns to the untouched feed', async () => {
+      const resident = post('resident-notice');
+      await start([news('road'), resident], [post('question', { tag: 'help' })]);
+      circle(0).click();
+      await settle(() => !!heading());
+      await click('.sv-btn:not(.sv-btn--main)');
+      await settle(() => shown().includes('road'));
+      expect(shown().sort()).toEqual(['resident-notice', 'road']);
+
+      await click('.fb-category-banner button');
+      await settle(() => shown().includes('question'));
+      expect(shown()).toEqual(['question']);
+      expect(requests.length).toBe(2);
+    });
   });
 });

@@ -1,23 +1,27 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
+  Injector,
   NgZone,
   OnDestroy,
   OnInit,
-  QueryList,
   ViewChild,
-  ViewChildren,
+  afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Location } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 import { Subject, Subscription, forkJoin, interval, take, takeUntil } from 'rxjs';
 import { Tag, isWideScope, wideScopeLabel } from '../../../../core/models/tag.model';
@@ -30,10 +34,13 @@ import { UserSessionService } from '../../../../core/services/user-session.servi
 import { ToastService } from '../../../../core/services/toast.service';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
-import { TagEmojiPipe } from '../../../../shared/pipes/tag-emoji.pipe';
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
 import { HomeFeedCacheService } from '../../services/home-feed-cache.service';
+import { StoryArea, StoryService } from '../../services/story.service';
+import { DiscoveryCarouselComponent } from '../../components/discovery-carousel/discovery-carousel.component';
+import { StoryViewerComponent } from '../../components/story-viewer/story-viewer.component';
+import { STORY_CATEGORIES, StoryCategoryId, isStoryOnly } from '../../data/story-categories';
 import { areaIdOf, stateName } from '../../../../core/data/state-codes';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
@@ -96,16 +103,17 @@ const GUEST_GATE_THRESHOLD = 5;
     RouterLink,
     AvatarComponent,
     EmptyStateComponent,
-    TagEmojiPipe,
     TagGradientPipe,
     ContrastTextPipe,
     BusinessPostContentComponent,
     PosterBodyComponent,
+    DiscoveryCarouselComponent,
+    StoryViewerComponent,
   ],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
-export class HomePage implements OnInit, AfterViewInit, OnDestroy {
+export class HomePage implements OnInit, OnDestroy {
   /** Graphic-poster body for text-only posts; false restores the legacy gradient card. */
   protected readonly posterEnabled = POSTER_ENGINE_ENABLED;
   private static readonly mapLibrePromise = import('maplibre-gl');
@@ -133,6 +141,95 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly toast = inject(ToastService);
   protected readonly workspace = inject(WorkspaceStateService);
   private readonly sessionService = inject(UserSessionService);
+  protected readonly stories = inject(StoryService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly injector = inject(Injector);
+
+  // ── Stories ──────────────────────────────────────────────────────────────
+  // Both live in the address, so the phone's back button closes them and links to them work.
+  private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+  /** Category whose stories are open on top of the feed. */
+  protected readonly openStory = computed(() =>
+    this.stories.groups().length ? this.query().get('story') : null,
+  );
+  /** Category browsed as a feed instead of the regular one, which waits unchanged behind it. */
+  protected readonly category = computed(
+    () => STORY_CATEGORIES.find(({ id }) => id === this.query().get('category')) ?? null,
+  );
+  private readonly categoryPosts = signal<Tag[] | null>(null);
+  private readonly categoryFailed = signal(false);
+  private readonly categoryReload = signal(0);
+  /** Post being read when a category was opened, to come back to. */
+  private returnKey: string | null = null;
+  private storyOpenedHere = false;
+
+  protected readonly activeCategory = computed(
+    () =>
+      this.category()?.id ??
+      (this.workspace.feedScope()?.category === 'hot-now' ? 'hot-now' : null),
+  );
+  protected readonly viewLoading = computed(() => {
+    if (!this.workspace.feedScope()) return true;
+    if (!this.category()) return this.isLoading();
+    return !this.categoryPosts() && !this.categoryFailed();
+  });
+  protected readonly viewFailed = computed(() =>
+    this.category() ? this.categoryFailed() : this.loadError(),
+  );
+
+  private readonly loadCategory = effect((onCleanup) => {
+    const category = this.category();
+    const scope = this.workspace.feedScope();
+    this.categoryReload();
+    untracked(() => {
+      this.categoryPosts.set(null);
+      this.categoryFailed.set(false);
+      if (!category || !scope) return;
+      const request = this.stories.categoryPosts(category, this.storyArea(scope)).subscribe({
+        next: (posts) => this.categoryPosts.set(posts),
+        error: (err) => {
+          this.logger.error('Failed to load category', err);
+          this.categoryFailed.set(true);
+        },
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+  });
+
+  /** Keeps the regular feed's place while a category is shown, and returns to it afterwards. */
+  private readonly keepPlace = effect(() => {
+    const browsing = !!this.category();
+    untracked(() => {
+      if (browsing) {
+        this.returnKey ??= this.activeKey();
+        this.scroller()?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+      } else if (this.returnKey !== null) {
+        const key = this.returnKey;
+        this.returnKey = null;
+        afterNextRender(
+          () => {
+            this.activeKey.set(key);
+            this.restoreScroll();
+            this.recheckSentinel();
+          },
+          { injector: this.injector },
+        );
+      }
+    });
+  });
+
+  /** Using the services switch or Hot Now is a request to see that feed, not the category. */
+  private lastFilterKey = '';
+  private readonly leaveCategory = effect(() => {
+    const scope = this.workspace.feedScope();
+    if (!scope) return;
+    const key = `${scope.category === 'hot-now'}:${this.workspace.availableMode()}:${this.workspace.availableCategory()}`;
+    const changed = !!this.lastFilterKey && key !== this.lastFilterKey;
+    this.lastFilterKey = key;
+    if (changed && untracked(this.category)) this.closeCategory();
+  });
 
   protected readonly isLoggedIn = computed(() => {
     const u = this.sessionService.user();
@@ -148,7 +245,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   /** Freezes the scroller element when the login gate is active. */
   private readonly scrollLock = effect(() => {
-    const el = this.scroller?.nativeElement;
+    const el = this.scroller()?.nativeElement;
     if (!el) return;
     el.style.overflowY = this.showLoginGate() ? 'hidden' : '';
   });
@@ -171,7 +268,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly PULL_THRESHOLD = 64;
   private readonly PULL_MAX = 110;
   @ViewChild('pullIndicator') private pullIndicator?: ElementRef<HTMLElement>;
-  private readonly pullListeners = new AbortController();
   private syncPullListener?: () => void;
 
   /** Where the next page starts, within the kind of post being loaded (see `wide`). */
@@ -191,20 +287,18 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   /** Area (state+country) the currently-loaded posts are scoped to — `null` before the first load. */
   private loadedAreaId: string | null = null;
 
-  @ViewChild('scroller') private scroller?: ElementRef<HTMLElement>;
-  @ViewChild('scrollSentinel') private sentinel?: ElementRef<HTMLElement>;
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private readonly sentinel = viewChild<ElementRef<HTMLElement>>('scrollSentinel');
   @ViewChild('drawerMap') private drawerMapElement?: ElementRef<HTMLDivElement>;
   private observer?: IntersectionObserver;
   private drawerMap?: MapLibreMap;
   private drawerMarker?: MapLibreMarker;
   private drawerResizeObserver?: ResizeObserver;
 
-  @ViewChildren('slideEl') private slideEls?: QueryList<ElementRef<HTMLElement>>;
-  private slideObserver?: IntersectionObserver;
+  private readonly slideEls = viewChildren<ElementRef<HTMLElement>>('slideEl');
 
   /** rAF gate so the scroll handler runs at most once per frame. */
   private activeRafPending = false;
-  private scrollListener?: () => void;
 
   /** Key of the slide currently centered in the scroller — drives the fixed top row. */
   protected readonly activeKey = signal<string>('');
@@ -240,11 +334,13 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly feedCandidates = computed(() =>
     this.posts().filter((post) => {
       if (post.tag === 'bulletin') return false;
-      if (this.social.isHidden(post)) return false;
-      if (this.platform.isBlocked(post.userId)) return false;
-      return true;
+      return this.isAllowed(post);
     }),
   );
+
+  private isAllowed(post: Tag): boolean {
+    return !this.social.isHidden(post) && !this.platform.isBlocked(post.userId);
+  }
 
   /**
    * Offers the loaded areas to the picker. Posts never decide which area is being browsed: a
@@ -264,6 +360,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.loadedAreaId = areaId;
 
     untracked(() => {
+      this.stories.load(this.storyArea(scope));
       this.retry();
     });
   });
@@ -280,7 +377,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (typeof requestAnimationFrame === 'undefined') return;
 
     requestAnimationFrame(() => {
-      this.scroller?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+      this.scroller()?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
       this.activeKey.set('');
       this.queueActiveSlideUpdate();
     });
@@ -289,9 +386,12 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   protected readonly slides = computed<FeedSlide[]>(() => {
     const myUid = this.platform.myUid();
     const scope = this.workspace.feedScope();
+    const source = this.category()
+      ? (this.categoryPosts() ?? []).filter((post) => this.isAllowed(post))
+      : this.feedCandidates().filter((post) => this.matchesScope(post, scope));
 
-    return this.feedCandidates()
-      .filter((post) => isPostLive(post) && this.matchesScope(post, scope))
+    return source
+      .filter((post) => isPostLive(post))
       .sort(
         (a, b) =>
           Number(isWideScope(a)) - Number(isWideScope(b)) ||
@@ -320,7 +420,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     const adsOn = this.workspace.availableMode();
     if (!scope) return 0;
     return this.feedCandidates().filter(
-      (post) => isPostLive(post) && this.isInArea(post, scope) && isAvailablePost(post) !== adsOn,
+      (post) =>
+        isPostLive(post) &&
+        this.isInArea(post, scope) &&
+        !this.isInStories(post) &&
+        isAvailablePost(post) !== adsOn,
     ).length;
   });
 
@@ -339,12 +443,53 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     });
   });
 
+  /**
+   * Listens on the scroller for as long as that element exists. Tied to the element rather than
+   * to a lifecycle hook because hot reload swaps the elements but keeps this instance: hooks do
+   * not run again, which used to leave the feed without paging, tracking or pull-to-refresh.
+   */
+  private readonly wireScroller = afterRenderEffect((onCleanup) => {
+    const scroller = this.scroller()?.nativeElement;
+    const sentinel = this.sentinel()?.nativeElement;
+    if (!scroller) return;
+    const listeners = new AbortController();
+    onCleanup(() => {
+      listeners.abort();
+      this.observer?.disconnect();
+      this.observer = undefined;
+    });
+
+    untracked(() => {
+      this.restoreScroll();
+      this.watchCenteredSlide(scroller, listeners.signal);
+      this.watchPullToRefresh(scroller, listeners.signal);
+      if (sentinel) this.watchSentinel(scroller, sentinel);
+    });
+  });
+
+  /** Re-observes the slides whenever the rendered list changes (new page, insert, deletion). */
+  private readonly wireSlides = afterRenderEffect((onCleanup) => {
+    const scroller = this.scroller()?.nativeElement;
+    const slides = this.slideEls();
+    if (!scroller) return;
+    const observer = this.watchSlideVisibility(scroller, slides);
+    onCleanup(() => observer?.disconnect());
+    // A newly-inserted live post can push the centered slide down or become the new centered
+    // slide — recompute so the top row keeps up.
+    untracked(() => this.queueActiveSlideUpdate());
+  });
+
   constructor() {
+    void this.wireScroller;
+    void this.wireSlides;
     void this.fillEmptyView;
     void this.syncFeedAreas;
     void this.scopedReload;
     void this.scrollScopeToTop;
     void this.scrollLock;
+    void this.loadCategory;
+    void this.keepPlace;
+    void this.leaveCategory;
   }
 
   ngOnInit(): void {
@@ -354,7 +499,10 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (typeof window !== 'undefined') {
       interval(EXPIRY_CHECK_MS)
         .pipe(takeUntil(this.destroy$))
-        .subscribe(() => this.dropExpiredAhead());
+        .subscribe(() => {
+          this.dropExpiredAhead();
+          this.stories.checkExpiry();
+        });
     }
 
     this.tagRepo
@@ -396,49 +544,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  ngAfterViewInit(): void {
-    this.restoreScroll();
-    this.watchCenteredSlide();
-    this.watchPullToRefresh();
-
-    if (typeof IntersectionObserver === 'undefined') return;
-
-    this.watchSlideVisibility();
-
-    if (!this.sentinel) return;
-
-    this.observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0]?.isIntersecting &&
-          this.hasMore() &&
-          !this.loadError() &&
-          !this.isLoadingMore() &&
-          !this.replacing &&
-          !this.isLoading()
-        ) {
-          this.loadPosts();
-        }
-      },
-      // Root is the inner scroller, not the window — that is what actually scrolls.
-      { root: this.scroller?.nativeElement ?? null, rootMargin: '600px' },
-    );
-
-    this.observer.observe(this.sentinel.nativeElement);
-  }
-
   ngOnDestroy(): void {
     this.saveFeed();
     this.feedRequest?.unsubscribe();
-    this.pullListeners.abort();
-    this.observer?.disconnect();
-    this.slideObserver?.disconnect();
-    if (this.scrollListener && this.scroller) {
-      this.scroller.nativeElement.removeEventListener('scroll', this.scrollListener);
-    }
-    if (this.scroller) {
-      this.scroller.nativeElement.style.overflowY = '';
-    }
     this.destroy$.next();
     this.destroy$.complete();
     this.destroyDrawerMap();
@@ -745,52 +853,55 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.drawerMap = undefined;
   }
 
-  /**
-   * Observes every rendered slide and keeps `liveKeys` in sync, re-attaching
-   * whenever the rendered list changes (new page, realtime insert, deletion).
-   */
-  private watchSlideVisibility(): void {
-    const live = new Set<string>();
-
-    this.slideObserver = new IntersectionObserver(
+  /** Loads the next page when the end of the list comes near. */
+  private watchSentinel(scroller: HTMLElement, sentinel: HTMLElement): void {
+    if (typeof IntersectionObserver === 'undefined') return;
+    this.observer = new IntersectionObserver(
       (entries) => {
-        let changed = false;
+        if (
+          entries.at(-1)?.isIntersecting &&
+          !this.category() &&
+          this.hasMore() &&
+          !this.loadError() &&
+          !this.isLoadingMore() &&
+          !this.replacing &&
+          !this.isLoading()
+        ) {
+          this.loadPosts();
+        }
+      },
+      // Root is the inner scroller, not the window — that is what actually scrolls.
+      { root: scroller, rootMargin: '600px' },
+    );
+    this.observer.observe(sentinel);
+  }
 
+  /** Keeps `liveKeys` in step with which of these slides are near the viewport. */
+  private watchSlideVisibility(
+    scroller: HTMLElement,
+    slides: readonly ElementRef<HTMLElement>[],
+  ): IntersectionObserver | undefined {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const live = new Set(this.liveKeys());
         for (const entry of entries) {
           const key = (entry.target as HTMLElement).dataset['key'];
           if (!key) continue;
-
-          if (entry.isIntersecting) {
-            if (!live.has(key)) {
-              live.add(key);
-              changed = true;
-            }
-          } else if (live.delete(key)) {
-            changed = true;
-          }
+          if (entry.isIntersecting) live.add(key);
+          else live.delete(key);
         }
-
         // Signal write schedules change detection on its own — no NgZone needed.
-        if (changed) this.liveKeys.set(new Set(live));
+        const before = this.liveKeys();
+        if (live.size !== before.size || [...live].some((key) => !before.has(key))) {
+          this.liveKeys.set(live);
+        }
       },
       // One screen of lead-in/lead-out, so the next post is ready before it snaps in.
-      { root: this.scroller?.nativeElement ?? null, rootMargin: '100% 0px' },
+      { root: scroller, rootMargin: '100% 0px' },
     );
-
-    const reobserve = () => {
-      this.slideObserver?.disconnect();
-      for (const el of this.slideEls ?? []) {
-        this.slideObserver?.observe(el.nativeElement);
-      }
-    };
-
-    reobserve();
-    this.slideEls?.changes.pipe(takeUntil(this.destroy$)).subscribe(() => {
-      reobserve();
-      // A newly-inserted live post can push the centered slide down or
-      // become the new centered slide — recompute so the top row keeps up.
-      this.queueActiveSlideUpdate();
-    });
+    for (const slide of slides) observer.observe(slide.nativeElement);
+    return observer;
   }
 
   /**
@@ -801,16 +912,12 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
    * prepended and shifts the list), and reading `offsetTop`/`clientHeight`
    * directly stays correct in those cases.
    */
-  private watchCenteredSlide(): void {
-    const scrollerEl = this.scroller?.nativeElement;
-    if (!scrollerEl) return;
-
-    this.scrollListener = () => {
+  private watchCenteredSlide(scroller: HTMLElement, signal: AbortSignal): void {
+    const onScroll = () => {
       this.syncPullListener?.();
       this.queueActiveSlideUpdate();
     };
-
-    scrollerEl.addEventListener('scroll', this.scrollListener, { passive: true });
+    scroller.addEventListener('scroll', onScroll, { passive: true, signal });
     // Seed the initial state so the top row is right on first paint.
     this.queueActiveSlideUpdate();
   }
@@ -826,9 +933,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private updateActiveSlide(): void {
-    const scrollerEl = this.scroller?.nativeElement;
-    const els = this.slideEls;
-    if (!scrollerEl || !els || !els.length) return;
+    const scrollerEl = this.scroller()?.nativeElement;
+    const els = this.slideEls();
+    if (!scrollerEl || !els.length) return;
 
     const scrollerRect = scrollerEl.getBoundingClientRect();
     const centre = scrollerRect.top + scrollerRect.height / 2;
@@ -854,6 +961,48 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (bestKey && bestKey !== this.activeKey()) {
       this.activeKey.set(bestKey);
     }
+  }
+
+  protected openStories(id: StoryCategoryId): void {
+    this.storyOpenedHere = true;
+    void this.setQuery({ story: id });
+  }
+
+  protected closeStories(): void {
+    // Going back keeps the history clean; a shared link has nothing of ours to go back to.
+    if (this.storyOpenedHere) this.location.back();
+    else void this.setQuery({ story: null }, true);
+    this.storyOpenedHere = false;
+  }
+
+  /** "All ..." in the viewer: browse the whole category in the feed. */
+  protected browseCategory(id: StoryCategoryId): void {
+    this.storyOpenedHere = false;
+    const scope = this.workspace.feedScope();
+    if (id === 'hot-now' && scope) {
+      this.workspace.availableMode.set(false);
+      this.workspace.availableCategory.set(null);
+      this.workspace.feedScope.set({ ...scope, category: 'hot-now' });
+    }
+    void this.setQuery({ story: null, category: id === 'hot-now' ? null : id }, true);
+  }
+
+  protected closeCategory(): void {
+    void this.setQuery({ story: null, category: null });
+  }
+
+  private setQuery(queryParams: Record<string, string | null>, replaceUrl = false) {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      replaceUrl,
+    });
+  }
+
+  protected retryView(): void {
+    if (this.category()) this.categoryReload.update((n) => n + 1);
+    else this.retry();
   }
 
   protected retry(): void {
@@ -917,11 +1066,14 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   private currentScopeFilter(wide: boolean): FeedPageScope | undefined {
     const scope = this.workspace.feedScope();
-    if (!scope) return undefined;
+    return scope ? { ...this.storyArea(scope), wide } : undefined;
+  }
+
+  private storyArea(scope: FeedScope): StoryArea {
     // `location` falls back to the country name when a post has no `state` (see areasFor/toScope).
     const hasDistinctState =
       scope.location.trim().toLowerCase() !== scope.country.trim().toLowerCase();
-    return { state: hasDistinctState ? scope.location : undefined, country: scope.country, wide };
+    return { state: hasDistinctState ? scope.location : undefined, country: scope.country };
   }
 
   /** Restores the feed left behind by an earlier visit, then quietly picks up what is new. */
@@ -942,9 +1094,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   private restoreScroll(): void {
     const key = this.activeKey();
-    const scrollerEl = this.scroller?.nativeElement;
+    const scrollerEl = this.scroller()?.nativeElement;
     if (!key || !scrollerEl) return;
-    const slide = this.slideEls?.find((el) => el.nativeElement.dataset['key'] === key);
+    const slide = this.slideEls().find((el) => el.nativeElement.dataset['key'] === key);
     if (slide) scrollerEl.scrollTop = slide.nativeElement.offsetTop;
   }
 
@@ -957,7 +1109,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       localLoaded: this.localLoaded,
       hasMore: this.hasMore(),
       loadedAreaId: this.loadedAreaId,
-      activeKey: this.activeKey(),
+      activeKey: this.returnKey ?? this.activeKey(),
       scopeKey: this.lastScopeKey,
     });
   }
@@ -973,9 +1125,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** Wires up touch tracking on the scroller for pull-to-refresh. */
-  private watchPullToRefresh(): void {
-    const el = this.scroller?.nativeElement;
-    if (!el || typeof TouchEvent === 'undefined') return;
+  private watchPullToRefresh(el: HTMLElement, signal: AbortSignal): void {
+    if (typeof TouchEvent === 'undefined') return;
 
     let startX = 0;
     let startY: number | null = null;
@@ -1019,7 +1170,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       if (refresh) this.pullToRefresh();
     };
 
-    const { signal } = this.pullListeners;
     el.addEventListener(
       'touchstart',
       (event) => {
@@ -1047,7 +1197,10 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private pullToRefresh(): void {
-    if (this.refreshing() || !this.workspace.feedScope()) return this.setPull(0, true);
+    const scope = this.workspace.feedScope();
+    if (this.refreshing() || !scope) return this.setPull(0, true);
+    this.stories.load(this.storyArea(scope), true);
+    if (this.category()) this.categoryReload.update((n) => n + 1);
     this.refreshing.set(true);
     this.refreshHead(false);
   }
@@ -1109,7 +1262,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
           if (!silent) {
             // Scroll snapping would otherwise hold on to the old first post and hide new ones.
             this.cdr.detectChanges();
-            this.scroller?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+            this.scroller()?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
           }
 
           if (
@@ -1218,9 +1371,10 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   /** Observing again re-reports a sentinel still in view, so a short feed keeps filling. */
   private recheckSentinel(): void {
-    if (!this.sentinel || !this.hasMore()) return;
-    this.observer?.unobserve(this.sentinel.nativeElement);
-    this.observer?.observe(this.sentinel.nativeElement);
+    const sentinel = this.sentinel()?.nativeElement;
+    if (!sentinel || !this.hasMore()) return;
+    this.observer?.unobserve(sentinel);
+    this.observer?.observe(sentinel);
   }
 
   /** Best available place/address text for the fixed top row. */
@@ -1271,10 +1425,16 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     return this.areaIdFor(post) === scope.areaId;
   }
 
+  /** News read in the stories bar is not repeated here, unless the bar could not load it. */
+  private isInStories(post: Tag): boolean {
+    return isStoryOnly(post) && !this.stories.failed();
+  }
+
   private matchesScope(post: Tag, scope: FeedScope | null): boolean {
     if (!scope) return false;
     if (!this.isInArea(post, scope)) return false;
     if (scope.category === 'hot-now') return this.mainCategoryFor(post) === 'hot-now';
+    if (this.isInStories(post)) return false;
 
     const available = isAvailablePost(post);
     if (!this.workspace.availableMode()) return !available;

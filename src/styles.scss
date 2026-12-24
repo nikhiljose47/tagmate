@@ -733,32 +733,11 @@ textarea {
   }
 }
 
-/* Narrowest phones: the search box was squeezed to two letters and the switch label was cut off.
-   The label gets the whole row; Hot Now and Log in keep one mark each (both have a full name for
-   screen readers) and the search box takes the space. */
-@media (max-width: 360px) {
-  .topbar-service-strip.topbar-service-strip.topbar-service-strip {
-    grid-column: 1 / -1;
-    justify-content: center;
-  }
-  .home-hot-now-label.home-hot-now-label.home-hot-now-label,
-  .topbar-login-btn.topbar-login-btn.topbar-login-btn > i {
-    display: none;
-  }
-}
-
 /* Page zoom >= 200% on phones yields < 320 CSS px. Let content reflow to the
    real viewport instead of being clipped by the 320px floor. */
 @media (max-width: 319px) {
   html,
   body {
     min-width: 0;
-  }
-  /* Topbar strip (component-scoped styles; repeated class wins over the scoped rule). */
-  .topbar-service-strip.topbar-service-strip.topbar-service-strip {
-    grid-column: 1 / -1;
-  }
-  .service-mode-question.service-mode-question.service-mode-question {
-    white-space: normal;
   }
 }

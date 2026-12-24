@@ -41,6 +41,9 @@ export default defineConfig({
   ],
   use: {
     baseURL: 'http://127.0.0.1:8788',
+    /* The app's service worker makes its own requests, which page.route() cannot see: left on,
+       tests with a mocked backend would quietly reach the real database. */
+    serviceWorkers: 'block',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

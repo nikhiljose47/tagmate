@@ -220,6 +220,7 @@ export class TagDataService {
     search?: string,
     scope?: {
       tag?: string;
+      userId?: string;
       postSubtype?: string;
       state?: string;
       country?: string;
@@ -234,6 +235,7 @@ export class TagDataService {
       .range(offset, offset + limit - 1);
 
     if (scope?.tag) query = query.eq('tag', scope.tag);
+    if (scope?.userId) query = query.eq('user_id', scope.userId);
     if (scope?.postSubtype) query = query.eq('post_subtype', scope.postSubtype);
     if (scope?.wide === true) query = query.in('geo_scope', ['national', 'international']);
     if (scope?.wide === false) {

@@ -10,6 +10,7 @@ export interface BoundingBox {
 
 export interface FeedPageScope {
   tag?: string;
+  userId?: string;
   postSubtype?: string;
   state?: string;
   country?: string;

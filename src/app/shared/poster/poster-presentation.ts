@@ -1,3 +1,4 @@
+import { postSource, withoutWrittenSource } from '../utils/post-source.util';
 import { Tag } from '../../core/models/tag.model';
 import { POSTER_ASSET_INDEX } from './poster-asset-index.generated';
 import { resolveSubject, SubjectMatch } from './poster-subjects';
@@ -510,6 +511,8 @@ export function normalizePost(post: Tag, id: string): PostViewData {
   const bodyLines = !stored || lines[0]?.trim() === title ? [rest, ...lines.slice(1)] : lines;
   const summary = str(pres?.['summary']) ?? str(bodyLines.join('\n'));
 
+  const source = postSource(post);
+
   const facts: Fact[] = [];
   const start = validDate(post.eventStart);
   if (start) facts.push({ kind: 'date', label: 'When', value: formatDate(start) });
@@ -537,9 +540,9 @@ export function normalizePost(post: Tag, id: string): PostViewData {
     category: post.tag || 'general',
     origin: ingest ? 'ingested' : post.postType === 'business' ? 'business' : 'user',
     title,
-    summary,
+    summary: source && summary ? str(withoutWrittenSource(summary)) : summary,
     facts,
-    sourceLabel: str(ingest?.['source']),
+    sourceLabel: source?.name,
     lang,
     titleSize:
       title.length > 48 || longestWord > 16

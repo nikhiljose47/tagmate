@@ -1,3 +1,4 @@
+import { postSource, withoutWrittenSource } from '../../../../shared/utils/post-source.util';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -434,16 +435,12 @@ export class PostDetailPage implements OnInit {
   }
 
   /** Attribution for imported (licensed/official) posts; null for ordinary user posts. Links are https-only. */
-  protected ingestSource(post: Tag): { text: string; url: string | null } | null {
-    const ing = post.templateData?.['ingest'] as
-      | { attribution?: unknown; source_url?: unknown }
-      | undefined;
-    if (!ing || typeof ing !== 'object' || typeof ing.attribution !== 'string') return null;
-    const url =
-      typeof ing.source_url === 'string' && ing.source_url.startsWith('https://')
-        ? ing.source_url
-        : null;
-    return { text: ing.attribution.slice(0, 300), url };
+  protected readonly postSource = postSource;
+
+  /** The post's text, without the source line that is shown as a link below it. */
+  protected bodyText(post: Tag): string {
+    const text = post.highlight ?? '';
+    return postSource(post) ? withoutWrittenSource(text) : text;
   }
 
   protected openMap(): void {

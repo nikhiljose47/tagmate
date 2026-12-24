@@ -161,44 +161,10 @@
       </div>
 
       @if (isHome()) {
-      <span class="home-hot-now-wrap">
-        <button
-          type="button"
-          class="home-hot-now-chip"
-          [class.active]="workspace.feedScope()?.category === 'hot-now'"
-          [class.has-badge]="hotNowBadgeCount() > 0"
-          (click)="onHotNowChipClick()"
-          [attr.aria-label]="
-              'Hot now in ' +
-              (homeState()?.state || 'your area') +
-              (hotNowBadgeCount() > 0 ? ' new posts' : '')
-            "
-          [attr.title]="
-              'Hot now in ' + (homeState()?.state || 'your area') + ' - urgent posts, last 2 hours'
-            "
-        >
-          <span class="home-hot-now-label">
-            <span>Hot</span>
-            <span>Now</span>
-          </span>
-          <i class="bi bi-fire home-hot-now-icon" aria-hidden="true"></i>
-          @if (hotNowBadgeCount() > 0) {
-          <span class="home-hot-now-badge" aria-hidden="true"
-            >{{ hotNowBadgeCount() > 9 ? '9+' : hotNowBadgeCount() }}</span
-          >
-          }
-        </button>
-        @if (hotNowInfoOpen()) {
-        <span class="home-hot-now-info" role="status">
-          <i class="bi bi-info-circle" aria-hidden="true"></i>
-          No hot news around
-        </span>
-        }
-      </span>
-
-      <!-- Wide screens: compact services switch beside Hot Now (phones use the strip below) -->
       <span class="service-mode-inline">
-        <span class="service-mode-question" aria-hidden="true">Services</span>
+        <span class="service-mode-question" aria-hidden="true"
+          ><span>Looking for <br /></span>services?</span
+        >
         <button
           type="button"
           class="service-mode-toggle"
@@ -314,30 +280,9 @@
       }
     </div>
     } @else {
-    <a class="topbar-login-btn" routerLink="/login" aria-label="Log in">
-      <i class="bi bi-person-circle" aria-hidden="true"></i>
-      <span>Log in</span>
-    </a>
+    <a class="topbar-login-btn" routerLink="/login" aria-label="Log in"> Log in </a>
     }
   </div>
-
-  <!-- ── Services mode — second row of the topbar, phones only ── -->
-  @if (isHome()) {
-  <div class="topbar-service-strip">
-    <span class="service-mode-question">Looking for services?</span>
-    <button
-      type="button"
-      class="service-mode-toggle"
-      role="switch"
-      [attr.aria-checked]="workspace.availableMode()"
-      [class.on]="workspace.availableMode()"
-      (click)="toggleAvailableMode()"
-      aria-label="Show services"
-    >
-      <span class="service-mode-knob"></span>
-    </button>
-  </div>
-  }
 </header>
 
 <!--

@@ -1,0 +1,34 @@
+@if (loading()) {
+<div class="dc-row" aria-hidden="true">
+  @for (n of placeholders; track n) {
+  <span class="dc-item">
+    <span class="dc-ring dc-ring--empty"></span>
+    <span class="dc-label dc-label--empty"></span>
+  </span>
+  }
+</div>
+} @else if (groups().length) {
+<nav class="dc-row" aria-label="News by category">
+  @for (group of groups(); track group.category.id) {
+  <button
+    type="button"
+    class="dc-item"
+    aria-haspopup="dialog"
+    [class.unread]="group.unseen > 0"
+    [class.active]="active() === group.category.id"
+    [style.--dc-tone]="group.category.tone"
+    [attr.aria-label]="
+      group.category.label + ', ' + (group.unseen ? group.unseen + ' new' : 'all read')
+    "
+    (click)="opened.emit(group.category.id)"
+  >
+    <span class="dc-ring">
+      <span class="dc-disc"
+        ><i class="bi" [class]="group.category.icon" aria-hidden="true"></i
+      ></span>
+    </span>
+    <span class="dc-label">{{ group.category.label }}</span>
+  </button>
+  }
+</nav>
+}

@@ -200,14 +200,14 @@
               "
             ><strong>{{ post.username || 'Anonymous' }}</strong></a
           >
-          <span class="post-body">{{ post.highlight || 'Untitled post' }}</span>
+          <span class="post-body">{{ bodyText(post) || 'Untitled post' }}</span>
         </p>
-        } @if (ingestSource(post); as src) {
+        } @if (postSource(post); as src) {
         <p class="post-source">
           <small
             >Source: @if (src.url) {
-            <a [href]="src.url" target="_blank" rel="noopener noreferrer">{{ src.text }}</a>
-            } @else { {{ src.text }} }</small
+            <a [href]="src.url" target="_blank" rel="noopener noreferrer">{{ src.name }}</a>
+            } @else { {{ src.name }} }</small
           >
         </p>
         } @if (post.pollOptions?.length) {

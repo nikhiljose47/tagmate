@@ -1,0 +1,104 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: var(--tm-feed-width, 680px);
+  margin: 0 auto;
+  background: var(--tm-surface);
+}
+
+.dc-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.dc-item {
+  display: flex;
+  flex: 0 0 62px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tm-text);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--tm-text);
+    outline-offset: -1px;
+  }
+}
+
+.dc-ring {
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  padding: 2px;
+  border: 1.5px solid var(--tm-border);
+  border-radius: 50%;
+}
+
+.unread .dc-ring {
+  border-color: var(--dc-tone);
+}
+
+.active .dc-ring {
+  border-color: var(--tm-text);
+}
+
+.dc-disc {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dc-tone) 10%, var(--tm-surface));
+  /* Mixed with the text colour so the icon stays readable on dark themes too. */
+  color: color-mix(in srgb, var(--dc-tone) 72%, var(--tm-text));
+  font-size: 22px;
+  line-height: 1;
+}
+
+.dc-item:hover .dc-disc {
+  background: color-mix(in srgb, var(--dc-tone) 17%, var(--tm-surface));
+}
+
+.dc-label {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--tm-text-secondary);
+  font-size: 11.5px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unread .dc-label,
+.active .dc-label {
+  color: var(--tm-text);
+  font-weight: 600;
+}
+
+.dc-ring--empty {
+  border-color: transparent;
+  background: var(--tm-border-subtle);
+}
+
+.dc-label--empty {
+  width: 36px;
+  height: 9px;
+  margin: 3px 0;
+  border-radius: 4px;
+  background: var(--tm-border-subtle);
+}
