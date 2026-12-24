@@ -230,7 +230,7 @@ All adapters share `contract.mjs` (`ingest()` now also writes the foundation col
 ## Source registry and scheduler (24 December 2026; replaces the schedule and `INGEST_<NAME>_ENABLED=true` steps above)
 
 - **Registry:** `ingest_sources` (one row per real source) and `ingest_source_arenas` (10 arenas, many to many). Seeded sources are off with no rights recorded.
-- **Scheduler:** one tick, `17 */2 * * *` UTC, runs `run.mjs due --write --scheduled`. It claims due sources with a lease, one at a time. Active only when repo variables `INGEST_SCHEDULE_ENABLED=true` and `INGEST_SCHEDULE_MODE=write` are set. `INGEST_<NAME>_ENABLED=false` still stops one adapter.
+- **Scheduler:** one tick, `17 */2 * * *` UTC, runs `run.mjs due --write --scheduled`. It claims due sources with a lease, one at a time. On by default since 24 December 2026: it reads only sources the owner allowed and scheduled in the admin app. "Pause all" there stops it; the repository variable `INGEST_SCHEDULE_ENABLED=false` is the emergency stop.
 - **New feeds:** adapters `rss` and `json_feed` read any allowed public https feed without code changes. Limits: listed hosts only, public addresses only, 3 redirects, 5 MB, robots.txt.
 - **Failures:** retry later each time; paused after 5 in a row. `set_ingest_pause(true)` stops scheduled reading and automatic publishing.
 - **Never automatic:** the alerts arena, tags `alert`, `health` and `help`, and sources only in polls, social or partners.
