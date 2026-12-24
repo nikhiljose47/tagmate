@@ -11,7 +11,7 @@
 
 @media (max-width: 760px) {
   .detail-page {
-    height: calc(100dvh - 37px - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 48px - var(--tm-bottom-nav-h, 0px));
   }
 }
 

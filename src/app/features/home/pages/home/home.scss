@@ -13,10 +13,9 @@
    predictably and the app shell — topbar + nav — never moves.
 ───────────────────────────────────────────────────────────── */
 
-/* The topbar grows a second row (the feed-category chip strip) only on this
+/* The phone topbar grows a second row (the services switch) only on this
    page — `main-container`'s shared padding-top doesn't know about that, so
-   this page alone has to push its own content down to clear it: 30px on
-   tablet/desktop, 26px on phones. This MUST be `padding-top`, not
+   this page alone has to push its own content down to clear it on phones. This MUST be `padding-top`, not
    `margin-top`: :host has no border/padding of its own otherwise, so a
    margin on it collapses straight through `.workspace-router` (which also
    has no padding) and escapes into `.main-container` — extra space that
@@ -30,21 +29,22 @@
   flex-direction: column;
   /* Wide desktop: app topbar, no bottom bar. */
   height: calc(100dvh - var(--tm-topbar-h, 52px));
-  padding-top: 28px;
+  /* The services switch sits in the main topbar row here; only phones have a second row. */
+  padding-top: 0;
   overflow: hidden;
 }
 
-/* Tablet / narrow desktop: app topbar + 64px bottom bar. */
+/* Tablet / narrow desktop: app topbar + bottom bar (only when signed in). */
 @media (max-width: 1023px) {
   :host {
-    height: calc(100dvh - var(--tm-topbar-h, 52px) - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--tm-topbar-h, 52px) - var(--tm-bottom-nav-h, 0px));
   }
 }
 
 /* Phones: compact topbar rows. */
 @media (max-width: 760px) {
   :host {
-    height: calc(100dvh - 48px - 64px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 48px - var(--tm-bottom-nav-h, 0px));
     padding-top: 24px;
   }
 }
@@ -1577,9 +1577,12 @@
   }
 }
 
-/* The state prompt is fixed above the bottom bar: give it its own space so it never
-   covers a post. */
+/* The state prompt is fixed at the bottom (above the bar when signed in): give it its own
+   space while it is open so it never covers a post. */
 @media (max-width: 760px) {
+  :host-context(body:has(.hood-prompt)) {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
   :host-context(body:has(.hood-prompt.with-nav)) {
     padding-bottom: 68px;
   }
@@ -1593,15 +1596,19 @@
     --fb-slide-h: calc(100% - 14px);
     scroll-snap-type: none;
   }
-  /* The topbar strip wraps to a second line here; keep posts below it. */
-  :host {
-    padding-top: 2.75rem;
+  /* The phone topbar strip wraps to a second line here; keep posts below it. */
+  @media (max-width: 760px) {
+    :host {
+      padding-top: 2.75rem;
+    }
   }
   :host-context(body:has(.hood-prompt)) {
     padding-bottom: 28px;
   }
-  :host-context(body:has(.hood-prompt.with-nav)) {
-    padding-bottom: 92px;
+  @media (max-width: 1023px) {
+    :host-context(body:has(.hood-prompt)) {
+      padding-bottom: 92px;
+    }
   }
   .fb-slide {
     height: auto;

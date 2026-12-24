@@ -10,7 +10,16 @@
 }
 
 .main-container {
+  /* Height the bottom bar takes from pages: nothing when signed out (no bar) or on wide screens. */
+  --tm-bottom-nav-h: 0px;
+
   min-height: 100dvh;
+}
+
+@media (max-width: 1023px) {
+  .main-container.with-nav {
+    --tm-bottom-nav-h: calc(64px + env(safe-area-inset-bottom));
+  }
 }
 
 /* Topbar is fixed (out-of-flow) — push content below it with padding-top */

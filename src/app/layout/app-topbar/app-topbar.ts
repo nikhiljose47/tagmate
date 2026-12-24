@@ -182,7 +182,7 @@ export class AppTopbarComponent implements OnDestroy {
   protected readonly searchPlaceholder = computed(() => {
     if (!this.workspace.availableMode()) return 'Search or filter posts';
     const category = this.selectedAvailableCategory();
-    return category ? `Search ${category.label}` : 'Search advertisements & services';
+    return category ? `Search ${category.label}` : 'Search services';
   });
 
   /**

@@ -4,7 +4,8 @@
 ───────────────────────────────────────────────────────────── */
 
 /* The header is a single grid: row 1 is the main bar (brand/nav/search/
-   actions), row 2 is the optional feed-mode switch (home only).
+   actions), row 2 is the optional feed-mode switch (home on phones only;
+   wider screens show it beside Hot Now).
    Both rows share the header's background/blur so the switch reads as part
    of the topbar rather than a separate bar, and height is auto — it just
    collapses to nothing when the strip isn't rendered, so there's no
@@ -543,20 +544,9 @@
   }
 }
 
-.hood-modal-count {
-  flex: 0 0 auto;
-  margin-left: auto;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--tm-muted);
-  background: color-mix(in srgb, var(--tm-muted) 12%, transparent);
-  border-radius: 999px;
-  padding: 2px 7px;
-}
-
 .hood-modal-check {
   flex: 0 0 auto;
-  margin-left: 6px;
+  margin-left: auto;
   font-size: 18px;
   color: var(--tm-primary);
 }
@@ -902,16 +892,18 @@
 
 /* ── Local / advertisements mode switch below the search row ───── */
 .topbar-service-strip {
-  grid-column: 3;
   grid-row: 2;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: flex-end;
-  justify-self: center;
-  gap: 9px;
-  width: min(100%, 660px);
-  min-height: 28px;
-  padding: 3px 0 5px;
+}
+
+.service-mode-inline {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 7px;
+  margin-left: 6px;
 }
 
 .service-mode-question {
@@ -1382,9 +1374,14 @@
      is hidden) — "column 3" no longer means the search column, so the strip
      needs its own mobile override to stay under column 2 (center/search). */
   .topbar-service-strip {
+    display: flex;
     grid-column: 2;
     width: 100%;
     justify-self: stretch;
+  }
+
+  .service-mode-inline {
+    display: none;
   }
 
   /* Messages icon lives in the mobile bottom nav — hide the topbar duplicate. */
@@ -1500,10 +1497,6 @@
   }
 
   .topbar-search-row {
-    width: min(100%, 560px);
-  }
-
-  .topbar-service-strip {
     width: min(100%, 560px);
   }
 

@@ -88,7 +88,7 @@
         </button>
 
         @if (availableCategoryMenuOpen()) {
-        <div class="available-category-menu" role="menu" aria-label="Advertisement categories">
+        <div class="available-category-menu" role="menu" aria-label="Service categories">
           <button
             type="button"
             role="menuitemradio"
@@ -97,7 +97,7 @@
             (click)="selectAvailableCategory(null)"
           >
             <i class="bi bi-grid" aria-hidden="true"></i>
-            <span>All advertisements & services</span>
+            <span>All services</span>
           </button>
           @for (option of availableCategories; track option.value) {
           <button
@@ -195,6 +195,22 @@
           No hot news around
         </span>
         }
+      </span>
+
+      <!-- Wide screens: compact services switch beside Hot Now (phones use the strip below) -->
+      <span class="service-mode-inline">
+        <span class="service-mode-question" aria-hidden="true">Services</span>
+        <button
+          type="button"
+          class="service-mode-toggle"
+          role="switch"
+          [attr.aria-checked]="workspace.availableMode()"
+          [class.on]="workspace.availableMode()"
+          (click)="toggleAvailableMode()"
+          aria-label="Show services"
+        >
+          <span class="service-mode-knob"></span>
+        </button>
       </span>
       }
     </div>
@@ -306,10 +322,10 @@
     }
   </div>
 
-  <!-- ── Local / advertisements mode — second row of the topbar ── -->
+  <!-- ── Services mode — second row of the topbar, phones only ── -->
   @if (isHome()) {
   <div class="topbar-service-strip">
-    <span class="service-mode-question">Looking for advertisements/services?</span>
+    <span class="service-mode-question">Looking for services?</span>
     <button
       type="button"
       class="service-mode-toggle"
@@ -317,7 +333,7 @@
       [attr.aria-checked]="workspace.availableMode()"
       [class.on]="workspace.availableMode()"
       (click)="toggleAvailableMode()"
-      aria-label="Show advertisements and services"
+      aria-label="Show services"
     >
       <span class="service-mode-knob"></span>
     </button>
@@ -372,7 +388,6 @@
         </strong>
         <small>{{ areaDetail(area) }}</small>
       </span>
-      <span class="hood-modal-count">{{ area.postCount }}</span>
       @if (isPendingArea(area.id)) {
       <i class="bi bi-check-circle-fill hood-modal-check" aria-hidden="true"></i>
       }
