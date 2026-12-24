@@ -183,7 +183,10 @@ export class UserSessionService {
         }
         // A guest row's home is only a placeholder, so guests get a detected area instead.
         if (appUser?.hood && !appUser.isGuest) this.workspace.useHome(appUser.hood);
-        else void this.workspace.useAutomatic();
+        // If the account row could not be read, the home this device knows beats a guess.
+        else if (!appUser || appUser.isGuest || this.workspace.feedScope()?.source !== 'home') {
+          void this.workspace.useAutomatic();
+        }
       });
   }
 

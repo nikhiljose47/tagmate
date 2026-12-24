@@ -9,6 +9,7 @@ const KL = { areaId: 'kl-india', location: 'KL', country: 'India', hood: '', cat
 
 describe('WorkspaceStateService browsing area', () => {
   let fetchSpy: jasmine.Spy;
+  let timeZoneSpy: jasmine.Spy;
 
   const clear = () =>
     [MANUAL_KEY, DETECTED_KEY, HOOD_KEY].forEach((key) => localStorage.removeItem(key));
@@ -25,8 +26,13 @@ describe('WorkspaceStateService browsing area', () => {
       JSON.stringify({ version: key === DETECTED_KEY ? 2 : 1, value, expiresAt }),
     );
 
+  const setTimeZone = (timeZone: string) =>
+    timeZoneSpy.and.returnValue({ timeZone } as Intl.ResolvedDateTimeFormatOptions);
+
   beforeEach(() => {
     clear();
+    timeZoneSpy = spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+    setTimeZone('Asia/Kolkata');
     fetchSpy = spyOn(window, 'fetch');
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
   });
@@ -61,6 +67,7 @@ describe('WorkspaceStateService browsing area', () => {
   }
 
   it('starts a guest outside India on the whole country, also after a manual pick', async () => {
+    setTimeZone('Europe/Lisbon');
     answer({ country: 'Portugal', state: null });
     const service = create();
     await service.useAutomatic();
@@ -74,6 +81,22 @@ describe('WorkspaceStateService browsing area', () => {
     const next = create();
     expect(area(next)).toBe('Portugal/manual');
     expect(next.feedScope()!.areaId).toBe('portugal');
+  });
+
+  it('browses all of India when the connection exits abroad but the device is on India time', async () => {
+    answer({ country: 'Singapore', state: null });
+    const service = create();
+    await service.useAutomatic();
+    expect(area(service)).toBe('India/ip');
+    expect(service.feedScope()!.areaId).toBe('india');
+  });
+
+  it('corrects an already remembered foreign country the same way', async () => {
+    store(DETECTED_KEY, { area: { state: '', country: 'Singapore' } }, Date.now() + 1000);
+    const service = create();
+    await service.useAutomatic();
+    expect(area(service)).toBe('India/ip');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('falls back when the endpoint is unreachable, and does not retry at once', async () => {

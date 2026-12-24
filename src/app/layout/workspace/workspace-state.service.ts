@@ -56,6 +56,9 @@ const DETECT_WAIT_MS = 1000;
 const DETECTED_TTL_MS = 24 * 60 * 60_000;
 const UNKNOWN_TTL_MS = 15 * 60_000;
 
+const deviceClockIsIndian = (): boolean =>
+  ['Asia/Kolkata', 'Asia/Calcutta'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
 @Injectable({ providedIn: 'root' })
 export class WorkspaceStateService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -108,7 +111,10 @@ export class WorkspaceStateService {
     const run = ++this.run;
     const commit = (area: DetectedArea | null) => {
       if (run !== this.run || this.feedScope()?.source === 'manual') return;
-      if (area) this.applyState(area.state, area.country, 'ip');
+      // A VPN or mobile network can exit in another country; the state is then unknown, but the
+      // clock still says India, so browse all of it.
+      if (area && !area.state && deviceClockIsIndian()) this.applyState('', 'India', 'ip');
+      else if (area) this.applyState(area.state, area.country, 'ip');
       else this.applyState(FALLBACK_STATE, 'India', 'fallback');
     };
 
