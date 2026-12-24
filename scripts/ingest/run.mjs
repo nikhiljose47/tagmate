@@ -28,6 +28,7 @@ import * as wbEvents from './sources/wb-events.mjs';
 import * as sachet from './sources/sachet.mjs';
 import * as gdelt from './sources/gdelt.mjs';
 import * as openfootball from './sources/openfootball.mjs';
+import * as samples from './sources/samples.mjs';
 import { toImport } from './export.mjs';
 
 const args = process.argv.slice(2);
@@ -54,6 +55,8 @@ const ADAPTERS = {
   [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
   [openfootball.SOURCE]: { flag: openfootball.ENV_FLAG, read: () => openfootball.read() },
   [wbEvents.SOURCE]: { flag: wbEvents.ENV_FLAG, read: () => wbEvents.read() },
+  // Reads our own database, to see which gaps to fill.
+  [samples.SOURCE]: { flag: samples.ENV_FLAG, read: (row) => samples.read({ row, rest: write ? rest : null }) },
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
 
@@ -180,7 +183,7 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
     if (write && process.env[adapter.flag] === 'false') throw new Error(`${key} disabled (${adapter.flag}=false)`);
     if (write) runId = await startRun(key, queuedId);
     startRequestCount(row?.max_requests);
-    const items = await withTimeout(adapter.read(), row?.max_run_minutes ?? 10);
+    const items = await withTimeout(adapter.read(row), row?.max_run_minutes ?? 10);
     if (row && items.length > row.max_items) items.length = row.max_items;
     const leaseOk = () => rpc('ingest_lease_ok', { p_key: key, p_token: row.lease_token, p_scheduled: trigger === 'scheduled' });
     const stored = write ? await existingItems(key) : [];

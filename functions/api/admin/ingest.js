@@ -25,6 +25,7 @@ const ADAPTERS = {
   bic_bengaluru: 'ingest.yml',
   openfootball: 'ingest.yml',
   wb_events: 'ingest.yml',
+  samples: 'ingest.yml',
   cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };
