@@ -9,7 +9,7 @@ const env = {
 let ip = 0;
 const req = (body, auth = 'Bearer user-token') => new Request('https://x/api/admin/ingest', {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', Authorization: auth, 'CF-Connecting-IP': `10.0.0.${++ip}` },
+  headers: { 'Content-Type': 'application/json', Authorization: auth, 'CF-Connecting-IP': `10.0.0.${++ip}`, Origin: 'https://admin.example.com' },
   body: JSON.stringify(body),
 });
 

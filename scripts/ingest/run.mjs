@@ -132,6 +132,20 @@ async function existingItems(key) {
   return rest(`ingested_items?source=eq.${key}&select=external_id,expires_at,normalized&limit=5000`);
 }
 
+/** Drops new items another source, a person or an import already brought in, matched by their page address. */
+async function dropKnownElsewhere(key, items, stored) {
+  const mine = new Set(stored.map((r) => r.external_id));
+  const elsewhere = new Set();
+  const fresh = [...new Set(items.filter((i) => i.sourceUrl && !mine.has(String(i.externalId))).map((i) => i.sourceUrl))];
+  for (let n = 0; n < fresh.length; n += 25) {
+    const list = fresh.slice(n, n + 25).map((u) => `"${u.replace(/["\\]/g, '\\$&')}"`).join(',');
+    for (const r of await rest(`ingested_items?source=neq.${key}&source_url=in.(${encodeURIComponent(list)})&select=source_url`)) elsewhere.add(r.source_url);
+  }
+  let dropped = 0;
+  for (let n = items.length - 1; n >= 0; n--) if (elsewhere.has(items[n].sourceUrl) && !mine.has(String(items[n].externalId))) { items.splice(n, 1); dropped++; }
+  return dropped;
+}
+
 /** Server-side policy decides; the runner only asks. Null = not eligible (stays pending for review). */
 async function autoPublish(ids, runId, counts) {
   for (const id of ids) {
@@ -162,10 +176,12 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
     if (row && items.length > row.max_items) items.length = row.max_items;
     const leaseOk = () => rpc('ingest_lease_ok', { p_key: key, p_token: row.lease_token, p_scheduled: trigger === 'scheduled' });
     const stored = write ? await existingItems(key) : [];
+    const known = write ? await dropKnownElsewhere(key, items, stored) : 0;
     if (write && adapter.enrich) await adapter.enrich(items, { existingIds: new Set(stored.map((r) => r.external_id)), log: console.error });
     if (write && !(await leaseOk())) throw new Error('paused, blocked or changed while running; nothing was saved');
     const changed = findChanged(items, stored);
     const { counts, rows, insertedIds } = await ingest(items, { env: process.env, dryRun: !write, runId });
+    counts.duplicate += known;
     if (write && items.presentIds && !counts.errors) {
       try {
         counts.withdrawn = await rest('rpc/ingest_mark_missing', { method: 'POST', body: { p_source: key, p_present: items.presentIds, p_run_id: runId } });

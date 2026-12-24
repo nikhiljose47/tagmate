@@ -8,7 +8,7 @@
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
 //      GITHUB_TOKEN (fine-grained, Actions: write on this repo only),
 //      GITHUB_REPO ("owner/repo"), optional GITHUB_REF (default "main"),
-//      ADMIN_ORIGIN (admin app origin, for CORS, e.g. https://admin.todbook.com).
+//      ADMIN_ORIGIN (extra admin app origins for CORS, separated by commas, e.g. http://localhost:3000).
 import { isRateLimited, json, readJson } from '../auth/_shared.js';
 import { serviceRoleRest } from '../integrations/_shared.js';
 
@@ -29,20 +29,23 @@ const ADAPTERS = {
 // Adapters that work for any registered feed (public.ingest_sources.adapter).
 const GENERIC = ['rss', 'json_feed'];
 
-function cors(env, response) {
-  if (env.ADMIN_ORIGIN) {
-    response.headers.set('Access-Control-Allow-Origin', env.ADMIN_ORIGIN);
-    response.headers.set('Vary', 'Origin');
+/** CORS only lets the page read the answer; the caller's admin session is what authorizes. */
+function cors(request, env, response) {
+  const allowed = ['https://admin.todbook.com', ...(env.ADMIN_ORIGIN ?? '').split(',')].map((o) => o.trim());
+  const origin = request.headers.get('Origin');
+  if (origin && allowed.includes(origin)) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
   }
+  response.headers.set('Vary', 'Origin');
   return response;
 }
 
-export function onRequestOptions({ env }) {
+export function onRequestOptions({ request, env }) {
   const r = new Response(null, { status: 204 });
   r.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
   r.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   r.headers.set('Access-Control-Max-Age', '600');
-  return cors(env, r);
+  return cors(request, env, r);
 }
 
 async function adminUid(request, env) {
@@ -62,7 +65,7 @@ async function adminUid(request, env) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const reply = (body, status) => cors(env, json(body, status));
+  const reply = (body, status) => cors(request, env, json(body, status));
   if (isRateLimited(request, 'admin-ingest', 5)) return reply({ error: 'Too many requests.' }, 429);
   for (const k of [
     'SUPABASE_URL',

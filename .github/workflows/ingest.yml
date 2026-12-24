@@ -3,7 +3,8 @@ name: ingest
 # Content ingestion → public.ingested_items. One tick every two hours reads the sources that are due;
 # which ones, how often and whether they publish is set per source in the admin app
 # (public.ingest_sources). Not for emergency alerts: GitHub may start a tick late or skip it.
-# The schedule is inert unless vars.INGEST_SCHEDULE_ENABLED == 'true' and vars.INGEST_SCHEDULE_MODE == 'write'.
+# The admin app is the switch: a tick reads only sources the owner allowed and scheduled, and "Pause all" stops everything.
+# Emergency stop outside the database: set the repository variable INGEST_SCHEDULE_ENABLED to false.
 # About 12 ticks x 30 days x 1-3 minutes = 360-1080 minutes a month.
 on:
   workflow_dispatch:
@@ -35,8 +36,7 @@ jobs:
   ingest:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Scheduled runs are OFF by default; manual dispatch always allowed.
-    if: github.event_name == 'workflow_dispatch' || (vars.INGEST_SCHEDULE_ENABLED == 'true' && vars.INGEST_SCHEDULE_MODE == 'write')
+    if: github.event_name == 'workflow_dispatch' || vars.INGEST_SCHEDULE_ENABLED != 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +61,7 @@ jobs:
           TICK_CRON: ${{ github.event.schedule }}
           # Writes only ever run from the default branch; a review branch can dry-run.
           ON_DEFAULT: ${{ github.ref_name == github.event.repository.default_branch }}
-          WRITE: ${{ (inputs.mode == 'write' || (github.event_name == 'schedule' && vars.INGEST_SCHEDULE_MODE == 'write')) && '--write' || '' }}
+          WRITE: ${{ (inputs.mode == 'write' || github.event_name == 'schedule') && '--write' || '' }}
         run: |
           # A tick claims due sources one by one; a manual dispatch runs the named source.
           if [ -n "$WRITE" ] && [ "$ON_DEFAULT" != "true" ]; then
