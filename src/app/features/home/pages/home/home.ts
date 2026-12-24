@@ -18,10 +18,8 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Store } from '@ngrx/store';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 import { Subject, Subscription, interval, takeUntil } from 'rxjs';
-import { selectHood } from '../../../../store/user-preferences/user-preference.selectors';
 import { Tag, isWideScope, wideScopeLabel } from '../../../../core/models/tag.model';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
 import { LoggerService } from '../../../../core/services/logger.service';
@@ -133,8 +131,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   private readonly platform = inject(SocialPlatformService);
   private readonly toast = inject(ToastService);
   protected readonly workspace = inject(WorkspaceStateService);
-  private readonly store = inject(Store);
-  private readonly hood = this.store.selectSignal(selectHood);
   private readonly sessionService = inject(UserSessionService);
 
   protected readonly isLoggedIn = computed(() => {
@@ -188,7 +184,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   /** Scope the feed is currently scrolled for — see `scrollScopeToTop`. */
   private lastScopeKey = '';
 
-  /** Area (state+country) the currently-loaded page of posts is scoped to — `null` before the very first, unscoped discovery load. */
+  /** Area (state+country) the currently-loaded posts are scoped to — `null` before the first load. */
   private loadedAreaId: string | null = null;
 
   @ViewChild('scroller') private scroller?: ElementRef<HTMLElement>;
@@ -246,86 +242,17 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     }),
   );
 
-  private readonly syncFeedScope = effect(() => {
-    const candidates = this.feedCandidates();
-    const areas = this.areasFor(candidates);
-    this.workspace.feedAreas.set(areas);
-
-    // Never overwrite a user-picked freeform location (may have 0 posts).
-    if (this.workspace.feedScope()?.freeform) return;
-
-    if (!areas.length) {
-      if (this.workspace.feedScope()) this.workspace.feedScope.set(null);
-      return;
-    }
-
-    const current = this.workspace.feedScope();
-    if (current) {
-      const currentArea = areas.find((area) => area.id === current.areaId);
-      if (currentArea) {
-        // Keep the user's chosen tag even if it has zero posts right now —
-        // the feed's own "No posts in this scope" empty state handles that,
-        // rather than silently reassigning them to a different tag.
-        const next = this.toScope(currentArea, current.category);
-        if (
-          next.category !== current.category ||
-          next.location !== current.location ||
-          next.country !== current.country ||
-          next.hood !== current.hood
-        ) {
-          this.workspace.feedScope.set(next);
-        }
-        return;
-      }
-      // A page of only national news says nothing about the chosen state: stay there.
-      const countryArea = areaIdOf('', current.country);
-      if (
-        current.areaId !== countryArea &&
-        candidates.some((post) => isWideScope(post) && this.isInArea(post, current))
-      ) {
-        return;
-      }
-    }
-
-    // Default to the user's own home hood, not whichever state happens to have
-    // the most posts — a Karnataka user shouldn't land on a Delhi feed.
-    const home = this.hood();
-    const homeState = home?.state?.trim();
-    if (homeState) {
-      const country = home?.country?.trim() || homeState;
-      const areaId = areaIdOf(homeState, country);
-      const homeArea = areas.find((area) => area.id === areaId);
-      if (homeArea) {
-        this.workspace.feedScope.set(this.toScope(homeArea, this.topCategoryFor(homeArea)));
-        return;
-      }
-
-      // None of the newest posts are from the user's state: scope there anyway
-      // (freeform). scopedReload then asks for that state's own posts, and only if
-      // there are none does the empty state offer to write the first one.
-      this.workspace.feedScope.set({
-        areaId,
-        location: homeState,
-        country,
-        hood: home?.place?.trim() || home?.district?.trim() || homeState,
-        category: 'around',
-        freeform: true,
-      });
-      return;
-    }
-
-    // No home hood on file (e.g. guest session) — fall back to the busiest
-    // area, sorted deterministically by post count (see areasFor).
-    const topArea = areas[0];
-    if (!topArea) return;
-    this.workspace.feedScope.set(this.toScope(topArea, this.topCategoryFor(topArea)));
+  /**
+   * Offers the loaded areas to the picker. Posts never decide which area is being browsed: a
+   * page may hold only international posts, which belong to no area.
+   */
+  private readonly syncFeedAreas = effect(() => {
+    this.workspace.feedAreas.set(this.areasFor(this.feedCandidates()));
   });
 
-  /** Refetches scoped to state+country once an area is settled on, instead of paging the global feed. */
+  /** Loads the feed once its area is known, and again whenever that area changes. */
   private readonly scopedReload = effect(() => {
     const scope = this.workspace.feedScope();
-    // Ignore null rather than clearing loadedAreaId on it: an empty result briefly nulls
-    // the scope too, and treating that as "no area" would refetch forever.
     if (!scope) return;
 
     const areaId = scope.areaId;
@@ -408,7 +335,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   constructor() {
     void this.fillEmptyView;
-    void this.syncFeedScope;
+    void this.syncFeedAreas;
     void this.scopedReload;
     void this.scrollScopeToTop;
     void this.scrollLock;
@@ -416,7 +343,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.social.activateRealtime();
-    if (!this.restoreFeed()) this.loadPosts(true);
+    this.restoreFeed();
 
     if (typeof window !== 'undefined') {
       interval(EXPIRY_CHECK_MS)
@@ -944,10 +871,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.workspace.availableCategory.set(null);
   }
 
-  /** Would this post show in the current view? Before an area is settled, any current post counts. */
+  /** Would this post show in the current view? */
   private isWanted(post: Tag): boolean {
-    const scope = this.workspace.feedScope();
-    return isPostLive(post) && (!scope || !!scope.freeform || this.matchesScope(post, scope));
+    return isPostLive(post) && this.matchesScope(post, this.workspace.feedScope());
   }
 
   /**
@@ -992,9 +918,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** Restores the feed left behind by an earlier visit, then quietly picks up what is new. */
-  private restoreFeed(): boolean {
+  private restoreFeed(): void {
     const saved = this.feedCache.take();
-    if (!saved) return false;
+    if (!saved) return;
     this.posts.set(saved.posts);
     this.offset = saved.offset;
     this.lastPageSize = saved.lastPageSize;
@@ -1004,7 +930,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.activeKey.set(saved.activeKey);
     this.isLoading.set(false);
     this.refreshHead(true);
-    return true;
   }
 
   private restoreScroll(): void {
@@ -1114,7 +1039,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private pullToRefresh(): void {
-    if (this.refreshing()) return;
+    if (this.refreshing() || !this.workspace.feedScope()) return this.setPull(0, true);
     this.refreshing.set(true);
     this.refreshHead(false);
   }
@@ -1288,20 +1213,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     return parts[1]!;
   }
 
-  /** Category with the most posts in this area (not just the first present). */
-  private topCategoryFor(area: FeedArea): string {
-    let best = 'around';
-    let bestCount = -1;
-    for (const category of area.categories) {
-      const count = area.categoryCounts[category as keyof typeof area.categoryCounts] ?? 0;
-      if (count > bestCount) {
-        bestCount = count;
-        best = category;
-      }
-    }
-    return best;
-  }
-
   /** National posts show in every area of their country, international ones everywhere. */
   private isInArea(post: Tag, scope: FeedScope): boolean {
     if (post.geoScope === 'international') return true;
@@ -1384,16 +1295,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       }))
       .filter((area) => area.categories.length > 0)
       .sort((a, b) => b.postCount - a.postCount || a.label.localeCompare(b.label));
-  }
-
-  private toScope(area: FeedArea, category: string): FeedScope {
-    return {
-      areaId: area.id,
-      location: area.label,
-      country: area.country,
-      hood: area.hood,
-      category,
-    };
   }
 
   private areaIdFor(post: Tag | undefined): string {

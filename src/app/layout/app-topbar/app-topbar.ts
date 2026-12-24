@@ -26,7 +26,13 @@ import { ToastService } from '../../core/services/toast.service';
 import { Store } from '@ngrx/store';
 import { selectHood } from '../../store/user-preferences/user-preference.selectors';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
-import { areaIdOf, placeCode, stateCode, stateName } from '../../core/data/state-codes';
+import {
+  FEED_STATES,
+  areaIdOf,
+  placeCode,
+  stateCode,
+  stateName,
+} from '../../core/data/state-codes';
 import {
   AVAILABLE_POST_CATEGORIES,
   isAvailablePost,
@@ -105,17 +111,25 @@ export class AppTopbarComponent implements OnDestroy {
 
   /** Nominatim suggestions that don't already match an existing feed area. */
   protected readonly nominatimSuggestions = computed(() => {
-    const existingIds = new Set(this.workspace.feedAreas().map((a) => a.id));
+    const existingIds = new Set(this.areaOptions().map((a) => a.id));
     return this.nominatimResults().filter((place) => {
       const id = areaIdOf(place.address?.state, place.address?.country);
       return id && !existingIds.has(id);
     });
   });
 
-  /** The user's home state among the areas the feed knows about. */
+  /** A signed-in user's home, or the state a guest is browsing: guests have no home on file. */
+  protected readonly homeState = computed(() => {
+    const h = this.isLoggedIn() ? this.hood() : null;
+    if (h?.state) return { state: h.state, country: h.country || h.state };
+    const scope = this.workspace.feedScope();
+    return scope ? { state: scope.location, country: scope.country } : null;
+  });
+
+  /** That state among the areas the feed knows about. */
   private readonly homeArea = computed(() => {
-    const h = this.hood();
-    const id = h?.state ? areaIdOf(h.state, h.country) : '';
+    const home = this.homeState();
+    const id = home ? areaIdOf(home.state, home.country) : '';
     return id ? this.workspace.feedAreas().find((a) => a.id === id) : undefined;
   });
 
@@ -151,27 +165,19 @@ export class AppTopbarComponent implements OnDestroy {
   protected readonly hoodInfoOpen = signal(false);
   private hoodInfoTimer?: ReturnType<typeof setTimeout>;
 
-  /** Full "hood/place" name — used for accessibility labels, not display. */
-  protected readonly hoodChipLabel = computed(() => {
-    const scope = this.workspace.feedScope();
-    if (scope) return scope.hood?.trim() || scope.location?.trim() || 'Set location';
-    const h = this.hood();
-    return h?.place?.trim() || h?.district?.trim() || h?.state?.trim() || 'Set location';
-  });
-
-  /** State name for the search placeholder — unlike hoodChipLabel, never falls back to a locality count. */
-  protected readonly searchStateLabel = computed(() => {
-    const scope = this.workspace.feedScope();
-    if (scope?.location?.trim()) return scope.location.trim();
-    return this.hood()?.state?.trim() || '';
-  });
+  /** The area being browsed; the feed loads this same scope. */
+  protected readonly searchStateLabel = computed(
+    () => this.workspace.feedScope()?.location.trim() ?? '',
+  );
 
   protected readonly hoodIndicatorFullLabel = computed(
-    () => this.searchStateLabel() || this.hoodChipLabel(),
+    () => this.searchStateLabel() || 'Finding your area…',
   );
-  protected readonly hoodIndicatorCode = computed(
-    () => placeCode(this.hoodIndicatorFullLabel()) || '--',
+  /** True when nothing is known about the visitor: this area is a default, not their location. */
+  protected readonly isDefaultArea = computed(
+    () => this.workspace.feedScope()?.source === 'fallback',
   );
+  protected readonly hoodIndicatorCode = computed(() => placeCode(this.searchStateLabel()) || '…');
 
   protected readonly availableCategories = AVAILABLE_POST_CATEGORIES;
   protected readonly availableCategoryMenuOpen = signal(false);
@@ -191,7 +197,7 @@ export class AppTopbarComponent implements OnDestroy {
    */
   protected readonly homeHoodLabel = computed(() => {
     const h = this.hood();
-    if (!h?.state) return '';
+    if (!this.isLoggedIn() || !h?.state) return '';
     const locality = h.place || h.district;
     return [locality, h.state, h.country].filter((part) => part?.trim()).join(', ');
   });
@@ -207,10 +213,27 @@ export class AppTopbarComponent implements OnDestroy {
     () => this.hoodModalSelection()?.meta ?? null,
   );
 
+  /** Loaded areas plus the states that always have a feed, so the picker is never empty. */
+  private readonly areaOptions = computed<readonly FeedArea[]>(() => {
+    const areas = this.workspace.feedAreas();
+    const stocked = FEED_STATES.map(
+      (state): FeedArea => ({
+        id: areaIdOf(state, 'India'),
+        label: state,
+        country: 'India',
+        hood: '',
+        categories: [],
+        categoryCounts: { 'hot-now': 0, dating: 0, game: 0, job: 0, around: 0 },
+        postCount: 0,
+      }),
+    );
+    return [...areas, ...stocked.filter((s) => !areas.some((area) => area.id === s.id))];
+  });
+
   /** Feed areas matching the modal's search box; unfiltered list when it's empty. */
   protected readonly hoodModalAreaResults = computed(() => {
     const query = this.hoodModalQuery().trim().toLowerCase();
-    const options = this.workspace.feedAreas();
+    const options = this.areaOptions();
     if (!query) return options;
     return options.filter(
       (option) =>
@@ -480,14 +503,9 @@ export class AppTopbarComponent implements OnDestroy {
     });
   }
 
-  /** State name of the currently selected hood/scope, for client-side filtering. */
+  /** State code of the area being browsed, for client-side filtering. */
   private currentHoodStateLabel(): string | null {
-    if (this.isHome()) {
-      const scope = this.workspace.feedScope();
-      return scope?.location?.trim().toLowerCase() || null;
-    }
-    const h = this.hood();
-    return h?.state?.trim().toLowerCase() || null;
+    return this.searchStateLabel().toLowerCase() || null;
   }
 
   private toHoodSearchResult(post: Tag): HoodSearchResult {
@@ -513,36 +531,28 @@ export class AppTopbarComponent implements OnDestroy {
     return parts[1]!;
   }
 
+  /** Drops the chosen area: back to the account's home, or to a fresh detection for guests. */
+  protected useAutomaticArea(): void {
+    this.workspace.forgetArea();
+    if (this.isLoggedIn()) this.workspace.useHome(this.hood());
+    else void this.workspace.useAutomatic();
+    this.closeHoodModal();
+  }
+
   /** Commits a known feed area as the active scope. */
   private applyFeedArea(areaId: string): void {
-    const area = this.workspace.feedAreas().find((option) => option.id === areaId);
+    const area = this.areaOptions().find((option) => option.id === areaId);
     if (!area) return;
-    const currentCategory = this.workspace.feedScope()?.category;
-    const hasPostsIn = (cat: string) =>
-      (area.categoryCounts[cat as keyof typeof area.categoryCounts] ?? 0) > 0;
-    const category =
-      currentCategory && hasPostsIn(currentCategory) ? currentCategory : this.topCategoryFor(area);
-    this.workspace.feedScope.set({
+    // Hot now is the only category that narrows the feed: keep it only if there is some here.
+    const current = this.workspace.feedScope()?.category ?? 'around';
+    const category = current === 'hot-now' && !area.categoryCounts['hot-now'] ? 'around' : current;
+    this.workspace.pickArea({
       areaId: area.id,
       location: area.label,
       country: area.country,
       hood: area.hood,
       category,
     });
-  }
-
-  /** Category with the most posts in this area (not just the first present). */
-  private topCategoryFor(area: FeedArea): string {
-    let best = 'around';
-    let bestCount = -1;
-    for (const category of area.categories) {
-      const count = area.categoryCounts[category as keyof typeof area.categoryCounts] ?? 0;
-      if (count > bestCount) {
-        bestCount = count;
-        best = category;
-      }
-    }
-    return best;
   }
 
   /**
@@ -596,30 +606,23 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   protected openHomeHoodFeed(): void {
-    const h = this.hood();
-    if (!h?.state) return;
+    const home = this.homeState();
+    if (!home) return;
 
-    const existing = this.homeArea();
-
-    if (existing) {
-      this.workspace.feedScope.set({
-        areaId: existing.id,
-        location: existing.label,
-        country: existing.country,
-        hood: existing.hood,
-        category: 'hot-now',
-      });
-    } else {
-      const areaId = areaIdOf(h.state, h.country || h.state);
-      this.workspace.feedScope.set({
-        areaId,
-        location: h.state,
-        country: h.country || h.state,
-        hood: h.district || h.place || h.state,
-        category: 'hot-now',
-        freeform: true,
-      });
-    }
+    const areaId = areaIdOf(home.state, home.country);
+    const current = this.workspace.feedScope();
+    this.workspace.feedScope.set(
+      current?.areaId === areaId
+        ? { ...current, category: 'hot-now' }
+        : {
+            areaId,
+            location: home.state,
+            country: home.country,
+            hood: '',
+            category: 'hot-now',
+            source: 'home',
+          },
+    );
 
     if (this.currentUrl().split(/[?#]/)[0] !== '/') {
       void this.router.navigateByUrl('/');
@@ -629,7 +632,7 @@ export class AppTopbarComponent implements OnDestroy {
   /** True when the given state+country matches the signed-in user's home hood. */
   protected isUserHood(state: string | undefined, country: string | undefined): boolean {
     const h = this.hood();
-    if (!h?.state || !state) return false;
+    if (!this.isLoggedIn() || !h?.state || !state) return false;
     return areaIdOf(h.state, h.country) === areaIdOf(state, country || h.country);
   }
 
@@ -674,20 +677,19 @@ export class AppTopbarComponent implements OnDestroy {
     if (!areaId) return;
 
     // If an existing area already covers this state+country, use it as-is.
-    const existing = this.workspace.feedAreas().find((a) => a.id === areaId);
+    const existing = this.areaOptions().find((a) => a.id === areaId);
     if (existing) {
       this.applyFeedArea(existing.id);
       return;
     }
 
     const label = state || place.display_name.split(',')[0]?.trim() || '';
-    this.workspace.feedScope.set({
+    this.workspace.pickArea({
       areaId,
       location: label,
       country: country || label,
       hood: place.display_name.split(',')[0]?.trim() || '',
       category: 'around',
-      freeform: true,
     });
   }
 

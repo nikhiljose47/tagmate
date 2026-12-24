@@ -1,6 +1,4 @@
-import { Injectable, signal, inject, PLATFORM_ID } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, signal, inject } from '@angular/core';
 import { firstValueFrom, Observable, of, from } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { toObservable } from '@angular/core/rxjs-interop';
@@ -11,6 +9,7 @@ import { Hood } from '../models/hood.model';
 import { UserModel } from '../models/user.model';
 import { AuthResponse } from '../models/auth-response.model';
 import { SupabaseService } from './supabase.service';
+import { WorkspaceStateService } from '../../layout/workspace/workspace-state.service';
 import { toAppError } from '../models/app-error.model';
 import { setUserPreference } from '../../store/user-preferences/user-preference.actions';
 import { isEmailAddress, isValidUsername, normalizeUsername } from '../utils/auth-identifier.utils';
@@ -19,19 +18,6 @@ import {
   readLocalStorage,
   removeLocalStorage,
 } from '../utils/local-storage.util';
-
-/** Shape of the Cloudflare edge-geo response from /api/geo/location. */
-interface IpGeoResponse {
-  state: string | null;
-  country: string | null;
-  lat: number | null;
-  lng: number | null;
-}
-
-/** Shape of a Nominatim `reverse` response (only the fields we read). */
-interface NominatimReverseResponse {
-  address?: { state?: string; country?: string };
-}
 
 export interface HomeHoodInput {
   state: string;
@@ -46,18 +32,9 @@ export interface HomeHoodInput {
 export class UserSessionService {
   private supabase = inject(SupabaseService);
   private store = inject(Store);
-  private http = inject(HttpClient);
-  private platformId = inject(PLATFORM_ID);
+  private workspace = inject(WorkspaceStateService);
 
   user = signal<AppUser | null>(null);
-
-  /**
-   * True when a guest has no home hood on file and silent IP-based detection
-   * (see `autoDetectHoodIfNeeded`) couldn't resolve one either — e.g. running
-   * outside Cloudflare's network, where `request.cf` isn't populated. The
-   * topbar shows a minimal one-field prompt while this is true.
-   */
-  readonly needsLocationPrompt = signal(false);
 
   // Backward compatibility user$ observable for legacy components
   readonly user$: Observable<UserModel> = toObservable(this.user).pipe(
@@ -127,6 +104,10 @@ export class UserSessionService {
           };
 
           const metaHood = session.user.user_metadata?.['home_hood'] as HomeHoodInput | undefined;
+
+          // Start the feed on the home this device already knows; the account row confirms it.
+          const knownHood = readLocalStorage<Partial<Hood> | null>(deviceStorageKey('hood'), null);
+          if (!isGuest && knownHood?.state) this.workspace.useHome(new Hood(knownHood));
 
           return this.supabase.getCurrentUserById(uid).pipe(
             switchMap((appUser) => {
@@ -199,107 +180,11 @@ export class UserSessionService {
         this.user.set(appUser);
         if (appUser?.hood) {
           this.store.dispatch(setUserPreference({ pref: { hood: appUser.hood } }));
-        } else if (!appUser) {
-          void this.autoDetectHoodIfNeeded();
         }
+        // A guest row's home is only a placeholder, so guests get a detected area instead.
+        if (appUser?.hood && !appUser.isGuest) this.workspace.useHome(appUser.hood);
+        else void this.workspace.useAutomatic();
       });
-  }
-
-  /**
-   * Fills in a guest's home state so the feed doesn't default to whichever
-   * placeholder happens to be cached (or the Hood model's hardcoded
-   * Bangalore default). Only runs when nothing is cached yet; a previously
-   * detected/picked/logged-in hood is left alone. Three tiers, each only
-   * tried if the previous one couldn't resolve a state:
-   *   1. Cloudflare's edge geo-IP data — silent, no permission dialog.
-   *   2. The browser's coarse (non-precise) Geolocation API, reverse-geocoded
-   *      to a state — asks for location permission.
-   *   3. A one-field manual prompt (`needsLocationPrompt`) — last resort.
-   */
-  private async autoDetectHoodIfNeeded(): Promise<void> {
-    // SSR has no real "guest browsing session" to personalize, there's no
-    // Cloudflare edge-geo data behind the SSR dev server's own HTTP client,
-    // and a hydrating client repeats this anyway — so skip it server-side.
-    if (!isPlatformBrowser(this.platformId)) return;
-    if (readLocalStorage<Partial<Hood> | null>(deviceStorageKey('hood'), null)) return;
-
-    const ipGeo = await firstValueFrom(
-      this.http.get<IpGeoResponse>('/api/geo/location').pipe(catchError(() => of(null))),
-    );
-    if (ipGeo?.state) {
-      this.applyDetectedHood(ipGeo.state, ipGeo.country, ipGeo.lat, ipGeo.lng);
-      return;
-    }
-
-    const coords = await this.getCoarseBrowserCoords();
-    if (coords) {
-      const reverse = await firstValueFrom(
-        this.http
-          .get<NominatimReverseResponse>(
-            `/api/nominatim/reverse?lat=${coords.lat}&lon=${coords.lng}`,
-          )
-          .pipe(catchError(() => of(null))),
-      );
-      if (reverse?.address?.state) {
-        this.applyDetectedHood(
-          reverse.address.state,
-          reverse.address.country ?? null,
-          coords.lat,
-          coords.lng,
-        );
-        return;
-      }
-    }
-
-    // Neither silent method resolved a state (geo-IP unavailable, location
-    // permission denied, or reverse-geocoding failed) — ask once instead of
-    // silently defaulting to a hardcoded placeholder city.
-    this.needsLocationPrompt.set(true);
-  }
-
-  /** Wraps the browser's low-accuracy Geolocation API in a promise; null on denial/timeout/unsupported. */
-  private getCoarseBrowserCoords(): Promise<{ lat: number; lng: number } | null> {
-    if (!navigator.geolocation) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      navigator.geolocation.getCurrentPosition(
-        (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
-        () => resolve(null),
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 },
-      );
-    });
-  }
-
-  private applyDetectedHood(
-    state: string,
-    country: string | null,
-    lat: number | null,
-    lng: number | null,
-  ): void {
-    this.store.dispatch(
-      setUserPreference({
-        pref: {
-          hood: new Hood({
-            state,
-            country: country || 'India',
-            district: '',
-            place: '',
-            name: state,
-            coords: { lat: lat ?? 0, lng: lng ?? 0 },
-          }),
-        },
-      }),
-    );
-  }
-
-  /** Applies the state the guest picked from the minimal location prompt. */
-  setGuestHoodState(state: string): void {
-    this.needsLocationPrompt.set(false);
-    this.applyDetectedHood(state, 'India', null, null);
-  }
-
-  /** Dismisses the minimal location prompt without setting a hood. */
-  dismissLocationPrompt(): void {
-    this.needsLocationPrompt.set(false);
   }
 
   /**
@@ -336,6 +221,7 @@ export class UserSessionService {
       });
       this.user.set({ ...current, hood: nextHood });
       this.store.dispatch(setUserPreference({ pref: { hood: nextHood } }));
+      this.workspace.useHome(nextHood);
       return { ok: true, uid: current.uid, email: current.email ?? null, username: current.name };
     } catch (err: unknown) {
       return { ok: false, ...toAppError(err, 'update-home-hood') };
@@ -554,13 +440,11 @@ export class UserSessionService {
 
   logout() {
     this.user.set(null);
-    // The cached home hood belongs to the account that just signed out —
-    // leaving it in place would show their location to the next guest (or
-    // the next account) to use this browser. Clearing it and re-running
-    // detection (rather than dispatching a hardcoded placeholder) lets the
-    // guest who follows land on their own state instead.
+    // The cached home hood and chosen area belong to the account that just signed out —
+    // leaving them in place would show their location to the next person to use this browser.
     removeLocalStorage(deviceStorageKey('hood'));
-    void this.autoDetectHoodIfNeeded();
+    this.workspace.forgetArea();
+    void this.workspace.useAutomatic();
     return firstValueFrom(this.supabase.signOut());
   }
 

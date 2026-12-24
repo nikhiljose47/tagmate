@@ -1,16 +1,33 @@
 // Cloudflare populates `request.cf` from the edge the request hit — a free,
 // instant, no-permission-dialog IP geolocation with no external call needed.
 // Not available outside Cloudflare's network (e.g. local `ng serve`), so
-// callers must treat a response with null fields as "unknown".
-const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' });
+// callers must treat a null state as "unknown". Only the state is returned:
+// the feed needs nothing finer, so city and coordinates never leave the edge.
+import { STATE_NAMES } from '../../_states.js';
 
-// Cloudflare also uses codes that are not regions (e.g. "T1" for Tor), which DisplayNames rejects.
-function countryName(code) {
-  try {
-    return COUNTRY_NAMES.of(code);
-  } catch {
-    return code;
-  }
+/** ISO 3166-2:IN codes that differ from the ones this app stores. */
+const ISO_ALIASES = { CT: 'CG', DN: 'DH', DD: 'DH', OR: 'OD', TG: 'TS', UT: 'UK' };
+
+const fold = (value) =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+const CODE_BY_NAME = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [fold(name), code]));
+
+export function indianState(cf) {
+  if (cf?.country !== 'IN') return null;
+  const iso = String(cf.regionCode ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/^IN-/, '');
+  const code = ISO_ALIASES[iso] ?? iso;
+  if (Object.hasOwn(STATE_NAMES, code)) return code;
+  return CODE_BY_NAME.get(fold(String(cf.region ?? ''))) ?? null;
 }
 
 export async function onRequest(context) {
@@ -21,19 +38,14 @@ export async function onRequest(context) {
     });
   }
 
-  const cf = context.request.cf;
-  const countryCode = cf?.country ?? null;
-
-  const body = {
-    state: cf?.region ?? null,
-    country: countryCode ? countryName(countryCode) : null,
-    city: cf?.city ?? null,
-    lat: typeof cf?.latitude === 'string' ? Number(cf.latitude) : null,
-    lng: typeof cf?.longitude === 'string' ? Number(cf.longitude) : null,
-  };
+  const state = indianState(context.request.cf);
+  // "India", not "IN": posts store the name, and app versions still open in a browser query by it.
+  const body = state
+    ? { country: 'India', state, source: 'ip' }
+    : { country: null, state: null, source: 'unknown' };
 
   return new Response(JSON.stringify(body), {
     status: 200,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' },
   });
 }

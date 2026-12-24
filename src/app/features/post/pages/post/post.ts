@@ -1683,7 +1683,7 @@ export class PostPage implements OnDestroy {
       country: country || state,
       hood: post.hoodId || state || country,
       category,
-      freeform: true,
+      source: 'manual',
     });
   }
 

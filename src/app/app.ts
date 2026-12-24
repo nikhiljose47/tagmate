@@ -21,7 +21,6 @@ import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confi
 import { NotificationDrawerComponent } from './shared/components/notification-drawer/notification-drawer.component';
 import { TelemetryService } from './core/services/telemetry.service';
 import { AppUpdateService } from './core/services/app-update.service';
-import { INDIAN_STATES } from './core/data/state-codes';
 import { UserSessionService } from './core/services/user-session.service';
 
 /** Minimum time the static splash (#tm-splash in index.html) stays visible. */
@@ -53,17 +52,6 @@ export class App {
   private readonly router = inject(Router);
   private readonly telemetry = inject(TelemetryService);
   protected readonly session = inject(UserSessionService);
-
-  /** Minimal state picker shown only when IP-based hood detection fails. */
-  protected readonly indianStates = INDIAN_STATES;
-  protected readonly locationPromptValue = signal('');
-
-  protected submitLocationPrompt(): void {
-    const state = this.locationPromptValue();
-    if (!state) return;
-    this.session.setGuestHoodState(state);
-    this.locationPromptValue.set('');
-  }
 
   private readonly isLoggedIn = computed(() => {
     const u = this.session.user();

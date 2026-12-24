@@ -117,8 +117,8 @@
         <button
           type="button"
           class="hood-indicator"
-          [attr.title]="hoodIndicatorFullLabel() + ' — Click to change location'"
-          [attr.aria-label]="'Location: ' + hoodIndicatorFullLabel() + '. Change neighborhood location'"
+          [attr.title]="hoodIndicatorFullLabel() + (isDefaultArea() ? ' (default area)' : '') + ' — Click to change location'"
+          [attr.aria-label]="'Location: ' + hoodIndicatorFullLabel() + (isDefaultArea() ? ', default area' : '') + '. Change neighborhood location'"
           [attr.aria-expanded]="hoodModalOpen()"
           (click)="openHoodModal()"
         >
@@ -137,8 +137,7 @@
           <div class="hood-search-hint">
             <i class="bi bi-signpost-split" aria-hidden="true"></i>
             <span
-              >Type a phrase to find posts and tags in {{ searchStateLabel() || hoodChipLabel()
-              }}</span
+              >Type a phrase to find posts and tags in {{ searchStateLabel() || 'your area' }}</span
             >
           </div>
           } @else if (postSearchResults().length === 0 && !isPostSearching()) {
@@ -171,11 +170,11 @@
           (click)="onHotNowChipClick()"
           [attr.aria-label]="
               'Hot now in ' +
-              (hood().state || 'your home hood') +
+              (homeState()?.state || 'your area') +
               (hotNowBadgeCount() > 0 ? ' new posts' : '')
             "
           [attr.title]="
-              'Hot now in ' + (hood().state || 'your home hood') + ' - urgent posts, last 2 hours'
+              'Hot now in ' + (homeState()?.state || 'your area') + ' - urgent posts, last 2 hours'
             "
         >
           <span class="home-hot-now-label">
@@ -258,7 +257,7 @@
             >
             <span class="user-menu-info">
               <strong>{{ session.user()?.name || 'Todbook' }}</strong>
-              @if (hood().state) {
+              @if (isLoggedIn() && hood().state) {
               <small>Hood: {{ hood().state }}</small>
               }
             </span>
@@ -372,7 +371,19 @@
   </div>
 
   <div class="hood-modal-results">
-    @for (area of hoodModalAreaResults(); track area.id) {
+    @if (isDefaultArea()) {
+    <div class="home-district-empty">
+      <span>Showing {{ searchStateLabel() }} by default. Pick your state below.</span>
+    </div>
+    } @if (workspace.feedScope()?.source !== 'home') {
+    <button type="button" class="hood-modal-result" (click)="useAutomaticArea()">
+      <i class="bi bi-crosshair" aria-hidden="true"></i>
+      <span>
+        <strong>{{ isLoggedIn() ? 'Use my home location' : 'Use automatic location' }}</strong>
+        <small>{{ isLoggedIn() ? homeHoodLabel() : 'Your approximate state, without GPS' }}</small>
+      </span>
+    </button>
+    } @for (area of hoodModalAreaResults(); track area.id) {
     <button
       type="button"
       class="hood-modal-result"

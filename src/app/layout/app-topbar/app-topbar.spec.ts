@@ -27,6 +27,7 @@ describe('AppTopbarComponent', () => {
   it('renders a compact place code and opens hood modal on tap', () => {
     const fixture = TestBed.createComponent(AppTopbarComponent);
     const component = fixture.componentInstance as unknown as { hoodModalOpen(): boolean };
+    TestBed.inject(WorkspaceStateService).useHome({ state: 'KA', country: 'India' });
     fixture.detectChanges();
 
     const indicator = fixture.nativeElement.querySelector('.hood-indicator') as HTMLButtonElement;
@@ -51,5 +52,17 @@ describe('AppTopbarComponent', () => {
 
     expect(workspace.availableMode()).toBeTrue();
     expect(workspace.availableCategory()).toBe(TagCategory.Space);
+  });
+
+  it('shows the area the feed is on, never an unrelated default', () => {
+    const fixture = TestBed.createComponent(AppTopbarComponent);
+    const code = () =>
+      fixture.nativeElement.querySelector('.hood-indicator-label--code').textContent.trim();
+    fixture.detectChanges();
+    expect(code()).toBe('…');
+
+    TestBed.inject(WorkspaceStateService).useHome({ state: 'KL', country: 'India' });
+    fixture.detectChanges();
+    expect(code()).toBe('KL');
   });
 });
