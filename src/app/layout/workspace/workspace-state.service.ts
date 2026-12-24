@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { INDIAN_STATES, areaIdOf, stateCode } from '../../core/data/state-codes';
 import { Hood } from '../../core/models/hood.model';
 import { Tag } from '../../core/models/tag.model';
@@ -48,6 +48,7 @@ interface DetectedArea {
 const MANUAL_KEY = deviceStorageKey('feed-area');
 const DETECTED_KEY = deviceStorageKey('feed-area-detected');
 const HOOD_KEY = deviceStorageKey('hood');
+const PROMPT_KEY = deviceStorageKey('feed-area-prompt-closed');
 const STORAGE_VERSION = 1;
 const DETECTED_VERSION = 2;
 const FALLBACK_STATE = 'KA';
@@ -55,6 +56,10 @@ const FALLBACK_STATE = 'KA';
 const DETECT_WAIT_MS = 1000;
 const DETECTED_TTL_MS = 24 * 60 * 60_000;
 const UNKNOWN_TTL_MS = 15 * 60_000;
+const PROMPT_CLOSED_MS = 24 * 60 * 60_000;
+const LOCATE_TIMEOUT_MS = 10_000;
+
+export type LocateResult = 'found' | 'denied' | 'failed';
 
 const deviceClockIsIndian = (): boolean =>
   ['Asia/Kolkata', 'Asia/Calcutta'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -74,13 +79,24 @@ export class WorkspaceStateService {
   /** Set by a page to ask the top bar to open its area picker; the top bar clears it. */
   readonly areaPickerRequested = signal(false);
 
+  private readonly statePromptClosed = signal(false);
+  /** The connection exits abroad while the device is in India: only the reader knows the state. */
+  readonly needsState = computed(() => {
+    const scope = this.feedScope();
+    return (
+      scope?.source === 'ip' && scope.areaId === areaIdOf('', 'India') && !this.statePromptClosed()
+    );
+  });
+
   /** Shared by every caller, so one app instance looks the location up once. */
   private detection: Promise<DetectedArea | null> | null = null;
   /** Bumped whenever a newer decision makes a pending detection irrelevant. */
   private run = 0;
 
   constructor() {
-    if (this.isBrowser) this.restoreManualArea();
+    if (!this.isBrowser) return;
+    this.statePromptClosed.set(readVersionedLocalStorage(PROMPT_KEY, STORAGE_VERSION, false));
+    this.restoreManualArea();
   }
 
   selectPost(post: Tag | null): void {
@@ -92,6 +108,55 @@ export class WorkspaceStateService {
     this.run++;
     this.feedScope.set({ ...scope, source: 'manual' });
     this.saveManualArea(scope.location, scope.country);
+  }
+
+  /** As `pickArea`, for a state code or name (or a country's name for all of it). */
+  pickState(state: string, country: string): void {
+    this.run++;
+    this.applyState(state, country, 'manual');
+    const { location } = this.feedScope()!;
+    this.saveManualArea(location, country);
+  }
+
+  closeStatePrompt(): void {
+    this.statePromptClosed.set(true);
+    writeVersionedLocalStorage(PROMPT_KEY, STORAGE_VERSION, true, Date.now() + PROMPT_CLOSED_MS);
+  }
+
+  /**
+   * Browses the state the device itself reports. The browser asks permission, so call this only
+   * when the reader asks for it. The position is rounded to about 1 km and never stored.
+   */
+  async locate(): Promise<LocateResult> {
+    if (!this.isBrowser || !navigator.geolocation) return 'failed';
+    const run = ++this.run;
+    try {
+      const { coords } = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: LOCATE_TIMEOUT_MS,
+          maximumAge: 10 * 60_000,
+        }),
+      );
+      const response = await fetch(
+        `/api/nominatim/reverse?lat=${coords.latitude.toFixed(2)}&lon=${coords.longitude.toFixed(2)}`,
+      );
+      if (!response.ok) return 'failed';
+      const { address } = (await response.json()) as { address?: Record<string, string> };
+      const land = address?.['country_code']?.toUpperCase();
+      if (!land) return 'failed';
+      // The lookup may answer in the local language; codes and English names match the posts.
+      const country = new Intl.DisplayNames(['en'], { type: 'region' }).of(land) ?? '';
+      const area =
+        this.toArea({ state: address?.['state'], country }) ??
+        this.toArea({ state: address?.['ISO3166-2-lvl4']?.split('-')[1], country });
+      if (!area) return 'failed';
+      // The reader picked an area while this was running: theirs stands.
+      if (run === this.run) this.pickState(area.state || area.country, area.country);
+      return 'found';
+    } catch (error) {
+      return (error as Partial<GeolocationPositionError>)?.code === 1 ? 'denied' : 'failed';
+    }
   }
 
   /** Browses a signed-in account's home state, unless the reader chose another area. */
@@ -141,6 +206,8 @@ export class WorkspaceStateService {
     this.detection = null;
     removeLocalStorage(MANUAL_KEY);
     removeLocalStorage(DETECTED_KEY);
+    removeLocalStorage(PROMPT_KEY);
+    this.statePromptClosed.set(false);
     this.feedScope.set(null);
   }
 

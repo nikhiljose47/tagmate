@@ -1,0 +1,41 @@
+@if (workspace.needsState()) {
+<aside class="area-prompt" [class.raised]="raised()" aria-labelledby="area-prompt-title">
+  <span class="area-prompt-icon" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span>
+  <div class="area-prompt-copy">
+    <strong id="area-prompt-title">Which state are you in?</strong>
+    <span>Your connection doesn't show it. Choose one to see local posts first.</span>
+  </div>
+  <button
+    type="button"
+    class="area-prompt-close"
+    aria-label="Keep showing all of India"
+    (click)="workspace.closeStatePrompt()"
+  >
+    <i class="bi bi-x-lg" aria-hidden="true"></i>
+  </button>
+
+  <div class="area-prompt-pick">
+    <select
+      aria-labelledby="area-prompt-title"
+      [value]="choice()"
+      (change)="choice.set($any($event.target).value)"
+    >
+      <option value="" disabled selected>Select your state</option>
+      @for (state of states; track state.code) {
+      <option [value]="state.code">{{ state.name }}</option>
+      }
+    </select>
+    <button type="button" class="area-prompt-save" [disabled]="!choice()" (click)="choose()">
+      Show posts
+    </button>
+  </div>
+
+  <button type="button" class="area-prompt-locate" [disabled]="locating()" (click)="locate()">
+    <i class="bi bi-crosshair" aria-hidden="true"></i>
+    {{ locating() ? 'Finding your state…' : 'Use my location' }}
+  </button>
+  @if (problem()) {
+  <p class="area-prompt-problem" role="alert">{{ problem() }}</p>
+  }
+</aside>
+}

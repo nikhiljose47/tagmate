@@ -541,6 +541,25 @@ export class AppTopbarComponent implements OnDestroy {
     this.closeHoodModal();
   }
 
+  protected readonly locating = signal(false);
+
+  /** Asks the device itself; the browser requests permission. */
+  protected async useExactLocation(): Promise<void> {
+    if (this.locating()) return;
+    this.locating.set(true);
+    const result = await this.workspace.locate();
+    this.locating.set(false);
+    if (result === 'found') this.closeHoodModal();
+    else {
+      this.toast.show(
+        result === 'denied'
+          ? 'Location is blocked in your browser. Pick your state instead.'
+          : 'Could not find your location. Pick your state instead.',
+        'warning',
+      );
+    }
+  }
+
   /** Commits a known feed area as the active scope. */
   private applyFeedArea(areaId: string): void {
     const area = this.areaOptions().find((option) => option.id === areaId);

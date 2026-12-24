@@ -5,6 +5,7 @@ import { WorkspaceStateService } from './workspace-state.service';
 const MANUAL_KEY = 'tagmate:device:feed-area';
 const DETECTED_KEY = 'tagmate:device:feed-area-detected';
 const HOOD_KEY = 'tagmate:device:hood';
+const PROMPT_KEY = 'tagmate:device:feed-area-prompt-closed';
 const KL = { areaId: 'kl-india', location: 'KL', country: 'India', hood: '', category: 'around' };
 
 describe('WorkspaceStateService browsing area', () => {
@@ -12,7 +13,7 @@ describe('WorkspaceStateService browsing area', () => {
   let timeZoneSpy: jasmine.Spy;
 
   const clear = () =>
-    [MANUAL_KEY, DETECTED_KEY, HOOD_KEY].forEach((key) => localStorage.removeItem(key));
+    [MANUAL_KEY, DETECTED_KEY, HOOD_KEY, PROMPT_KEY].forEach((key) => localStorage.removeItem(key));
   const answer = (body: unknown, status = 200) =>
     fetchSpy.and.resolveTo(new Response(JSON.stringify(body), { status }));
   const create = () => TestBed.inject(WorkspaceStateService);
@@ -89,6 +90,78 @@ describe('WorkspaceStateService browsing area', () => {
     await service.useAutomatic();
     expect(area(service)).toBe('India/ip');
     expect(service.feedScope()!.areaId).toBe('india');
+  });
+
+  it('asks for the state only on that mismatch, until one is picked or the prompt is closed', async () => {
+    answer({ country: 'India', state: 'KL' });
+    const service = create();
+    await service.useAutomatic();
+    expect(service.needsState()).toBeFalse();
+
+    service.forgetArea();
+    answer({ country: 'Singapore', state: null });
+    await service.useAutomatic();
+    expect(service.needsState()).toBeTrue();
+    service.closeStatePrompt();
+    expect(service.needsState()).toBeFalse();
+    expect(localStorage.getItem(PROMPT_KEY)).not.toBeNull();
+
+    service.pickState('Kerala', 'India');
+    expect(area(service)).toBe('KL/manual');
+    expect(JSON.parse(localStorage.getItem(MANUAL_KEY)!).value.state).toBe('KL');
+  });
+
+  describe('locate', () => {
+    const at = (latitude: number, longitude: number) =>
+      spyOn(navigator.geolocation, 'getCurrentPosition').and.callFake((done) =>
+        done({ coords: { latitude, longitude } } as GeolocationPosition),
+      );
+
+    it('uses the state the device is in, sending only a rounded position', async () => {
+      at(9.591234, 76.522345);
+      answer({ address: { state: 'Kerala', country_code: 'in' } });
+      const service = create();
+      expect(await service.locate()).toBe('found');
+      expect(area(service)).toBe('KL/manual');
+      expect(fetchSpy).toHaveBeenCalledOnceWith('/api/nominatim/reverse?lat=9.59&lon=76.52');
+    });
+
+    it('understands a state named in the local language, and other countries', async () => {
+      at(1, 1);
+      answer({ address: { state: 'കേരളം', 'ISO3166-2-lvl4': 'IN-KL', country_code: 'in' } });
+      const service = create();
+      await service.locate();
+      expect(area(service)).toBe('KL/manual');
+      answer({ address: { state: 'Bayern', country: 'Deutschland', country_code: 'de' } });
+      await service.locate();
+      expect(area(service)).toBe('Germany/manual');
+      expect(service.feedScope()!.areaId).toBe('germany');
+    });
+
+    it('changes nothing when refused or when the lookup fails', async () => {
+      const position = spyOn(navigator.geolocation, 'getCurrentPosition');
+      position.and.callFake((_done, fail) => fail!({ code: 1 } as GeolocationPositionError));
+      const service = create();
+      expect(await service.locate()).toBe('denied');
+      position.and.callFake((done) =>
+        done({ coords: { latitude: 1, longitude: 1 } } as GeolocationPosition),
+      );
+      answer({}, 502);
+      expect(await service.locate()).toBe('failed');
+      expect(service.feedScope()).toBeNull();
+    });
+
+    it('does not override a state picked while it was looking', async () => {
+      let found!: PositionCallback;
+      spyOn(navigator.geolocation, 'getCurrentPosition').and.callFake((done) => (found = done));
+      answer({ address: { state: 'Karnataka', country_code: 'in' } });
+      const service = create();
+      const done = service.locate();
+      service.pickState('KL', 'India');
+      found({ coords: { latitude: 1, longitude: 1 } } as GeolocationPosition);
+      await done;
+      expect(area(service)).toBe('KL/manual');
+    });
   });
 
   it('corrects an already remembered foreign country the same way', async () => {

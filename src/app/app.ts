@@ -15,6 +15,7 @@ import { filter, map, startWith } from 'rxjs';
 import { ToastService, ToastTone } from './core/services/toast.service';
 import { NavComponent } from './layout/nav/nav';
 import { AppTopbarComponent } from './layout/app-topbar/app-topbar';
+import { AreaPromptComponent } from './layout/area-prompt/area-prompt';
 import { PreloadService } from './core/services/preload.service';
 import { NetworkService } from './core/services/network.service';
 import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confirm-dialog.component';
@@ -35,6 +36,7 @@ const SPLASH_FADE_MS = 450;
     CommonModule,
     NavComponent,
     AppTopbarComponent,
+    AreaPromptComponent,
     ConfirmDialogComponent,
     NotificationDrawerComponent,
   ],
@@ -71,6 +73,8 @@ export class App {
     const url = this.currentUrl();
     return !url.startsWith('/login') && !url.startsWith('/island');
   });
+
+  protected readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/');
 
   protected readonly showNav = computed(() => this.showTopbar() && this.isLoggedIn());
 
