@@ -57,4 +57,21 @@ describe('placeCode', () => {
   it('derives a compact fallback for an unmapped place', () => {
     expect(placeCode('Example Region')).toBe('ER');
   });
+
+  it('badges countries with their standard code', () => {
+    const codes = {
+      Germany: 'DE',
+      Georgia: 'GE',
+      'United States': 'US',
+      'United Kingdom': 'GB',
+      'Sierra Leone': 'SL',
+      Singapore: 'SG',
+      Portugal: 'PT',
+      Russia: 'RU',
+      India: 'IN',
+      Kerala: 'KL',
+      California: 'CA',
+    };
+    for (const [name, code] of Object.entries(codes)) expect(placeCode(name)).toBe(code);
+  });
 });

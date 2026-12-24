@@ -55,8 +55,10 @@ export const INDIAN_STATES: readonly {
   { code: 'WB', name: 'West Bengal' },
 ];
 
-/** Badge codes for regions outside India; display only, never stored. */
+/** Badge codes for places other than Indian states; display only, never stored. */
 const FOREIGN_BADGES: Record<string, string> = {
+  // Listed so that visitors in India never load the browser's country names.
+  india: 'IN',
   ontario: 'ON',
   'british columbia': 'BC',
   california: 'CA',
@@ -118,6 +120,24 @@ export function areaIdOf(
     .replace(/^-|-$/g, '');
 }
 
+let countryCodes: Map<string, string> | undefined;
+
+/** ISO code of a country by its English name, from the browser's own list: "Germany" → "DE". */
+function countryCode(name: string): string | undefined {
+  if (!countryCodes) {
+    countryCodes = new Map();
+    const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+    const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+    for (const code of letters.flatMap((a) => letters.map((b) => a + b))) {
+      // Retired codes share a name with their successor ("DD" is also Germany): skip those.
+      if (Intl.getCanonicalLocales(`und-${code}`)[0] !== `und-${code}`) continue;
+      const country = names.of(code);
+      if (country) countryCodes.set(fold(country), code);
+    }
+  }
+  return countryCodes.get(fold(name));
+}
+
 /**
  * Short badge for any place name. Unknown places get a derived code (first letters of the
  * first two words) so they still fit the compact chip.
@@ -126,7 +146,8 @@ export function placeCode(name: string | undefined | null): string {
   const trimmed = (name ?? '').trim();
   if (!trimmed) return '';
 
-  const known = lookup(trimmed)?.code ?? FOREIGN_BADGES[trimmed.toLowerCase()];
+  const known =
+    lookup(trimmed)?.code ?? FOREIGN_BADGES[trimmed.toLowerCase()] ?? countryCode(trimmed);
   if (known) return known;
 
   const words = trimmed.split(/\s+/).filter(Boolean);
