@@ -28,7 +28,7 @@ const ADAPTERS = {
   ai_research: 'research.yml',
 };
 // Adapters that work for any registered feed (public.ingest_sources.adapter).
-const GENERIC = ['rss', 'json_feed', 'sheet', 'ics'];
+const GENERIC = ['rss', 'json_feed', 'sheet', 'ics', 'sachet', 'gdelt'];
 
 /** CORS only lets the page read the answer; the caller's admin session is what authorizes. */
 function cors(request, env, response) {

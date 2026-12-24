@@ -81,6 +81,18 @@ https://iimk.ac.in/
 
 Write facts in your own words and link to the page. Do not copy descriptions, photos or logos.
 
+## Assam and Noida (needs migration `20270106000000`)
+| Source | How it works |
+|---|---|
+| SACHET warnings (Assam, Noida, Kerala, Karnataka, Delhi, Haryana) | Connector. Allow it once, then press **Run**; the database does not let warnings run on the schedule. Each one is reviewed. Cancelled warnings are withdrawn at the next run |
+| News leads (GDELT) for Assam and Noida | Connector, daily. Leads only: they can never be published. Open the page, find an official source, write your own item, then reject the lead |
+| Times of Guwahati, Amar Ujala | Feed is connected but stays off until the publisher gives written permission |
+| Prasar Bharati SHABD | By hand: register, download, import |
+| Assam DIPR, ASDMA, Guwahati Municipal Corporation, Gautam Buddha Nagar district, Noida Metro | Their policy asks for permission by email first. Then by hand |
+| Akashvani, Noida Authority, Noida police | By hand, to find stories |
+
+Any other state's SACHET feed: **+ Source**, adapter "SACHET state warnings", address `https://sachet.ndma.gov.in/cap_public_website/rss/rss_<state>.xml`. To keep only some districts, put `{"districts": ["144"]}` (LGD codes) in the settings.
+
 ## Blocked sources: do not collect
 | Source | Address | Why | What would unblock it |
 |---|---|---|---|

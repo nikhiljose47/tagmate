@@ -3,7 +3,7 @@
 //   node scripts/ingest/run.mjs <source|all> [--export candidates.json]   # dry run, saved for admin import
 //   node scripts/ingest/run.mjs <source> [--write] [--db path/to/events.db] [--run-id <uuid>]
 //   node scripts/ingest/run.mjs due --write --scheduled          # the scheduler tick
-// Sources: the adapters below, or any row of public.ingest_sources that uses the rss, json_feed, sheet or ics adapter.
+// Sources: the adapters below, or any row of public.ingest_sources that uses the rss, json_feed, sheet, ics, sachet or gdelt adapter.
 // Which sources may run, and when, is decided by public.ingest_sources: enabled, licensed, rights_state
 // 'enabled', not leased by another worker and, for a tick, scheduled and due with no global pause.
 // INGEST_<NAME>_ENABLED=false is an extra kill switch outside the database.
@@ -24,6 +24,8 @@ import * as asapKerala from './sources/asap-kerala.mjs';
 import * as keralaDistricts from './sources/kerala-districts.mjs';
 import * as bic from './sources/bic.mjs';
 import * as genericFeed from './sources/generic-feed.mjs';
+import * as sachet from './sources/sachet.mjs';
+import * as gdelt from './sources/gdelt.mjs';
 import * as openfootball from './sources/openfootball.mjs';
 import { toImport } from './export.mjs';
 
@@ -53,7 +55,9 @@ const ADAPTERS = {
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
 
-const GENERIC = ['rss', 'json_feed', 'sheet', 'ics'];
+// Adapters that read any registered address of their kind: the row holds it.
+const READERS = { rss: genericFeed, json_feed: genericFeed, sheet: genericFeed, ics: genericFeed, sachet, gdelt };
+const GENERIC = Object.keys(READERS);
 
 // Sources whose pages allow collection and that need no key or licence decision beyond facts plus a link.
 const DAILY = [keralaPsc, keralaIprd, keralaDistricts, technopark, asapKerala, bic].map((a) => a.SOURCE);
@@ -169,7 +173,7 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
   let runId = queuedId;
   try {
     const name = row?.adapter ?? key;
-    const adapter = GENERIC.includes(name) ? { read: () => genericFeed.read(row) } : ADAPTERS[name];
+    const adapter = GENERIC.includes(name) ? { read: () => READERS[name].read(row) } : ADAPTERS[name];
     if (!adapter) throw new Error(`no adapter for ${key}`);
     if (write && process.env[adapter.flag] === 'false') throw new Error(`${key} disabled (${adapter.flag}=false)`);
     if (write) runId = await startRun(key, queuedId);
@@ -191,6 +195,8 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
         counts.withdrawn = await rest('rpc/ingest_mark_missing', { method: 'POST', body: { p_source: key, p_present: items.presentIds, p_run_id: runId } });
       } catch (e) { console.error('cancellation check failed:', e.message); }
     }
+    // Cancelled by its issuer: hidden at once. A failure here fails the run, so the cancellation is read again.
+    if (write && items.withdrawnIds?.length) counts.withdrawn = await rpc('ingest_cancel_items', { p_source: key, p_ids: items.withdrawnIds, p_run_id: runId });
     Object.assign(counts, { new: counts.inserted, blocked: counts.rejected, pending: 0, auto_published: 0, manual_published: 0, failed: counts.errors, source_changed: changed.length, updated: 0, flagged: 0, requests: requestsMade() });
     if (write) await applyChanges(key, items, changed, runId, counts);
     if (write && row.approval_mode === 'auto') await autoPublish(insertedIds, runId, counts);

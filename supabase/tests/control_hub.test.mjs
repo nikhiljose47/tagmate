@@ -37,7 +37,7 @@ before(async () => {
     insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
   for (const m of ['20261220000000', '20261220010000', '20261220020000', '20261221', '20261222', '20261223', '20261226', '20261227', '20261228', '20261229', '20270101', '20270102', '20270103']) await db.exec(sql(m));
   await db.exec(`insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook')`);
-  for (const m of ['20270104', '20270105', '20270105']) await db.exec(sql(m)); // re-running is harmless
+  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106']) await db.exec(sql(m)); // re-running is harmless
 });
 
 test('tasks: admins only', async () => {
@@ -89,4 +89,31 @@ test('fixtures publish without a pin, for every state', async () => {
   const id = await item('openfootball', 'a', { title: 'Premier League: A v B', event_start: start(1), lat: null, lng: null, online_only: true }, { scope: 'international', precision: 'none', url: 'https://github.com/openfootball/football.json' });
   const [{ t }] = await admin(`select approve_ingested_item('${id}') t`);
   assert.equal((await db.query(`select geo_scope from tags where id = '${t}'`)).rows[0].geo_scope, 'international');
+});
+
+test('Assam and Noida: every source starts off; warnings run on request only and a cancelled one is hidden', async () => {
+  const rows = (await db.query(`select * from ingest_sources where state in ('Assam', 'Uttar Pradesh') or adapter in ('sachet', 'gdelt') or key = 'pb_shabd'`)).rows;
+  assert.equal(rows.length, 21);
+  for (const r of rows) assert.ok(!r.enabled && !r.licensed && !r.schedule_enabled && r.approval_mode === 'manual' && r.rights_state === 'pending_permission', r.key);
+  assert.equal((await db.query(`select count(*)::int n from ingest_sources s where not exists (select 1 from ingest_source_arenas where source_key = s.key) and (state in ('Assam', 'Uttar Pradesh') or adapter = 'sachet')`)).rows[0].n, 0);
+  assert.equal((await db.query(`select cities from ingest_regions where key = 'delhi'`)).rows[0].cities, 'New Delhi, Delhi');
+
+  await admin(`select set_ingest_source_rights('sachet_assam', true, 'State feed says public domain', 'Public domain')`);
+  await assert.rejects(admin(`select set_ingest_source_mode('sachet_assam', 'auto_collect')`), /emergency alerts/);
+  await admin(`select set_ingest_source_mode('sachet_assam', 'manual')`);
+  const [run] = await service(`select * from ingest_claim_source('sachet_assam')`);
+  assert.equal(run.adapter, 'sachet');
+  const id = await item('sachet_assam', '1000009', { title: 'Heavy Rain: Assam', tag: 'alert', lat: null, lng: null, state: 'Assam' }, { scope: 'state', precision: 'state', url: 'https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1000009' });
+  const [{ t }] = await admin(`select approve_ingested_item('${id}') t`);
+  await assert.rejects(admin(`select ingest_cancel_items('sachet_assam', '{1000009}')`), /permission denied/);
+  assert.equal((await service(`select ingest_cancel_items('sachet_assam', '{1000009}') n`))[0].n, 1);
+  assert.equal((await db.query(`select publish_status from tags where id = '${t}'`)).rows[0].publish_status, 'draft');
+});
+
+test('news leads can be collected daily but never published', async () => {
+  await admin(`select set_ingest_source_rights('gdelt_noida', true, 'Terms: free use with a citation', 'GDELT terms')`);
+  await admin(`select set_ingest_source_mode('gdelt_noida', 'auto_collect')`);
+  const id = await item('gdelt_noida', 'lead', { title: 'Metro timings change', tag: 'notice', lat: null, lng: null, state: 'Uttar Pradesh' }, { scope: 'state', precision: 'none' });
+  await db.query(`update ingested_items set permission_state = 'blocked' where id = '${id}'`);
+  await assert.rejects(admin(`select approve_ingested_item('${id}')`), /rights not confirmed/);
 });
