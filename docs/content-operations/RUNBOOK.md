@@ -91,6 +91,14 @@ Write facts in your own words and link to the page. Do not copy descriptions, ph
 | Assam DIPR, ASDMA, Guwahati Municipal Corporation, Gautam Buddha Nagar district, Noida Metro | Their policy asks for permission by email first. Then by hand |
 | Akashvani, Noida Authority, Noida police | By hand, to find stories |
 
+## Maharashtra, Tamil Nadu, Telangana, West Bengal (needs migration `20270107000000`)
+| Source | How it works |
+|---|---|
+| West Bengal culture events | Connector, daily, also in `npm run ingest:daily`. Free reuse with credit. Set the place on the map, check the time |
+| SACHET warnings and news leads | As for Assam and Noida |
+| MahaSamvad, Hyderabad Metro | Feed is connected and works; ask for permission first |
+| Pune Metro, Chennai Metro, Chennai, GHMC and Kolkata corporations, TN DIPR, Invest Telangana, the Pune, Mumbai, Chennai and Hyderabad districts | By hand, after permission |
+
 Any other state's SACHET feed: **+ Source**, adapter "SACHET state warnings", address `https://sachet.ndma.gov.in/cap_public_website/rss/rss_<state>.xml`. To keep only some districts, put `{"districts": ["144"]}` (LGD codes) in the settings.
 
 ## Blocked sources: do not collect

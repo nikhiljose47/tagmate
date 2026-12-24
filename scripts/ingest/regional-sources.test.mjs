@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { validateItem } from './contract.mjs';
 import * as gdelt from './sources/gdelt.mjs';
 import * as sachet from './sources/sachet.mjs';
+import * as wb from './sources/wb-events.mjs';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 const row = { key: 'sachet_noida', name: 'SACHET', state: 'Uttar Pradesh', district: 'Gautam Buddha Nagar', adapter_config: { districts: ['144'] }, allowed_hosts: ['sachet.ndma.gov.in'], feed_url: 'https://sachet.ndma.gov.in/cap_public_website/rss/rss_uttar.xml', license: 'x' };
@@ -63,4 +64,29 @@ test('gdelt: leads are marked as not publishable; pictures and repeats are not k
 
 test('gdelt: a refusal fails the run and keeps the waiting time', async () => {
   await assert.rejects(gdelt.read({ feed_url: 'x' }, { gap: 0, fetchPage: async () => ({ status: 429, headers: { 'retry-after': '60' }, body: '' }) }), (e) => e.retryAfter === 60);
+});
+
+test('west bengal: the date and time styles its pages really use', () => {
+  const d = (t) => { const x = wb.daysIn(t); return x && `${x.start} ${x.end}`; };
+  assert.equal(d('২৫ ডিসেম্বর ২০২৬'), '2026-12-25 2026-12-25');
+  assert.equal(d('৮-১০ ডিসেম্বর, ২০২৬ । সন্ধ্যে ৫:৩০ টায়'), '2026-12-08 2026-12-10');
+  assert.equal(d('২৫ ও ২৬ জুলাই ২০২৬ । সকাল ১০ টা'), '2026-07-25 2026-07-26');
+  assert.equal(d('৩ সেপ্টেম্বর - ৬ সেপ্টেম্বর , ২০২৬'), '2026-09-03 2026-09-06');
+  assert.equal(d('2 - 30 November, 2026 । 11am Onwards'), '2026-11-02 2026-11-30');
+  assert.equal(d('৩০ ডিসেম্বর - ২ জানুয়ারি ২০২৭'), '2026-12-30 2027-01-02');
+  for (const t of ['', 'শীঘ্রই', '২৫ ডিসেম্বর', '৩১ জুন ২০২৬']) assert.equal(d(t), null, t);
+  assert.deepEqual(['বিকেল ৫টা', 'সন্ধ্যে ৫:৩০ টায়', 'সকাল ১০টা', 'দুপুর ১টা', 'দুপুর ১২টা', '11am Onwards', 'বিকেল ৫.৩০টা', '১১:৩০ মিনিট'].map(wb.timeIn), ['17:00', '17:30', '10:00', '13:00', '12:00', '11:00', '17:30', null]);
+});
+
+test('west bengal: only dated, coming programmes; the picture is left out and a person sets the place', async () => {
+  const block = (id, title, when, where) => `<div class="upcoming_event_blocks"><img src="https://icad.wb.gov.in/p.jpeg"><h5>${title}</h5><div class="date_div"><i></i> ${when} </div><div class="venue_div"><i></i> ${where} </div><a href="https://icad.wb.gov.in/events/upcoming-events/${id}">View More</a></div>`;
+  const page = (...b) => `<h2><strong>Upcoming Events</strong></h2>${b.join('')}`;
+  const out = await wb.read({ now: NOW, get: async () => page(block(53, 'সুশাসন দিবস', '২৫ ডিসেম্বর ২০২৬', 'সেবা ভবন সভাঘর । বিকেল ৫টা'), block(54, 'পূজা সংখ্যা', '', 'প্রকাশনায়'), block(55, 'Old', '২ অক্টোবর , ২০২৬', 'x')) });
+  assert.equal(out.length, 1);
+  assert.deepEqual(validateItem(out[0], new Date(NOW)), []);
+  assert.equal(out[0].normalized.event_start, '2026-12-25T11:30:00.000Z');
+  assert.equal(out[0].normalized.needs_review, true);
+  assert.ok(!JSON.stringify(out).includes('jpeg'));
+  assert.deepEqual(await wb.read({ now: NOW, get: async () => page() }), []);
+  await assert.rejects(wb.read({ get: async () => '<html>maintenance</html>' }), /layout/);
 });

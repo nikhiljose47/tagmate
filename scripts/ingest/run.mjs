@@ -24,6 +24,7 @@ import * as asapKerala from './sources/asap-kerala.mjs';
 import * as keralaDistricts from './sources/kerala-districts.mjs';
 import * as bic from './sources/bic.mjs';
 import * as genericFeed from './sources/generic-feed.mjs';
+import * as wbEvents from './sources/wb-events.mjs';
 import * as sachet from './sources/sachet.mjs';
 import * as gdelt from './sources/gdelt.mjs';
 import * as openfootball from './sources/openfootball.mjs';
@@ -52,6 +53,7 @@ const ADAPTERS = {
   [asapKerala.SOURCE]: { flag: asapKerala.ENV_FLAG, read: () => asapKerala.read() },
   [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
   [openfootball.SOURCE]: { flag: openfootball.ENV_FLAG, read: () => openfootball.read() },
+  [wbEvents.SOURCE]: { flag: wbEvents.ENV_FLAG, read: () => wbEvents.read() },
   [cuelinks.SOURCE]: { flag: cuelinks.ENV_FLAG, read: () => cuelinks.read({ env: process.env }) },
 };
 
@@ -60,7 +62,7 @@ const READERS = { rss: genericFeed, json_feed: genericFeed, sheet: genericFeed, 
 const GENERIC = Object.keys(READERS);
 
 // Sources whose pages allow collection and that need no key or licence decision beyond facts plus a link.
-const DAILY = [keralaPsc, keralaIprd, keralaDistricts, technopark, asapKerala, bic].map((a) => a.SOURCE);
+const DAILY = [keralaPsc, keralaIprd, keralaDistricts, technopark, asapKerala, bic, wbEvents].map((a) => a.SOURCE);
 
 const restHeaders = () => ({
   apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,

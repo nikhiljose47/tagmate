@@ -37,7 +37,7 @@ before(async () => {
     insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
   for (const m of ['20261220000000', '20261220010000', '20261220020000', '20261221', '20261222', '20261223', '20261226', '20261227', '20261228', '20261229', '20270101', '20270102', '20270103']) await db.exec(sql(m));
   await db.exec(`insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook')`);
-  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106']) await db.exec(sql(m)); // re-running is harmless
+  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107']) await db.exec(sql(m)); // re-running is harmless
 });
 
 test('tasks: admins only', async () => {
@@ -92,8 +92,8 @@ test('fixtures publish without a pin, for every state', async () => {
 });
 
 test('Assam and Noida: every source starts off; warnings run on request only and a cancelled one is hidden', async () => {
-  const rows = (await db.query(`select * from ingest_sources where state in ('Assam', 'Uttar Pradesh') or adapter in ('sachet', 'gdelt') or key = 'pb_shabd'`)).rows;
-  assert.equal(rows.length, 21);
+  const rows = (await db.query(`select * from ingest_sources where state in ('Assam', 'Uttar Pradesh') or key = 'pb_shabd' or key like 'sachet\\_%' or key like 'gdelt\\_%'`)).rows;
+  assert.equal(rows.length, 29);
   for (const r of rows) assert.ok(!r.enabled && !r.licensed && !r.schedule_enabled && r.approval_mode === 'manual' && r.rights_state === 'pending_permission', r.key);
   assert.equal((await db.query(`select count(*)::int n from ingest_sources s where not exists (select 1 from ingest_source_arenas where source_key = s.key) and (state in ('Assam', 'Uttar Pradesh') or adapter = 'sachet')`)).rows[0].n, 0);
   assert.equal((await db.query(`select cities from ingest_regions where key = 'delhi'`)).rows[0].cities, 'New Delhi, Delhi');
@@ -116,4 +116,16 @@ test('news leads can be collected daily but never published', async () => {
   const id = await item('gdelt_noida', 'lead', { title: 'Metro timings change', tag: 'notice', lat: null, lng: null, state: 'Uttar Pradesh' }, { scope: 'state', precision: 'none' });
   await db.query(`update ingested_items set permission_state = 'blocked' where id = '${id}'`);
   await assert.rejects(admin(`select approve_ingested_item('${id}')`), /rights not confirmed/);
+});
+
+test('four states: all off and grouped; the West Bengal events can be scheduled once allowed', async () => {
+  const rows = (await db.query(`select s.*, exists (select 1 from ingest_source_arenas a where a.source_key = s.key) grouped from ingest_sources s
+    where state in ('Maharashtra', 'Tamil Nadu', 'Telangana', 'West Bengal') and key not in ('tn_gov', 'telangana_gov')`)).rows;
+  assert.equal(rows.length, 22);
+  for (const r of rows) assert.ok(r.grouped && !r.enabled && !r.licensed && !r.schedule_enabled && r.rights_state === 'pending_permission', r.key);
+  assert.equal((await db.query(`select count(*)::int n from ingest_sources where adapter = 'rss' and coalesce(adapter_config->>'tag', allowed_tags[1]) is null and feed_url is not null`)).rows[0].n, 0, 'a feed without a category');
+  await assert.rejects(admin(`select set_ingest_source_mode('mahasamvad', 'auto_collect')`), /rights first/);
+  await admin(`select set_ingest_source_rights('wb_events', true, 'Copyright page allows free reuse', 'I&CA policy')`);
+  await admin(`select set_ingest_source_mode('wb_events', 'auto_collect')`);
+  assert.equal((await service(`select adapter from ingest_claim_source('wb_events')`))[0].adapter, 'wb_events');
 });

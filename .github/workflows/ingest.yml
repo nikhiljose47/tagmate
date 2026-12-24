@@ -57,6 +57,7 @@ jobs:
           INGEST_TECHNOPARK_ENABLED: ${{ vars.INGEST_TECHNOPARK_ENABLED }}
           INGEST_ASAP_KERALA_ENABLED: ${{ vars.INGEST_ASAP_KERALA_ENABLED }}
           INGEST_BIC_BENGALURU_ENABLED: ${{ vars.INGEST_BIC_BENGALURU_ENABLED }}
+          INGEST_WB_EVENTS_ENABLED: ${{ vars.INGEST_WB_EVENTS_ENABLED }}
           RUN_ID: ${{ inputs.run_id }}
           SOURCE: ${{ inputs.source }}
           TICK_CRON: ${{ github.event.schedule }}

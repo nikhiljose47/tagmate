@@ -2,6 +2,7 @@
 // needs no code. The address comes from an admin form, so every connection is checked: https on
 // port 443, a host the source lists, a public IP address (checked on the address really used),
 // few redirects, and limits on size and time. Content is data only: nothing in it is run.
+import { constants } from 'node:crypto';
 import dns from 'node:dns';
 import https from 'node:https';
 import net from 'node:net';
@@ -44,10 +45,10 @@ function checkUrl(url, hosts) {
   return u;
 }
 
-function request(u, headers, timeoutMs) {
+function request(u, headers, timeoutMs, oldTls) {
   countRequest();
   return new Promise((resolve, reject) => {
-    const req = https.get(u, { lookup: safeLookup, signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity', ...headers } }, (res) => {
+    const req = https.get(u, { ...(oldTls ? { secureOptions: constants.SSL_OP_LEGACY_SERVER_CONNECT } : {}), lookup: safeLookup, signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity', ...headers } }, (res) => {
       const chunks = []; let size = 0;
       res.on('data', (c) => { size += c.length; if (size > MAX_BYTES) req.destroy(new Error('response too large')); else chunks.push(c); });
       res.on('error', reject);
@@ -57,18 +58,21 @@ function request(u, headers, timeoutMs) {
   });
 }
 
-/** Guarded GET. Returns { status, headers, body }. Redirects must stay on allowed hosts. */
-export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, robots = true }) {
+/**
+ * Guarded GET. Returns { status, headers, body }. Redirects must stay on allowed hosts.
+ * oldTls: for a public page on a server without secure renegotiation (RFC 5746). The certificate is still checked. Never send a key with it.
+ */
+export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, robots = true, oldTls = false }) {
   for (let hop = 0, next = url; hop <= MAX_REDIRECTS; hop++) {
     const u = checkUrl(next, hosts);
     if (robots) {
       await assertRobotsAllowed(u.href, { fetchImpl: async (r) => {
-        const res = await safeGet(r, { hosts, robots: false, timeoutMs });
+        const res = await safeGet(r, { hosts, robots: false, timeoutMs, oldTls });
         if (res.status >= 500) throw new Error(`robots.txt HTTP ${res.status}`);
         return { ok: res.status === 200, text: async () => res.body };
       } });
     }
-    const res = await request(u, headers, timeoutMs);
+    const res = await request(u, headers, timeoutMs, oldTls);
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) { next = new URL(res.headers.location, u).href; continue; }
     return res;
   }

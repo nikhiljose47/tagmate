@@ -24,6 +24,7 @@ const ADAPTERS = {
   asap_kerala: 'ingest.yml',
   bic_bengaluru: 'ingest.yml',
   openfootball: 'ingest.yml',
+  wb_events: 'ingest.yml',
   cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };
