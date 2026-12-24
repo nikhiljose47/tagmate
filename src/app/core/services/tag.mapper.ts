@@ -1,5 +1,5 @@
 import { stateCode } from '../data/state-codes';
-import { PostCta, PostIntent, PublishStatus, Tag } from '../models/tag.model';
+import { GeoScope, PostCta, PostIntent, PublishStatus, Tag } from '../models/tag.model';
 
 /** Database row shape (snake_case) that matches the Supabase `tags` table. */
 export interface TagRow {
@@ -28,6 +28,7 @@ export interface TagRow {
   state?: string;
   country?: string;
   location_type?: 'pinpoint' | 'place';
+  geo_scope?: GeoScope;
   loves?: number;
   dislikes?: number;
   comments?: string[];
@@ -130,6 +131,7 @@ export function rowToTag(row: TagRow): Tag {
     state: row.state ? stateCode(row.state, row.country) : undefined,
     country: row.country,
     locationType: row.location_type,
+    geoScope: row.geo_scope,
     loves: row.loves,
     dislikes: row.dislikes,
     comments: row.comments,

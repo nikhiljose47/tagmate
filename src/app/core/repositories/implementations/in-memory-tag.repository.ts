@@ -1,7 +1,7 @@
 import { stateCode } from '../../data/state-codes';
 import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { Tag } from '../../models/tag.model';
+import { Tag, isWideScope } from '../../models/tag.model';
 import { BoundingBox, ITagRepository } from '../interfaces/tag.repository';
 
 /**
@@ -117,11 +117,15 @@ export class InMemoryTagRepository implements ITagRepository {
         if (scope?.postSubtype) result = result.filter((t) => t.postSubtype === scope.postSubtype);
         if (scope?.state) {
           const state = stateCode(scope.state, scope.country).toLowerCase();
-          result = result.filter((t) => stateCode(t.state, t.country).toLowerCase() === state);
+          result = result.filter(
+            (t) => isWideScope(t) || stateCode(t.state, t.country).toLowerCase() === state,
+          );
         }
         if (scope?.country) {
           const country = scope.country.toLowerCase();
-          result = result.filter((t) => t.country?.trim().toLowerCase() === country);
+          result = result.filter(
+            (t) => t.geoScope === 'international' || t.country?.trim().toLowerCase() === country,
+          );
         }
         if (search) {
           const q = search.toLowerCase();

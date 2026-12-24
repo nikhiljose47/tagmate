@@ -22,7 +22,7 @@ import { Store } from '@ngrx/store';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 import { Subject, Subscription, interval, takeUntil } from 'rxjs';
 import { selectHood } from '../../../../store/user-preferences/user-preference.selectors';
-import { Tag } from '../../../../core/models/tag.model';
+import { Tag, isWideScope, wideScopeLabel } from '../../../../core/models/tag.model';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { SocialInteractionsService } from '../../../../core/services/social-interactions.service';
@@ -277,6 +277,14 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
         }
         return;
       }
+      // A page of only national news says nothing about the chosen state: stay there.
+      const countryArea = areaIdOf('', current.country);
+      if (
+        current.areaId !== countryArea &&
+        candidates.some((post) => isWideScope(post) && this.isInArea(post, current))
+      ) {
+        return;
+      }
     }
 
     // Default to the user's own home hood, not whichever state happens to have
@@ -379,10 +387,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     const adsOn = this.workspace.availableMode();
     if (!scope) return 0;
     return this.feedCandidates().filter(
-      (post) =>
-        isPostLive(post) &&
-        this.areaIdFor(post) === scope.areaId &&
-        isAvailablePost(post) !== adsOn,
+      (post) => isPostLive(post) && this.isInArea(post, scope) && isAvailablePost(post) !== adsOn,
     ).length;
   });
 
@@ -1250,6 +1255,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   /** Best available place/address text for the fixed top row. */
   private locationLabel(post: Tag): string {
+    const wide = wideScopeLabel(post);
+    if (wide) return wide;
+    if (post.geoScope === 'state' && post.state) {
+      return `All of ${stateName(post.state, post.country)}`;
+    }
     if (post.hoodId?.trim()) return post.hoodId.trim();
     if (post.state?.trim() && post.country?.trim()) {
       return `${post.state.trim()}, ${post.country.trim()}`;
@@ -1292,9 +1302,18 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     return best;
   }
 
+  /** National posts show in every area of their country, international ones everywhere. */
+  private isInArea(post: Tag, scope: FeedScope): boolean {
+    if (post.geoScope === 'international') return true;
+    if (post.geoScope === 'national') {
+      return areaIdOf('', this.countryFor(post)) === areaIdOf('', scope.country);
+    }
+    return this.areaIdFor(post) === scope.areaId;
+  }
+
   private matchesScope(post: Tag, scope: FeedScope | null): boolean {
     if (!scope) return false;
-    if (this.areaIdFor(post) !== scope.areaId) return false;
+    if (!this.isInArea(post, scope)) return false;
     if (scope.category === 'hot-now') return this.mainCategoryFor(post) === 'hot-now';
 
     const available = isAvailablePost(post);
@@ -1315,7 +1334,9 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       }
     >();
 
-    for (const post of posts) {
+    // Wide posts are in every area, so they only make one (the country) when nothing else is loaded.
+    const local = posts.filter((post) => !isWideScope(post));
+    for (const post of local.length ? local : posts) {
       const country = this.countryFor(post);
       if (!country) continue;
       const category = this.mainCategoryFor(post);

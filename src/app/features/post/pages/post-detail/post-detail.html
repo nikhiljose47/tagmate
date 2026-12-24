@@ -26,10 +26,17 @@
             >{{ post.postType === 'business' && post.businessName ? post.businessName :
             (post.username || 'Anonymous') }}</a
           >
+          @if (post.geoScope && post.geoScope !== 'place') {
+          <span class="detail-location">
+            {{ wideScopeLabel(post) || post.hoodId }} - {{ post.createdAt | timeAgo }}
+            <app-lifespan-badge [post]="post" />
+          </span>
+          } @else {
           <a class="detail-location" [routerLink]="['/neighborhood', neighborhoodSlug(post)]">
             {{ post.hoodId || 'Nearby' }} - {{ post.createdAt | timeAgo }}
             <app-lifespan-badge [post]="post" />
           </a>
+          }
           <span class="trust-badge"
             >{{ social.trustBadge(post.userId) }} - {{ social.trustScore(post.userId) }} pts</span
           >

@@ -235,3 +235,7 @@ All adapters share `contract.mjs` (`ingest()` now also writes the foundation col
 - **Failures:** retry later each time; paused after 5 in a row. `set_ingest_pause(true)` stops scheduled reading and automatic publishing.
 - **Never automatic:** the alerts arena, tags `alert`, `health` and `help`, and sources only in polls, social or partners.
 - **Release order:** back up, apply `20270103000000`, merge this repo, then use the new admin page. The new runner needs the migration.
+
+## Post scope (24 December 2026)
+
+`tags.geo_scope`: `place` (needs a map pin), `district`, `state`, `national`, `international` (no pin). Only the publishing functions can set a wider scope. National posts appear in every state feed of their country, never on the map. Events, matches, shops and offers need a pin unless `online_only` is true. **Apply `20270104000000` before releasing the app:** the feed query reads the new column.

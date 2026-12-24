@@ -232,12 +232,17 @@ export class TagDataService {
     if (scope?.state) {
       // Rows older than the state-code migration may still hold the full name.
       const spellings = stateSpellings(scope.state, scope.country);
-      query =
-        spellings.length > 1
-          ? query.or(spellings.map((spelling) => `state.ilike."${spelling}"`).join(','))
-          : query.ilike('state', spellings[0]!);
+      // National and international posts belong in every state's feed.
+      query = query.or(
+        [
+          ...spellings.map((spelling) => `state.ilike."${spelling}"`),
+          'geo_scope.in.(national,international)',
+        ].join(','),
+      );
     }
-    if (scope?.country) query = query.ilike('country', scope.country);
+    if (scope?.country) {
+      query = query.or(`country.ilike."${scope.country}",geo_scope.eq.international`);
+    }
 
     if (search) {
       const sanitized = search.replace(/[,()%]/g, '').trim();

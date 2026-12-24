@@ -5,6 +5,23 @@ export function hasGeo<T extends { lat: number | null; lng: number | null }>(
   return Number.isFinite(p.lat) && Number.isFinite(p.lng);
 }
 
+/** How wide a post applies. Only 'place' posts have a map position. */
+export type GeoScope = 'international' | 'national' | 'state' | 'district' | 'place';
+
+/** National and international posts belong in every state's feed. */
+export function isWideScope(p: { geoScope?: GeoScope }): boolean {
+  return p.geoScope === 'national' || p.geoScope === 'international';
+}
+
+/** "National" or "International"; empty for posts tied to an area. */
+export function wideScopeLabel(p: { geoScope?: GeoScope }): string {
+  return p.geoScope === 'national'
+    ? 'National'
+    : p.geoScope === 'international'
+      ? 'International'
+      : '';
+}
+
 export interface Tag {
   id?: string;
   username: string;
@@ -42,6 +59,8 @@ export interface Tag {
   state?: string;
   country?: string;
   locationType?: 'pinpoint' | 'place';
+  /** Set by the server; undefined on older rows means 'place'. */
+  geoScope?: GeoScope;
   loves?: number;
   dislikes?: number;
   comments?: string[];

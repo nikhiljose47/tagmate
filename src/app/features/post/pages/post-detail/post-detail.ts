@@ -11,7 +11,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PostStatus, Tag, ThreadedComment } from '../../../../core/models/tag.model';
+import {
+  PostStatus,
+  Tag,
+  ThreadedComment,
+  wideScopeLabel,
+} from '../../../../core/models/tag.model';
 import { AppRoute } from '../../../../core/enums/route.enum';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
 import { SeoService } from '../../../../core/services/seo.service';
@@ -68,6 +73,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostDetailPage implements OnInit {
+  protected readonly wideScopeLabel = wideScopeLabel;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly tagRepo = inject(TAG_REPOSITORY);
