@@ -104,7 +104,7 @@ const EAGER_SLIDES = 3;
 const MAX_EXPIRED_PAGES = 6;
 const EXPIRY_CHECK_MS = MINUTE_MS;
 /** Most news shown in place of an area's own posts. */
-const MAX_STAND_INS = 20;
+const MAX_STAND_INS = 5;
 const EXPIRED_SKIP_PAGE_SIZE = 40;
 /** Most posts a refresh re-reads from the top; anything older that is already loaded is kept. */
 const MAX_REFRESH_SIZE = 40;

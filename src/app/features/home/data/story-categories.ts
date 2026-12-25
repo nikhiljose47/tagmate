@@ -135,9 +135,17 @@ export function storyCategoryOf(
   );
 }
 
+/** Posts entered on the admin's "Local posts" page (todbook-admin local.js). They stay in the feed. */
+function isHandAdded(post: Pick<Tag, 'templateData'>): boolean {
+  const ingest = post.templateData?.['ingest'] as { external_id?: unknown } | null | undefined;
+  return typeof ingest?.external_id === 'string' && ingest.external_id.startsWith('local:');
+}
+
 /** News that is read in the stories bar and therefore not repeated in the feed. */
 export function isStoryOnly(
   post: Pick<Tag, 'tag' | 'productLink' | 'userId' | 'templateData'>,
 ): boolean {
-  return post.userId === NEWS_AUTHOR_ID && !!storyCategoryOf(post)?.leavesFeed;
+  return (
+    post.userId === NEWS_AUTHOR_ID && !isHandAdded(post) && !!storyCategoryOf(post)?.leavesFeed
+  );
 }

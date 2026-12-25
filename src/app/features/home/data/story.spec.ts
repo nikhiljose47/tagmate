@@ -37,6 +37,16 @@ describe('story categories', () => {
     expect(isStoryOnly({ tag: 'event', userId: NEWS_AUTHOR_ID })).toBeFalse();
     expect(isStoryOnly({ tag: 'hot-now', userId: NEWS_AUTHOR_ID })).toBeFalse();
   });
+
+  it('keeps local posts added by hand in the feed', () => {
+    const post = (external_id: string) => ({
+      tag: 'around',
+      userId: NEWS_AUTHOR_ID,
+      templateData: { ingest: { external_id } },
+    });
+    expect(isStoryOnly(post('local:1'))).toBeFalse();
+    expect(isStoryOnly(post('kerala-1'))).toBeTrue();
+  });
 });
 
 describe('story text', () => {
