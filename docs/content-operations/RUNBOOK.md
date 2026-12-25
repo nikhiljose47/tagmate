@@ -113,6 +113,13 @@ Write facts in your own words and link to the page. Do not copy descriptions, ph
 | Bihar IPRD (all releases), Jharkhand state portal | By hand. Free reuse with credit |
 | All others | By hand, after permission. Punjab DIPR is the best one to ask |
 
+## Chhattisgarh, Haryana, Himachal Pradesh, Uttarakhand (needs migration `20270111000000`)
+| Source | How it works |
+|---|---|
+| SACHET warnings and news leads | As for Assam and Noida |
+| Chhattisgarh state portal | By hand. Free reuse with credit, but nearly all tenders |
+| All others | By hand, after permission. Haryana DIPR is the best one to ask |
+
 Any other state's SACHET feed: **+ Source**, adapter "SACHET state warnings", address `https://sachet.ndma.gov.in/cap_public_website/rss/rss_<state>.xml`. To keep only some districts, put `{"districts": ["144"]}` (LGD codes) in the settings.
 
 ## Blocked sources: do not collect
