@@ -1,0 +1,42 @@
+@if (items().length) {
+<section class="lt" aria-label="Latest posts">
+  @if (canMove()) {
+  <button
+    type="button"
+    class="lt-toggle"
+    [attr.aria-label]="paused() ? 'Move the latest posts' : 'Pause the latest posts'"
+    (click)="toggle()"
+  >
+    <i
+      class="bi"
+      [class.bi-pause-fill]="!paused()"
+      [class.bi-play-fill]="paused()"
+      aria-hidden="true"
+    ></i>
+  </button>
+  }
+  <div class="lt-view" #view>
+    <div class="lt-track" [class.moving]="moving()" [style.animation-duration.s]="seconds()">
+      <div class="lt-list" #list>
+        @for (item of items(); track item.id) {
+        <a class="lt-item" [routerLink]="['/posts', item.id]">
+          <b [style.color]="item.tone">{{ item.label }}</b> {{ item.title }}
+          <small>{{ item.createdAt | timeAgo }}</small>
+        </a>
+        }
+      </div>
+      @if (moving()) {
+      <!-- The same line again, so that it runs on without a gap. -->
+      <div class="lt-list" aria-hidden="true">
+        @for (item of items(); track item.id) {
+        <a class="lt-item" tabindex="-1" [routerLink]="['/posts', item.id]">
+          <b [style.color]="item.tone">{{ item.label }}</b> {{ item.title }}
+          <small>{{ item.createdAt | timeAgo }}</small>
+        </a>
+        }
+      </div>
+      }
+    </div>
+  </div>
+</section>
+}

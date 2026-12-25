@@ -202,6 +202,23 @@
           >
           <span class="post-body">{{ bodyText(post) || 'Untitled post' }}</span>
         </p>
+        } @if (media().video) {
+        <div class="post-video">
+          @if (playing()) {
+          <iframe
+            [src]="videoUrl()"
+            title="Video"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowfullscreen
+          ></iframe>
+          } @else {
+          <button type="button" class="tm-btn" (click)="playing.set(true)">
+            <i class="bi bi-play-fill" aria-hidden="true"></i> Play video from YouTube
+          </button>
+          }
+        </div>
+        } @if (media().photoCredit; as credit) {
+        <p class="post-source"><small>{{ credit }}</small></p>
         } @if (postSource(post); as src) {
         <p class="post-source">
           <small

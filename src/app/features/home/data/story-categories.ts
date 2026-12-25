@@ -40,7 +40,7 @@ export const STORY_CATEGORIES: readonly StoryCategory[] = [
   },
   {
     id: 'local',
-    label: 'Local',
+    label: 'News', // it also holds national and international news
     icon: 'bi-geo-alt',
     tone: '#3f6f64',
     tags: [TagCategory.Notice, TagCategory.Alert, TagCategory.Around],

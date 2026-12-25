@@ -14,6 +14,7 @@ import {
   writeVersionedLocalStorage,
 } from '../../../core/utils/local-storage.util';
 import { isPostLive } from '../../../shared/utils/post-lifetime.util';
+import { FeedFilter, Position, applyFeedFilter } from '../data/feed-filters';
 import {
   NEWS_AUTHOR_ID,
   STORY_CATEGORIES,
@@ -35,10 +36,18 @@ const LOCAL_LIMIT = 100;
 const WIDE_LIMIT = 50;
 const HOT_NOW_LIMIT = 20;
 const CATEGORY_LIMIT = 60;
+/** How far a quick filter looks through the newest posts of the area, and of the wider ones. */
+const FILTER_LIMIT = 150;
+const FILTER_WIDE_LIMIT = 60;
+const TICKER_ITEMS = 12;
 const FRESH_MS = 5 * 60_000;
 const SEEN_KEY = deviceStorageKey('stories-seen');
 const SEEN_VERSION = 1;
 const MAX_SEEN = 500;
+
+function isSample(post: Tag): boolean {
+  return (post.templateData?.['ingest'] as { source?: string } | undefined)?.source === 'samples';
+}
 
 /** Published posts behind the home page's stories bar. Reads the same rows as the feed. */
 @Injectable({ providedIn: 'root' })
@@ -63,15 +72,27 @@ export class StoryService {
   private loadedAt = 0;
   private request?: Subscription;
 
-  readonly groups = computed<readonly StoryGroup[]>(() => {
-    const seen = this.seen();
+  /** Current stories, newest first. */
+  readonly current = computed<readonly Tag[]>(() => {
     const now = this.now();
-    const current = this.posts().filter(
+    return this.posts().filter(
       (post) =>
         isPostLive(post, now) &&
         !this.social.isHidden(post) &&
         !this.platform.isBlocked(post.userId),
     );
+  });
+
+  /** For the moving line above the feed. Marked samples are not news, so they never appear there. */
+  readonly latest = computed<readonly Tag[]>(() =>
+    this.current()
+      .filter((post) => !isSample(post))
+      .slice(0, TICKER_ITEMS),
+  );
+
+  readonly groups = computed<readonly StoryGroup[]>(() => {
+    const seen = this.seen();
+    const current = this.current();
     return STORY_CATEGORIES.map((category) => {
       const all = current.filter((post) => storyCategoryOf(post) === category);
       const unseen = all.filter((post) => !seen.has(this.social.postKey(post)));
@@ -132,6 +153,22 @@ export class StoryService {
         this.tagRepo.getPaginated(CATEGORY_LIMIT, 0, undefined, { ...area, tag }).pipe(take(1)),
       ),
     ).pipe(map((pages) => this.merge(pages).filter((post) => storyCategoryOf(post) === category)));
+  }
+
+  /** Every author's posts that answer one quick filter, out of the newest in the area and beyond it. */
+  filteredPosts(filter: FeedFilter, area: StoryArea, here: Position | null): Observable<Tag[]> {
+    const page = (limit: number, wide: boolean) =>
+      this.tagRepo.getPaginated(limit, 0, undefined, { ...area, wide }).pipe(take(1));
+    return forkJoin([page(FILTER_LIMIT, false), page(FILTER_WIDE_LIMIT, true)]).pipe(
+      map((pages) =>
+        applyFeedFilter(
+          this.merge(pages).filter((post) => isPostLive(post)),
+          filter.id,
+          Date.now(),
+          here,
+        ),
+      ),
+    );
   }
 
   markSeen(post: Tag): void {

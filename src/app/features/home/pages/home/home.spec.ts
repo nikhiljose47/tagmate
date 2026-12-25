@@ -264,7 +264,7 @@ describe('HomePage feed area', () => {
         news('fire', { tag: 'hot-now' }),
       ];
       await start(rows, [...rows, post('resident')]);
-      expect(circles()).toEqual(['Hot Now', 'Local', 'Exams', 'Jobs']);
+      expect(circles()).toEqual(['Hot Now', 'News', 'Exams', 'Jobs']);
       expect(shown().sort()).toEqual(['fire', 'job', 'resident']);
     });
 
@@ -272,6 +272,43 @@ describe('HomePage feed area', () => {
       await start(null, [news('road')]);
       expect(circles()).toEqual([]);
       expect(shown()).toEqual(['road']);
+    });
+
+    it('shows the news, nearest first, when the area has no posts of its own', async () => {
+      const rows = [
+        news('world', { geoScope: 'international' }),
+        news('state', { geoScope: 'state' }),
+        news('district', { geoScope: 'district' }),
+      ];
+      await start(rows, []);
+      expect(shown()).toEqual(['district', 'state', 'world']);
+      expect(text()).toContain('No resident posts in Karnataka yet');
+    });
+
+    it('moves real posts through the ticker, never samples', async () => {
+      const sample = news('sample', { templateData: { ingest: { source: 'samples' } } });
+      await start([news('road'), sample], [post('resident')]);
+      const links = [...el().querySelectorAll<HTMLAnchorElement>('.lt-item')];
+      expect(links.map((a) => a.getAttribute('href'))).toEqual(['/posts/road']);
+    });
+
+    it('filters the feed and comes back to it', async () => {
+      await start([], [post('resident')]);
+      const chip = (label: string) =>
+        [...el().querySelectorAll<HTMLButtonElement>('.fb-filters button')].find(
+          (b) => b.textContent?.trim() === label,
+        )!;
+      chip('Offers').click();
+      await until(() => requests.length === 4);
+      requests[3]!.result.next([]);
+      requests[3]!.result.complete();
+      await answer(2, [post('sale', { tag: 'shop' }), post('other')]);
+      await settle(() => shown().includes('sale'));
+      expect(shown()).toEqual(['sale']);
+      expect(chip('Offers').getAttribute('aria-pressed')).toBe('true');
+      chip('Offers').click();
+      await settle(() => shown().includes('resident'));
+      expect(shown()).toEqual(['resident']);
     });
 
     it('leaves out expired news and the empty categories that follow', async () => {
@@ -300,7 +337,7 @@ describe('HomePage feed area', () => {
       await settle(() => !heading());
       expect(heading()).toBeUndefined();
       expect(TestBed.inject(Router).url).not.toContain('story=');
-      expect(circle(0).getAttribute('aria-label')).toBe('Local, all read');
+      expect(circle(0).getAttribute('aria-label')).toBe('News, all read');
     });
 
     it('browses a whole category, then returns to the untouched feed', async () => {

@@ -23,7 +23,7 @@ import { Location } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
-import { Subject, Subscription, forkJoin, interval, take, takeUntil } from 'rxjs';
+import { Subject, Subscription, forkJoin, from, interval, switchMap, take, takeUntil } from 'rxjs';
 import { Tag, isWideScope, wideScopeLabel } from '../../../../core/models/tag.model';
 import { FeedPageScope } from '../../../../core/repositories/interfaces/tag.repository';
 import { TAG_REPOSITORY } from '../../../../core/repositories/repository.tokens';
@@ -37,10 +37,18 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { TagGradientPipe } from '../../../../shared/pipes/tag-gradient.pipe';
 import { ContrastTextPipe } from '../../../../shared/pipes/contrast-text.pipe';
 import { HomeFeedCacheService } from '../../services/home-feed-cache.service';
+import { FEED_FILTERS, FeedFilter } from '../../data/feed-filters';
+import { LiveTickerComponent } from '../../components/live-ticker/live-ticker.component';
+import { SharedStateService } from '../../../../core/services/shared-state.service';
 import { StoryArea, StoryService } from '../../services/story.service';
 import { DiscoveryCarouselComponent } from '../../components/discovery-carousel/discovery-carousel.component';
 import { StoryViewerComponent } from '../../components/story-viewer/story-viewer.component';
-import { STORY_CATEGORIES, StoryCategoryId, isStoryOnly } from '../../data/story-categories';
+import {
+  STORY_CATEGORIES,
+  StoryCategory,
+  StoryCategoryId,
+  isStoryOnly,
+} from '../../data/story-categories';
 import { areaIdOf, stateName } from '../../../../core/data/state-codes';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
 import { BusinessPostContentComponent } from '../../../post/components/business-post-content/business-post-content.component';
@@ -88,6 +96,8 @@ const EAGER_SLIDES = 3;
 /** When a page holds only expired posts, look this many pages further before giving up. */
 const MAX_EXPIRED_PAGES = 6;
 const EXPIRY_CHECK_MS = 60_000;
+/** Most news shown in place of an area's own posts. */
+const MAX_STAND_INS = 20;
 const EXPIRED_SKIP_PAGE_SIZE = 40;
 /** Most posts a refresh re-reads from the top; anything older that is already loaded is kept. */
 const MAX_REFRESH_SIZE = 40;
@@ -108,6 +118,7 @@ const GUEST_GATE_THRESHOLD = 5;
     BusinessPostContentComponent,
     PosterBodyComponent,
     DiscoveryCarouselComponent,
+    LiveTickerComponent,
     StoryViewerComponent,
   ],
   templateUrl: './home.html',
@@ -142,6 +153,7 @@ export class HomePage implements OnInit, OnDestroy {
   protected readonly workspace = inject(WorkspaceStateService);
   private readonly sessionService = inject(UserSessionService);
   protected readonly stories = inject(StoryService);
+  private readonly shared = inject(SharedStateService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
@@ -154,10 +166,20 @@ export class HomePage implements OnInit, OnDestroy {
   protected readonly openStory = computed(() =>
     this.stories.groups().length ? this.query().get('story') : null,
   );
+  protected readonly filters = FEED_FILTERS;
+  /** Quick filter in use; it is browsed the same way as a category. */
+  protected readonly filter = computed<FeedFilter | null>(
+    () => FEED_FILTERS.find(({ id }) => id === this.query().get('category')) ?? null,
+  );
   /** Category browsed as a feed instead of the regular one, which waits unchanged behind it. */
   protected readonly category = computed(
-    () => STORY_CATEGORIES.find(({ id }) => id === this.query().get('category')) ?? null,
+    () =>
+      this.filter() ??
+      STORY_CATEGORIES.find(({ id }) => id === this.query().get('category')) ??
+      null,
   );
+  /** "Nearby" was asked for, but the device did not say where it is. */
+  protected readonly positionMissing = signal(false);
   private readonly categoryPosts = signal<Tag[] | null>(null);
   private readonly categoryFailed = signal(false);
   private readonly categoryReload = signal(0);
@@ -187,7 +209,18 @@ export class HomePage implements OnInit, OnDestroy {
       this.categoryPosts.set(null);
       this.categoryFailed.set(false);
       if (!category || !scope) return;
-      const request = this.stories.categoryPosts(category, this.storyArea(scope)).subscribe({
+      const filter = this.filter();
+      const area = this.storyArea(scope);
+      this.positionMissing.set(false);
+      const posts = !filter
+        ? this.stories.categoryPosts(category as StoryCategory, area)
+        : from(filter.id === 'nearby' ? this.shared.getDeviceCoordinates() : [null]).pipe(
+            switchMap((here) => {
+              this.positionMissing.set(filter.id === 'nearby' && !here);
+              return this.stories.filteredPosts(filter, area, here);
+            }),
+          );
+      const request = posts.subscribe({
         next: (posts) => this.categoryPosts.set(posts),
         error: (err) => {
           this.logger.error('Failed to load category', err);
@@ -383,29 +416,53 @@ export class HomePage implements OnInit, OnDestroy {
     });
   });
 
+  /**
+   * News normally read in the stories bar. It stands in when the area has nothing of its own, the
+   * closest first: district, state, country, world.
+   */
+  protected readonly standIns = computed<readonly Tag[]>(() => {
+    const scope = this.workspace.feedScope();
+    if (!scope || this.category() || this.isLoading() || this.loadError()) return [];
+    if (scope.category === 'hot-now' || this.workspace.availableMode()) return [];
+    const own = this.feedCandidates().some(
+      (post) => !isWideScope(post) && isPostLive(post) && this.matchesScope(post, scope),
+    );
+    if (own) return [];
+    const order = ['place', 'district', 'state', 'national', 'international'];
+    const rank = (post: Tag) => order.indexOf(post.geoScope ?? 'place');
+    return this.stories
+      .current()
+      .filter((post) => this.isInStories(post))
+      .slice()
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, MAX_STAND_INS);
+  });
+
   protected readonly slides = computed<FeedSlide[]>(() => {
     const myUid = this.platform.myUid();
     const scope = this.workspace.feedScope();
     const source = this.category()
       ? (this.categoryPosts() ?? []).filter((post) => this.isAllowed(post))
       : this.feedCandidates().filter((post) => this.matchesScope(post, scope));
-
-    return source
-      .filter((post) => isPostLive(post))
-      .sort(
+    const live = source.filter((post) => isPostLive(post));
+    // A quick filter brings its own order: nearest, soonest or newest first.
+    if (!this.filter()) {
+      live.sort(
         (a, b) =>
           Number(isWideScope(a)) - Number(isWideScope(b)) ||
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      )
-      .map((post) => ({
-        key: this.social.postKey(post),
-        post,
-        username: post.username || 'Anonymous',
-        location: this.locationLabel(post),
-        shortLocation: this.shortLocationLabel(post),
-        imageUrls: post.images?.filter(Boolean) ?? [],
-        isMine: post.userId === myUid,
-      }));
+      );
+    }
+
+    return [...this.standIns(), ...live].map((post) => ({
+      key: this.social.postKey(post),
+      post,
+      username: post.username || 'Anonymous',
+      location: this.locationLabel(post),
+      shortLocation: this.shortLocationLabel(post),
+      imageUrls: post.images?.filter(Boolean) ?? [],
+      isMine: post.userId === myUid,
+    }));
   });
 
   /** Full area name for sentences; the scope itself holds the state code ("KA"). */
@@ -502,6 +559,12 @@ export class HomePage implements OnInit, OnDestroy {
         .subscribe(() => {
           this.dropExpiredAhead();
           this.stories.checkExpiry();
+          // Keeps the ticker and stories fresh; the service itself waits 5 minutes between reads.
+          // Not while the news stands in for an empty feed: it would move under the reader.
+          const scope = this.workspace.feedScope();
+          if (scope && !document.hidden && !this.standIns().length) {
+            this.stories.load(this.storyArea(scope));
+          }
         });
     }
 
@@ -985,6 +1048,10 @@ export class HomePage implements OnInit, OnDestroy {
       this.workspace.feedScope.set({ ...scope, category: 'hot-now' });
     }
     void this.setQuery({ story: null, category: id === 'hot-now' ? null : id }, true);
+  }
+
+  protected toggleFilter(id: string): void {
+    void this.setQuery({ story: null, category: this.filter()?.id === id ? null : id });
   }
 
   protected closeCategory(): void {

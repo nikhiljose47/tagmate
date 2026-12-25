@@ -1,4 +1,8 @@
-import { postSource, withoutWrittenSource } from '../../../../shared/utils/post-source.util';
+import {
+  postMedia,
+  postSource,
+  withoutWrittenSource,
+} from '../../../../shared/utils/post-source.util';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -11,6 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   PostStatus,
@@ -92,6 +97,19 @@ export class PostDetailPage implements OnInit {
   /** Website/Instagram publish status — owner-only, business posts only. */
   protected readonly publications = signal<PostPublication[]>([]);
   protected readonly retryingPublicationId = signal<string | null>(null);
+  private readonly sanitizer = inject(DomSanitizer);
+  protected readonly media = computed(() => postMedia(this.post()));
+  /** YouTube is contacted only after the reader presses play. */
+  protected readonly playing = signal(false);
+  protected readonly videoUrl = computed(() => {
+    const id = this.media().video;
+    // The id is checked to be 11 plain characters, so nothing else can get into the address.
+    return id
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(
+          `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
+        )
+      : null;
+  });
   protected readonly currentImage = computed(() => this.post()?.images[this.mediaIndex()] ?? null);
   protected readonly relatedPosts = signal<Tag[]>([]);
   protected readonly isLoading = signal(true);

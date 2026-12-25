@@ -181,7 +181,7 @@ test.describe('Stories on a phone', () => {
 
   test('keeps Todbook news in stories and residents in the feed', async ({ page }) => {
     await open(page, { rows: [news('road'), exam('clerk'), row('resident-post')] });
-    await expect(circle(page, 'Local')).toHaveAccessibleName('Local, 1 new');
+    await expect(circle(page, 'News')).toHaveAccessibleName('News, 1 new');
     await expect(circle(page, 'Exams')).toBeVisible();
     await expect(circle(page, 'Events')).toHaveCount(0);
     await expect(slides(page)).toHaveCount(1);
@@ -190,7 +190,7 @@ test.describe('Stories on a phone', () => {
 
   test('reads through categories, marks them read, and never hides them', async ({ page }) => {
     await open(page, { rows: [news('road'), news('water'), exam('clerk')] });
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     await expect(viewer(page).getByText('1 of 2 · New')).toBeVisible();
     await expect(heading(page)).toHaveText('Title road');
     await page.waitForTimeout(1500);
@@ -205,10 +205,10 @@ test.describe('Stories on a phone', () => {
     await expect(heading(page)).toHaveText('Title clerk');
     await page.getByRole('button', { name: 'Close stories' }).tap();
 
-    await expect(circle(page, 'Local')).toHaveAccessibleName('Local, all read');
+    await expect(circle(page, 'News')).toHaveAccessibleName('News, all read');
     await page.reload();
-    await expect(circle(page, 'Local')).toHaveAccessibleName('Local, all read');
-    await circle(page, 'Local').tap();
+    await expect(circle(page, 'News')).toHaveAccessibleName('News, all read');
+    await circle(page, 'News').tap();
     await expect(heading(page)).toHaveText('Title road');
     await expect(viewer(page).getByText('1 of 2 · Read')).toBeVisible();
   });
@@ -231,7 +231,7 @@ test.describe('Stories on a phone', () => {
 
   test('the back button closes the viewer and stays on the feed', async ({ page }) => {
     await open(page, { rows: [news('road')] });
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     await expect(viewer(page)).toBeVisible();
     await page.goBack();
     await expect(viewer(page)).toHaveCount(0);
@@ -242,7 +242,7 @@ test.describe('Stories on a phone', () => {
     page,
   }) => {
     await open(page, { rows: [news('long', { highlight: LONG }), exam('clerk')] });
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     await expect(heading(page)).toHaveText('Title long');
     const cdp = await page.context().newCDPSession(page);
     const drag = async (from: [number, number], to: [number, number]) => {
@@ -283,8 +283,8 @@ test.describe('Stories on a phone', () => {
 
     await page.locator('[data-key="p9"]').evaluate((e) => e.scrollIntoView());
     await expect(page.locator('[data-key="p9"]')).toBeInViewport({ ratio: 0.8 });
-    await circle(page, 'Local').evaluate((e: HTMLElement) => e.click());
-    await viewer(page).getByRole('button', { name: 'All Local' }).tap();
+    await circle(page, 'News').evaluate((e: HTMLElement) => e.click());
+    await viewer(page).getByRole('button', { name: 'All News' }).tap();
     await expect(slides(page)).toHaveCount(1);
     await page.getByRole('button', { name: 'Back to feed' }).tap();
     await expect(slides(page)).toHaveCount(20);
@@ -293,7 +293,7 @@ test.describe('Stories on a phone', () => {
 
   test('changing the area changes the stories', async ({ page }) => {
     await open(page, { rows: [news('kerala'), news('karnataka', { state: 'KA' })] });
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     await expect(heading(page)).toHaveText('Title kerala');
     await page.getByRole('button', { name: 'Close stories' }).tap();
 
@@ -304,14 +304,14 @@ test.describe('Stories on a phone', () => {
       .fill('Karnataka');
     await page.locator('.hood-modal-result', { hasText: 'Karnataka' }).first().tap();
     await page.getByRole('button', { name: 'Save', exact: true }).tap();
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     await expect(heading(page)).toHaveText('Title karnataka');
   });
 
   test('shows placeholders on a slow network, then the stories', async ({ page }) => {
     await open(page, { rows: [news('road')], delay: 1500 });
     await expect(page.locator('.dc-ring--empty').first()).toBeVisible();
-    await expect(circle(page, 'Local')).toBeVisible();
+    await expect(circle(page, 'News')).toBeVisible();
     await expect(page.locator('.dc-ring--empty')).toHaveCount(0);
   });
 
@@ -324,7 +324,7 @@ test.describe('Stories on a phone', () => {
   test('stories still work when the feed fails, and the feed can be retried', async ({ page }) => {
     const backend = await open(page, { rows: [news('road'), row('mine')], failFeed: true });
     await expect(page.getByText('Could not load the feed')).toBeVisible({ timeout: 20_000 });
-    await expect(circle(page, 'Local')).toBeVisible();
+    await expect(circle(page, 'News')).toBeVisible();
     backend.failFeed = false;
     await page.getByRole('button', { name: 'Retry' }).tap();
     await expect(slides(page)).toHaveCount(1);
@@ -347,12 +347,12 @@ test.describe('Stories on a phone', () => {
       rows: [news('old', { created_at: '2020-01-01T00:00:00Z' }), row('resident-post')],
     });
     await expect(slides(page)).toHaveCount(1);
-    await expect(circle(page, 'Local')).toHaveCount(0);
+    await expect(circle(page, 'News')).toHaveCount(0);
   });
 
   test('a guest is asked to log in to save, inside the viewer', async ({ page }) => {
     const backend = await open(page, { rows: [news('road')] });
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     await viewer(page).getByRole('button', { name: 'Save story' }).tap();
     await expect(viewer(page).getByRole('status')).toContainText('Log in to save');
     expect(backend.writes.filter((w) => w.includes('user_saved_posts'))).toEqual([]);
@@ -362,7 +362,7 @@ test.describe('Stories on a phone', () => {
     const backend = await open(page, { rows: [news('road')] }, '/', true);
     const saves = () => backend.writes.filter((w) => w.includes('user_saved_posts'));
     await expect(page.locator('.user-menu-trigger')).toBeVisible();
-    await circle(page, 'Local').tap();
+    await circle(page, 'News').tap();
     const save = viewer(page).getByRole('button', { name: 'Save story' });
     await save.tap();
     await expect(save).toHaveAttribute('aria-pressed', 'true');
@@ -415,3 +415,43 @@ for (const width of [320, 360, 390, 430, 768, 1024, 1280]) {
     await expect(circle(page, 'Food')).toBeFocused();
   });
 }
+
+test.describe('Ticker and quick filters', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+
+  test('the line moves, stops, opens a post; a filter narrows the feed', async ({ page }) => {
+    const soon = new Date(Date.now() + 3600_000).toISOString();
+    await open(page, {
+      rows: [
+        ...Array.from({ length: 6 }, (_, i) => news(`road-${i}`, { title: `Road ${i} closed` })),
+        news('orbit', { title: 'New telescope image', geo_scope: 'national', state: null }),
+        row('fair', { tag: 'event', highlight: 'Book fair. Entry free', event_start: soon }),
+        row('chat'),
+      ],
+    });
+    const track = page.locator('.lt-track');
+    await expect(track).toHaveClass(/moving/);
+    await expect(slides(page)).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Pause the latest posts' }).tap();
+    await expect(track).not.toHaveClass(/moving/);
+
+    await page.getByRole('button', { name: 'Free', exact: true }).tap();
+    await expect(slides(page)).toHaveCount(1);
+    await expect(slides(page)).toContainText('Book fair');
+    await page.goBack();
+    await expect(slides(page)).toHaveCount(2);
+
+    await page.locator('.lt-item').first().tap();
+    await expect(page).toHaveURL(/\/posts\/road-0/);
+  });
+
+  test('an area without posts of its own shows its news instead', async ({ page }) => {
+    await open(page, {
+      rows: [news('world', { geo_scope: 'international' }), news('kerala', { geo_scope: 'state' })],
+    });
+    await expect(page.getByText('No resident posts in Kerala yet')).toBeVisible();
+    await expect(slides(page)).toHaveCount(2);
+    await expect(slides(page).first()).toHaveAttribute('data-key', 'kerala');
+  });
+});

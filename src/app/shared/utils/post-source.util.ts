@@ -37,3 +37,17 @@ export function postSource(post: Pick<Tag, 'templateData'>): PostSource | null {
 export function withoutWrittenSource(text: string): string {
   return text.replace(WRITTEN_SOURCE, '').trim();
 }
+
+/** An official YouTube video and the photo credit saved with an imported post. */
+export function postMedia(post: Pick<Tag, 'templateData'> | null): {
+  readonly video: string | null;
+  readonly photoCredit: string | null;
+} {
+  const media = post?.templateData?.['media'] as Record<string, unknown> | null | undefined;
+  const video = media?.['video'];
+  const credit = media?.['photo_credit'];
+  return {
+    video: typeof video === 'string' && /^[\w-]{11}$/.test(video) ? video : null,
+    photoCredit: typeof credit === 'string' && credit.trim() ? credit.trim().slice(0, 300) : null,
+  };
+}

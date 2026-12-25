@@ -1,4 +1,5 @@
 <h1 class="sr-only">Local posts near you on Todbook</h1>
+<app-live-ticker [posts]="stories.latest()" />
 <div class="fb-scroller" #scroller>
   <div class="fb-pull-indicator" #pullIndicator aria-hidden="true">
     <span class="fb-pull-spinner" [class.spinning]="refreshing()"></span>
@@ -12,12 +13,17 @@
     (opened)="openStories($event)"
   />
 
-  @if (category(); as c) {
+  <nav class="fb-filters" aria-label="Filter the feed">
+    @for (f of filters; track f.id) {
+    <button type="button" [attr.aria-pressed]="filter()?.id === f.id" (click)="toggleFilter(f.id)">
+      {{ f.label }}
+    </button>
+    }
+  </nav>
+
+  @if (!filter() && category(); as c) {
   <div class="fb-category-banner">
-    <span
-      ><i class="bi" [class]="c.icon" aria-hidden="true"></i> {{ c.label }} in {{ areaName()
-      }}</span
-    >
+    <span>{{ c.label }} in {{ areaName() }}</span>
     <button type="button" (click)="closeCategory()">
       Back to feed <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
@@ -47,7 +53,22 @@
   </div>
   } @else if (!slides().length) {
   <div class="fb-notice">
-    @if (category(); as c) {
+    @if (filter(); as f) {
+    <div class="fb-first-post" role="status">
+      @if (positionMissing()) {
+      <strong>Your location is off</strong>
+      <p>Allow location for this site to see posts near you.</p>
+      } @else {
+      <strong>{{ f.empty }}</strong>
+      <p>We checked the newest posts in {{ areaName() }} and beyond.</p>
+      }
+      <div class="fb-first-post-actions">
+        <button type="button" class="fb-first-post-btn" (click)="closeCategory()">
+          Show all posts
+        </button>
+      </div>
+    </div>
+    } @else if (category(); as c) {
     <div class="fb-first-post" role="status">
       <strong>Nothing current in {{ c.label }}</strong>
       <p>Check again later or choose another area.</p>
@@ -131,6 +152,10 @@
       Show all posts <i class="bi bi-x-circle" aria-hidden="true"></i>
     </button>
   </div>
+  } @if (standIns().length) {
+  <p class="fb-stand-in" role="status">
+    No resident posts in {{ areaName() }} yet. Here is the news, nearest first.
+  </p>
   } @for (slide of slides(); track slide.key) {
   <article
     class="fb-slide"

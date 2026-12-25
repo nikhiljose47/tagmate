@@ -1,0 +1,114 @@
+:host {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.lt {
+  display: flex;
+  align-items: center;
+  max-width: var(--tm-feed-width, 680px);
+  height: 34px;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--tm-border-subtle);
+  background: var(--tm-surface);
+}
+
+.lt-toggle {
+  display: grid;
+  flex: 0 0 40px;
+  height: 100%;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--tm-text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--tm-text);
+    outline-offset: -3px;
+  }
+}
+
+/* While it stands still, the line is moved with a finger. */
+.lt-view {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.lt-view:has(.moving) {
+  overflow: hidden;
+}
+
+.lt-view:first-child {
+  padding-left: 14px;
+}
+
+.lt-track,
+.lt-list {
+  display: flex;
+  width: max-content;
+}
+
+.lt-item {
+  display: inline-block;
+  padding: 0 16px 0 0;
+  color: var(--tm-text);
+  font-size: 12.5px;
+  line-height: 34px;
+  text-decoration: none;
+  white-space: nowrap;
+
+  b {
+    margin-right: 3px;
+    font-weight: 700;
+  }
+
+  small {
+    margin-left: 3px;
+    color: var(--tm-muted);
+    font-size: 11px;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tm-text);
+    outline-offset: -3px;
+  }
+}
+
+.moving {
+  animation: lt-run 60s linear infinite;
+
+  &:hover,
+  &:focus-within,
+  &:active {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes lt-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moving {
+    animation: none;
+  }
+
+  .lt-view:has(.moving) {
+    overflow-x: auto;
+  }
+}

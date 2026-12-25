@@ -239,6 +239,64 @@
   }
 }
 
+/* One row of quick filters; it scrolls sideways on phones. */
+.fb-filters {
+  display: flex;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--tm-feed-width, 680px);
+  margin: -8px auto 8px;
+  padding: 2px 10px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background: var(--tm-surface);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--tm-border);
+    border-radius: 999px;
+    background: none;
+    color: var(--tm-text-secondary);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--tm-surface-hover);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--tm-text);
+      background: var(--tm-text);
+      color: var(--tm-surface);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--tm-text);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.fb-stand-in {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--tm-feed-width, 680px);
+  margin: 0 auto 8px;
+  padding: 8px 14px;
+  background: var(--tm-surface);
+  color: var(--tm-text-secondary);
+  font-size: 13px;
+}
+
 /* ── Pull-to-refresh indicator ────────────────────────────────── */
 
 /* Overlay (not in flow): growing it in flow made scroll-snap re-snap the

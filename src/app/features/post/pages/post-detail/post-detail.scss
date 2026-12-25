@@ -690,3 +690,14 @@
     align-items: stretch;
   }
 }
+
+.post-video {
+  margin: 8px 0;
+
+  iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 8px;
+  }
+}
