@@ -249,3 +249,30 @@ All adapters share `contract.mjs` (`ingest()` now also writes the foundation col
 - **Adapter `openfootball`:** Premier League fixtures of the next 4 days (CC0).
 - **Kerala government feeds:** district notices apply to the whole district and need no pin. An item that names one clear date can publish by itself once the owner chooses Auto publish; emergencies, closures and items with several dates always wait for a person.
 - **`admin_tasks`:** private reminders shown in the admin calendar. The calendar itself stores nothing: it reads posts, review items, runs, sources and tasks.
+
+## Live expansion (25 December 2026)
+
+Release order: back up, apply `20270112000000`, merge this repo, deploy the admin page, then the timer. Nothing new is on after the release: every source waits for the owner in the admin app.
+
+- **Adapters:** `cricsheet` (results from ball-by-ball data, one or more days after the match, so never "live"; shown for 7 days), `usgs` (earthquakes in and near India) and `html_list` (a public page with a list of links; https and robots.txt rules as for feeds).
+- **`adapter_config` of feeds:** `skip` / `only` (words in the title), `announce` (a short post made only of the source's own words, its name and the link), `byline`, `scope`, `review` (a reason; every item then waits for a person).
+- **Official warnings:** SACHET and USGS may be collected on a schedule. The database refuses automatic publishing for them. SACHET is claimed first.
+- **Sensitive topics:** deaths, accidents, violence and disasters (English and Hindi words) are never published automatically. The word list is `_ingest_sensitive`; it can miss a case.
+- **Media:** `normalized.video` (11-character YouTube id) and `normalized.photo_credit` reach the post page. A video loads from youtube-nocookie.com only after a click.
+- **Life of a post:** news 48 hours, local announcements 72 hours, everything with a date keeps its own date.
+
+### Cloudflare timer
+
+GitHub often starts scheduled runs late. The Worker in `workers/ingest-timer` asks the database every 10 minutes and starts a run only when a source is due. The 2-hour GitHub schedule stays as the backup; both share one queue and the database leases each source, so nothing is read twice at once.
+
+1. Create a fine-grained GitHub token: only the repository `nikhiljose47/tagmate`, permission **Actions: Read and write**, with an expiry date. Put the renewal date in the admin calendar. https://github.com/settings/personal-access-tokens/new
+2. In `workers/ingest-timer`, each command asks for the value; do not put it on the command line:
+   ```
+   npx wrangler secret put SUPABASE_URL
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+   npx wrangler secret put GITHUB_TOKEN
+   npx wrangler deploy
+   ```
+3. Within 10 minutes Overview says "Checked every 10 minutes". A failed start is shown there and tried again.
+
+Stop it: "Pause all" in the admin, or `npx wrangler delete` in that folder. The GitHub schedule goes on alone.

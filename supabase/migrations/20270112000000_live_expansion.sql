@@ -352,6 +352,17 @@ on conflict (key) do nothing;
 -- Local announcements stay 72 hours unless they carry a real end date (owner decision, 25 December 2026).
 update public.ingest_sources set ttl_hours = 72 where key = 'telangana_gov' and ttl_hours = 168;
 
+-- Next steps for the owner, shown in the admin calendar.
+insert into public.admin_tasks (title, due_at, all_day, source_key, note)
+select v.title, (v.day || 'T00:00:00+05:30')::timestamptz, true, v.source_key, v.note
+from (values
+  ('Connect the 10-minute timer', '2026-12-28', null, 'tagmate docs/ingestion.md, "Cloudflare timer". Until then GitHub starts the runs, often late'),
+  ('Ask Puducherry DIPR for permission', '2026-12-30', 'puducherry_gov', 'Its policy asks for permission. https://py.gov.in/press-releases'),
+  ('Ask Nagaland DIPR for permission', '2026-12-30', 'nagaland_dipr', 'No reuse policy is published. iprnagaland@gmail.com, after checking it on https://ipr.nagaland.gov.in/'),
+  ('Ask Lakshadweep for permission', '2026-12-30', 'lakshadweep_gov', 'Its policy asks for permission by email. https://lakshadweep.gov.in/website-policies/')
+) v(title, day, source_key, note)
+where not exists (select 1 from public.admin_tasks t where t.title = v.title);
+
 commit;
 
 notify pgrst, 'reload schema';

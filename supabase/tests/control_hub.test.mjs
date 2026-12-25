@@ -125,7 +125,7 @@ test('Gujarat, Madhya Pradesh, Odisha, Rajasthan: all off and grouped; leads and
   assert.equal(rows.length, 21);
   for (const r of rows) assert.ok(r.grouped && !r.enabled && !r.licensed && !r.schedule_enabled && r.rights_state === 'pending_permission', r.key);
   assert.equal((await db.query(`select count(*)::int n from ingest_regions where state in ${states}`)).rows[0].n, 4);
-  assert.equal((await db.query(`select count(*)::int n from admin_tasks where source_key is not null and all_day`)).rows[0].n, 18, 'next steps are added once');
+  assert.equal((await db.query(`select count(*)::int n from admin_tasks where source_key is not null and all_day`)).rows[0].n, 21, 'next steps are added once');
   for (const k of ['gdelt_odisha', 'sachet_odisha']) await admin(`select set_ingest_source_rights('${k}', true, 'Open terms', 'terms')`);
   await admin(`select set_ingest_source_mode('gdelt_odisha', 'auto_collect')`);
   await admin(`select set_ingest_source_mode('sachet_odisha', 'auto_collect')`);
