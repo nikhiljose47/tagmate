@@ -16,6 +16,8 @@ export interface FeedPageScope {
   country?: string;
   /** Only national and international posts (true) or only posts tied to an area (false). */
   wide?: boolean;
+  /** Only posts filed under this topic, e.g. "technology". */
+  topic?: string;
 }
 
 export interface ITagRepository {

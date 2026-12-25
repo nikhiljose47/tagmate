@@ -252,7 +252,7 @@ All adapters share `contract.mjs` (`ingest()` now also writes the foundation col
 
 ## Live expansion (25 December 2026)
 
-Release order: back up, apply `20270112000000`, merge this repo, deploy the admin page, then the timer. Nothing new is on after the release: every source waits for the owner in the admin app.
+The app, runner and admin page also work before `20270112000000` is applied (without the new board numbers, sources and limits), so the order does not matter; back up first. The timer needs the migration. Nothing new is on after the release: every source waits for the owner in the admin app.
 
 - **Adapters:** `cricsheet` (results from ball-by-ball data, one or more days after the match, so never "live"; shown for 7 days), `usgs` (earthquakes in and near India) and `html_list` (a public page with a list of links; https and robots.txt rules as for feeds).
 - **`adapter_config` of feeds:** `skip` / `only` (words in the title), `announce` (a short post made only of the source's own words, its name and the link), `byline`, `scope`, `review` (a reason; every item then waits for a person).
@@ -260,6 +260,14 @@ Release order: back up, apply `20270112000000`, merge this repo, deploy the admi
 - **Sensitive topics:** deaths, accidents, violence and disasters (English and Hindi words) are never published automatically. The word list is `_ingest_sensitive`; it can miss a case.
 - **Media:** `normalized.video` (11-character YouTube id) and `normalized.photo_credit` reach the post page. A video loads from youtube-nocookie.com only after a click.
 - **Life of a post:** news 48 hours, local announcements 72 hours, everything with a date keeps its own date.
+
+### Technology
+
+- A post belongs to Technology when `normalized.topic` is one of: AI & computing, Engineering & robotics, Space, Research, Useful technology. `normalized.research` is `preprint` or `article`. The database copies both to `tags.template_data.topic`; anything else is dropped. The app shows them in the Technology story and filter, not in the regular feed.
+- Sources (all off): `nasa_news`, `nasa_technology`, `isro` (headline and link), `arxiv` (official RSS feeds, once a day) and `openalex` (journal articles with an author at an Indian institution, twice a day, one request each). `nasa_jpl` is by hand: the site refuses our reader.
+- Research posts hold metadata only. Medical, weapon, attack and money topics are left out, as are titles with formulas. A DOI is never called a peer review.
+- At most 15 technology posts a day go out by themselves (`set_technology_daily_cap`, or the Technology view of the live board). The rest is tried again on the next run.
+- OpenAlex works without a key on a budget shared by everyone on the same network, which can be used up on GitHub. A free key goes into the GitHub secret `OPENALEX_API_KEY`. Two requests a day cost about $0.0002 of the free $1 a day.
 
 ### Cloudflare timer
 

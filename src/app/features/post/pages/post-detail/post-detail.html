@@ -249,7 +249,7 @@
           }
         </div>
         } @if (post.postType !== 'business') {
-        <span class="tm-chip">{{ post.tag | titlecase }}</span>
+        <span class="tm-chip">{{ topic()?.label ?? (post.tag | titlecase) }}</span>
         } @if (isEventLike(post)) {
         <div class="event-box">
           <div>

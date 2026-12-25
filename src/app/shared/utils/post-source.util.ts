@@ -51,3 +51,20 @@ export function postMedia(post: Pick<Tag, 'templateData'> | null): {
     photoCredit: typeof credit === 'string' && credit.trim() ? credit.trim().slice(0, 300) : null,
   };
 }
+
+export interface PostTopic {
+  readonly id: string;
+  /** What is shown, e.g. "Technology · Space" or "Technology · Research (preprint)". */
+  readonly label: string;
+}
+
+/** The topic an imported post is filed under. Only Technology uses one so far. */
+export function postTopic(post: Pick<Tag, 'templateData'> | null): PostTopic | null {
+  const topic = post?.templateData?.['topic'] as Record<string, unknown> | null | undefined;
+  const name = topic?.['name'];
+  if (topic?.['id'] !== 'technology' || typeof name !== 'string') return null;
+  const kind = { preprint: ' (preprint)', article: ' (journal article)' }[
+    String(topic['research'])
+  ];
+  return { id: 'technology', label: `Technology · ${name.slice(0, 40)}${kind ?? ''}` };
+}

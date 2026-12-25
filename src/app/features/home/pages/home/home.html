@@ -14,8 +14,12 @@
   />
 
   <nav class="fb-filters" aria-label="Filter the feed">
-    @for (f of filters; track f.id) {
-    <button type="button" [attr.aria-pressed]="filter()?.id === f.id" (click)="toggleFilter(f.id)">
+    @for (f of chips; track f.id) {
+    <button
+      type="button"
+      [attr.aria-pressed]="category()?.id === f.id"
+      (click)="toggleFilter(f.id)"
+    >
       {{ f.label }}
     </button>
     }
@@ -23,7 +27,7 @@
 
   @if (!filter() && category(); as c) {
   <div class="fb-category-banner">
-    <span>{{ c.label }} in {{ areaName() }}</span>
+    <span>{{ c.id === 'technology' ? c.label : c.label + ' in ' + areaName() }}</span>
     <button type="button" (click)="closeCategory()">
       Back to feed <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
@@ -187,7 +191,11 @@
               {{ postedAgoLabel(slide.post.createdAt) }}
             </span>
           </div>
-          @if (slide.shortLocation) {
+          @if (slide.topic) {
+          <span class="fb-card-meta"
+            ><i class="bi bi-cpu" aria-hidden="true"></i> {{ slide.topic }}</span
+          >
+          } @else if (slide.shortLocation) {
           <span class="fb-card-meta">
             <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
             {{ slide.shortLocation }}

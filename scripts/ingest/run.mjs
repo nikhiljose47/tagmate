@@ -31,6 +31,7 @@ import * as gdelt from './sources/gdelt.mjs';
 import * as openfootball from './sources/openfootball.mjs';
 import * as cricsheet from './sources/cricsheet.mjs';
 import * as usgs from './sources/usgs.mjs';
+import * as technology from './sources/technology.mjs';
 import * as samples from './sources/samples.mjs';
 import { toImport } from './export.mjs';
 
@@ -59,6 +60,8 @@ const ADAPTERS = {
   [openfootball.SOURCE]: { flag: openfootball.ENV_FLAG, read: () => openfootball.read() },
   [cricsheet.SOURCE]: { flag: cricsheet.ENV_FLAG, read: () => cricsheet.read() },
   usgs: { flag: usgs.ENV_FLAG, read: () => usgs.read() },
+  [technology.ARXIV]: { flag: 'INGEST_ARXIV_ENABLED', read: () => technology.readArxiv() },
+  [technology.OPENALEX]: { flag: 'INGEST_OPENALEX_ENABLED', read: () => technology.readOpenAlex({ env: process.env }) },
   [wbEvents.SOURCE]: { flag: wbEvents.ENV_FLAG, read: () => wbEvents.read() },
   // Reads our own database, to see which gaps to fill.
   [samples.SOURCE]: { flag: samples.ENV_FLAG, read: (row) => samples.read({ row, rest: write ? rest : null }) },
@@ -210,8 +213,14 @@ async function runSource(key, { row = null, queuedId = null } = {}) {
     if (write && items.withdrawnIds?.length) counts.withdrawn = await rpc('ingest_cancel_items', { p_source: key, p_ids: items.withdrawnIds, p_run_id: runId });
     Object.assign(counts, { new: counts.inserted, blocked: counts.rejected, pending: 0, auto_published: 0, manual_published: 0, failed: counts.errors, source_changed: changed.length, updated: 0, flagged: 0, requests: requestsMade() });
     if (write) await applyChanges(key, items, changed, runId, counts);
-    if (write && row.approval_mode === 'auto') await autoPublish(insertedIds, runId, counts);
-    else counts.pending = counts.inserted;
+    if (write && row.approval_mode === 'auto') {
+      await autoPublish(insertedIds, runId, counts);
+      // Technology posts held back by the daily limit get another try, newest first.
+      const waiting = await rest(`ingested_items?source=eq.${key}&review_status=eq.pending&normalized->>topic=not.is.null&select=id&order=collected_at.desc&limit=20`);
+      const again = { auto_published: 0, pending: 0, failed: 0 };
+      await autoPublish(waiting.map((r) => r.id).filter((id) => !insertedIds.includes(id)), runId, again);
+      counts.auto_published += again.auto_published; counts.failed += again.failed;
+    } else counts.pending = counts.inserted;
     if (exportTo) exported.push(...rows.map(toImport));
     else if (!write) for (const r of rows.slice(0, 3)) console.log(JSON.stringify(r.normalized).slice(0, 300));
     console.log(JSON.stringify({ source: key, mode: write ? 'write' : 'dry-run', ...counts }));

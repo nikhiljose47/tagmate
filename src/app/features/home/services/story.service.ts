@@ -150,7 +150,9 @@ export class StoryService {
   categoryPosts(category: StoryCategory, area: StoryArea): Observable<Tag[]> {
     return forkJoin(
       category.tags.map((tag) =>
-        this.tagRepo.getPaginated(CATEGORY_LIMIT, 0, undefined, { ...area, tag }).pipe(take(1)),
+        this.tagRepo
+          .getPaginated(CATEGORY_LIMIT, 0, undefined, { ...area, tag, topic: category.topic })
+          .pipe(take(1)),
       ),
     ).pipe(map((pages) => this.merge(pages).filter((post) => storyCategoryOf(post) === category)));
   }

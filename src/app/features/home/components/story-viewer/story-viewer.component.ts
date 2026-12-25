@@ -17,6 +17,7 @@ import { stateName } from '../../../../core/data/state-codes';
 import { Tag, wideScopeLabel } from '../../../../core/models/tag.model';
 import { SocialInteractionsService } from '../../../../core/services/social-interactions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { postTopic } from '../../../../shared/utils/post-source.util';
 import { StoryCategoryId } from '../../data/story-categories';
 import { storyText } from '../../data/story-text';
 import { postSource } from '../../../../shared/utils/post-source.util';
@@ -82,6 +83,7 @@ export class StoryViewerComponent implements OnInit {
       isVideo: VIDEO.test(media),
       // Without a stored publisher, the site a post links to is the only thing known for certain.
       link: source ? source.url : (link?.href ?? ''),
+      label: postTopic(post)?.label ?? '',
       source: source?.name ?? link?.hostname.replace(/^www\./, '') ?? '',
       place: wideScopeLabel(post) || stateName(post.state ?? '', post.country ?? ''),
       date: post.publishedAt ?? post.createdAt,

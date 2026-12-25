@@ -221,6 +221,35 @@ test('sensitive topics always wait for a person; a cricket result publishes by i
   await assert.rejects(as(U, 'select ingest_live_board()'), /not authorized/);
 });
 
+test('technology: off, own arena, a topic on the post, and a daily limit that the next day lifts', async () => {
+  const rows = (await db.query(`select s.* from ingest_sources s join ingest_source_arenas a on a.source_key = s.key and a.arena = 'technology'`)).rows;
+  assert.deepEqual(rows.map((r) => r.key).sort(), ['arxiv', 'isro', 'nasa_jpl', 'nasa_news', 'nasa_technology', 'openalex']);
+  for (const r of rows) assert.ok(!r.enabled && !r.licensed && !r.schedule_enabled && r.rights_state === 'pending_permission', r.key);
+  await admin(`select set_ingest_source_rights('arxiv', true, 'CC0 metadata', 'CC0')`);
+  await admin(`select set_ingest_source_mode('arxiv', 'auto_collect')`);
+  const [run] = await service(`select * from ingest_claim_source('arxiv')`);
+  await service(`select ingest_release_source('arxiv', '${run.lease_token}', true)`);
+  await admin(`select set_ingest_source_mode('arxiv', 'auto_publish')`);
+  const paper = (n, over = {}) => item('arxiv', n, { tag: 'notice', lat: null, lng: null, title: `A robot that folds paper ${n}`, highlight: 'x', topic: 'Research', research: 'preprint', ...over }, { scope: 'international', precision: 'none', url: `https://arxiv.org/abs/${n}` });
+  const auto = async (id) => (await service(`select auto_publish_ingested_item('${id}') t`))[0].t;
+  await assert.rejects(as(U, 'select set_technology_daily_cap(5)'), /not authorized/);
+  await admin('select set_technology_daily_cap(1)');
+  const t = await auto(await paper('1')); assert.ok(t);
+  assert.deepEqual((await db.query(`select template_data->'topic' t from tags where id = '${t}'`)).rows[0].t, { id: 'technology', name: 'Research', research: 'preprint' });
+  const held = await paper('2');
+  assert.equal(await auto(held), null, 'the limit of the day');
+  assert.deepEqual((await admin('select ingest_live_board() b'))[0].b.technology, { cap: 1, today: 1 });
+  await db.query(`update ingested_items set first_published_at = first_published_at - interval '1 day' where source = 'arxiv' and external_id = '1'`);
+  assert.ok((await admin('select ingest_live_board() b'))[0].b.missed >= 1, 'eligible and not out yet');
+  await admin('select set_ingest_pause(true)');
+  assert.equal(await auto(held), null, 'pause all also stops items that are already collected');
+  await admin('select set_ingest_pause(false)');
+  assert.ok(await auto(held), 'the next day');
+  await admin('select set_technology_daily_cap(15)');
+  const odd = await auto(await paper('3', { topic: 'Horoscope' })); assert.ok(odd);
+  assert.equal((await db.query(`select template_data->'topic' t from tags where id = '${odd}'`)).rows[0].t, null, 'an unknown topic is dropped');
+});
+
 test('an official video and photo credit travel with the post; anything else is dropped', async () => {
   const id = await item('cricsheet', 'm4', { tag: 'game', lat: null, lng: null, country: 'India', online_only: true, title: 'With a video', video: 'dQw4w9WgXcQ', photo_credit: 'Photo: A. Rao, CC BY 4.0' }, { scope: 'national', precision: 'none', url: 'https://cricsheet.org/matches/#4' });
   const [{ t }] = await admin(`select approve_ingested_item('${id}') t`);

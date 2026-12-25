@@ -175,7 +175,7 @@ export function wanted(r, cfg = {}) {
 }
 
 /** At most `max` characters, cut after a sentence when there is one. */
-function shorten(text, max) {
+export function shorten(text, max) {
   if (text.length <= max) return text;
   const cut = text.slice(0, max); const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('। '));
   return stop > max / 3 ? cut.slice(0, stop + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
@@ -222,7 +222,7 @@ export function toItem(r, row) {
     normalized: {
       title, highlight: cfg.announce ? short : text || title, tag: tagOf(r.tag) ?? cfg.tag ?? row.allowed_tags?.[0] ?? null, lat, lng, event_start: start, event_end: end,
       product_link: url, state, country: abroad ? null : 'India', hood_id: place,
-      ...(r.online === true ? { online_only: true } : {}), ...(review ? { needs_review: true, review_reason: review } : {}),
+      ...(cfg.topic ? { topic: cfg.topic } : {}), ...(r.online === true ? { online_only: true } : {}), ...(review ? { needs_review: true, review_reason: review } : {}),
     },
   };
 }

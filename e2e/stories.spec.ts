@@ -78,6 +78,9 @@ async function answerTags(route: Route, backend: Backend) {
       (!q.has('id') || r.id === eq(q, 'id')) &&
       (!q.has('user_id') || r['user_id'] === eq(q, 'user_id')) &&
       (!q.has('tag') || r['tag'] === eq(q, 'tag')) &&
+      (!q.has('template_data->topic->>id') ||
+        (r['template_data'] as { topic?: { id: string } } | undefined)?.topic?.id ===
+          eq(q, 'template_data->topic->>id')) &&
       (!geo || wide(r) === geo.startsWith('in.')) &&
       (!state || wide(r) || r['state'] === state),
   );
@@ -444,6 +447,33 @@ test.describe('Ticker and quick filters', () => {
 
     await page.locator('.lt-item').first().tap();
     await expect(page).toHaveURL(/\/posts\/road-0/);
+  });
+
+  test('Technology shows papers and space news, says what they are, and keeps out of the feed', async ({
+    page,
+  }) => {
+    const topic = (name: string, research?: string) => ({
+      geo_scope: 'international',
+      state: null,
+      country: null,
+      template_data: { topic: { id: 'technology', name, ...(research ? { research } : {}) } },
+    });
+    await open(page, {
+      rows: [
+        news('robot', { title: 'A robot that folds paper', ...topic('Research', 'preprint') }),
+        news('rocket', { title: 'New engine tested', ...topic('Space') }),
+        news('road'),
+        row('chat'),
+      ],
+    });
+    await expect(slides(page)).toHaveCount(1);
+    await page.getByRole('button', { name: 'Technology', exact: true }).tap();
+    await expect(slides(page)).toHaveCount(2);
+    await expect(slides(page).first()).toContainText('Technology · Research (preprint)');
+    await expect(slides(page).last()).toContainText('Technology · Space');
+    if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+    await page.getByRole('button', { name: 'Technology', exact: true }).tap();
+    await expect(slides(page)).toHaveCount(1);
   });
 
   test('an area without posts of its own shows its news instead', async ({ page }) => {

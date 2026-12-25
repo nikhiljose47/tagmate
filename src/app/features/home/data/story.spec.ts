@@ -1,4 +1,5 @@
 import { NEWS_AUTHOR_ID, isStoryOnly, storyCategoryOf } from './story-categories';
+import { postTopic } from '../../../shared/utils/post-source.util';
 import { storyText } from './story-text';
 
 describe('story categories', () => {
@@ -12,6 +13,22 @@ describe('story categories', () => {
     expect(idOf('notice')).toBe('local');
     expect(idOf('hot-now')).toBe('hot-now');
     expect(idOf('dating')).toBeUndefined();
+  });
+
+  it('files a post under Technology by its topic, not its tag', () => {
+    const topic = (over = {}) => ({
+      templateData: {
+        topic: { id: 'technology', name: 'Research', research: 'preprint', ...over },
+      },
+    });
+    expect(storyCategoryOf({ tag: 'notice', ...topic() })?.id).toBe('technology');
+    expect(storyCategoryOf({ tag: 'notice', ...topic({ id: 'other' }) })?.id).toBe('local');
+    expect(isStoryOnly({ tag: 'notice', userId: NEWS_AUTHOR_ID, ...topic() })).toBeTrue();
+    expect(postTopic(topic())?.label).toBe('Technology · Research (preprint)');
+    expect(postTopic(topic({ research: undefined, name: 'Space' }))?.label).toBe(
+      'Technology · Space',
+    );
+    expect(postTopic({})).toBeNull();
   });
 
   it('only moves Todbook news out of the feed', () => {

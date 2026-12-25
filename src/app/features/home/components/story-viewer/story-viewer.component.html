@@ -17,7 +17,7 @@
     <header class="sv-head">
       <span class="sv-disc"><i class="bi" [class]="g.category.icon" aria-hidden="true"></i></span>
       <span class="sv-head-text">
-        <strong>{{ g.category.label }}</strong>
+        <strong>{{ s.label || g.category.label }}</strong>
         <small>{{ s.date | date: 'd MMM y' }} @if (s.place) { &middot; {{ s.place }} }</small>
       </span>
       <button type="button" class="sv-icon" aria-label="Close stories" (click)="close()">

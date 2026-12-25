@@ -225,6 +225,7 @@ export class TagDataService {
       state?: string;
       country?: string;
       wide?: boolean;
+      topic?: string;
     },
   ): Observable<{ data: T[] | null; error: unknown }> {
     let query = this.client
@@ -237,6 +238,7 @@ export class TagDataService {
     if (scope?.tag) query = query.eq('tag', scope.tag);
     if (scope?.userId) query = query.eq('user_id', scope.userId);
     if (scope?.postSubtype) query = query.eq('post_subtype', scope.postSubtype);
+    if (scope?.topic) query = query.eq('template_data->topic->>id', scope.topic);
     if (scope?.wide === true) query = query.in('geo_scope', ['national', 'international']);
     if (scope?.wide === false) {
       query = query.not('geo_scope', 'in', '(national,international)');

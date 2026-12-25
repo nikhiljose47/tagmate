@@ -1,5 +1,6 @@
 import { TagCategory } from '../../../core/enums/tag-category.enum';
 import { Tag } from '../../../core/models/tag.model';
+import { postTopic } from '../../../shared/utils/post-source.util';
 
 /**
  * The Todbook account that publishes imported and admin news (`ingest_config.system_user_id`).
@@ -10,6 +11,7 @@ export const NEWS_AUTHOR_ID = '1cf0e9f7-0857-42fe-956d-4a4025a2fb0f';
 export type StoryCategoryId =
   | 'hot-now'
   | 'local'
+  | 'technology'
   | 'exams'
   | 'sports'
   | 'jobs'
@@ -27,6 +29,8 @@ export interface StoryCategory {
   readonly tags: readonly TagCategory[];
   /** True when the news in this category is read here instead of in the feed. */
   readonly leavesFeed: boolean;
+  /** Set when posts belong here by their topic, whatever their tag. */
+  readonly topic?: string;
 }
 
 export const STORY_CATEGORIES: readonly StoryCategory[] = [
@@ -45,6 +49,15 @@ export const STORY_CATEGORIES: readonly StoryCategory[] = [
     tone: '#3f6f64',
     tags: [TagCategory.Notice, TagCategory.Alert, TagCategory.Around],
     leavesFeed: true,
+  },
+  {
+    id: 'technology',
+    label: 'Technology',
+    icon: 'bi-cpu',
+    tone: '#3b6ea5',
+    tags: [TagCategory.Notice],
+    leavesFeed: true,
+    topic: 'technology',
   },
   {
     id: 'exams',
@@ -108,9 +121,13 @@ function hostOf(url: string | undefined): string {
 }
 
 /** The one category a post belongs to, whoever wrote it. */
-export function storyCategoryOf(post: Pick<Tag, 'tag' | 'productLink'>): StoryCategory | undefined {
-  const matches = STORY_CATEGORIES.filter(({ tags }) =>
-    (tags as readonly string[]).includes(post.tag),
+export function storyCategoryOf(
+  post: Pick<Tag, 'tag' | 'productLink' | 'templateData'>,
+): StoryCategory | undefined {
+  const topic = postTopic(post)?.id;
+  if (topic) return STORY_CATEGORIES.find((category) => category.topic === topic);
+  const matches = STORY_CATEGORIES.filter(
+    (category) => !category.topic && (category.tags as readonly string[]).includes(post.tag),
   );
   const isExam = EXAM_HOST.test(hostOf(post.productLink));
   return (
@@ -119,6 +136,8 @@ export function storyCategoryOf(post: Pick<Tag, 'tag' | 'productLink'>): StoryCa
 }
 
 /** News that is read in the stories bar and therefore not repeated in the feed. */
-export function isStoryOnly(post: Pick<Tag, 'tag' | 'productLink' | 'userId'>): boolean {
+export function isStoryOnly(
+  post: Pick<Tag, 'tag' | 'productLink' | 'userId' | 'templateData'>,
+): boolean {
   return post.userId === NEWS_AUTHOR_ID && !!storyCategoryOf(post)?.leavesFeed;
 }

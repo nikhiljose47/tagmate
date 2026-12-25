@@ -5,6 +5,7 @@
 --   4. ingest_live_board: the numbers of the admin live board, in one read.
 --   5. Adapters 'cricsheet', 'usgs' and 'html_list'; an official video and photo credit travel with a published post.
 --   6. New sources, all off, with no rights recorded; the 15 regions.
+--   7. The Technology arena: a topic on the post, a daily limit for automatic posts, and its sources (off).
 -- Nothing starts fetching or publishing because of this file. Safe to re-run.
 -- Apply before releasing the matching runner, timer, app and admin page.
 -- Rollback: stop the timer (npx wrangler delete in workers/ingest-timer) and select public.set_ingest_pause(true);
@@ -15,7 +16,8 @@ begin;
 alter table public.ingest_config
   add column if not exists timer_seen_at timestamptz,
   add column if not exists timer_dispatched_at timestamptz,
-  add column if not exists timer_error text;
+  add column if not exists timer_error text,
+  add column if not exists technology_daily_cap integer not null default 15 check (technology_daily_cap between 0 and 100);
 
 -- Says yes at most once per 9 minutes, and never while a run is working. The row lock makes two timers safe.
 create or replace function public.ingest_timer_check()
@@ -191,8 +193,23 @@ begin
   elsif public._ingest_needs_pin(n) then
     return 'pin_required';
   end if;
+  -- NEW: technology posts are limited per day, so that paper records never flood the app. The rest is tried again tomorrow.
+  if n ? 'topic' and v_cfg.technology_daily_cap <= (select count(*) from public.ingested_items
+      where normalized ? 'topic' and first_publish_method = 'auto' and first_published_at >= date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') then
+    return 'daily_cap_reached';
+  end if;
   return null;
 end $$;
+
+create or replace function public.set_technology_daily_cap(p_cap integer)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not authorized' using errcode = '42501'; end if;
+  if p_cap is null or p_cap not between 0 and 100 then raise exception 'choose 0 to 100' using errcode = '22023'; end if;
+  update public.ingest_config set technology_daily_cap = p_cap where id;
+end $$;
+revoke all on function public.set_technology_daily_cap(integer) from public, anon;
+grant execute on function public.set_technology_daily_cap(integer) to authenticated;
 
 -- ── 4. Live board ───────────────────────────────────────────────────────────
 create index if not exists ingested_items_source_collected_idx on public.ingested_items (source, collected_at desc);
@@ -210,6 +227,13 @@ begin
     'held', (select count(*) from public.ingested_items i join public.ingest_sources s on s.key = i.source
       where s.approval_mode = 'auto' and s.key <> 'samples' and i.collected_at > greatest(v_week, s.auto_since)
         and i.first_publish_method is distinct from 'auto' and i.review_status in ('pending', 'approved')),
+    -- Passes every rule and is still not out: with 'auto' this gives the share of eligible items that went out by themselves.
+    'missed', (select count(*) from public.ingested_items i join public.ingest_sources s on s.key = i.source
+      where s.approval_mode = 'auto' and s.key <> 'samples' and i.collected_at > v_week and i.review_status = 'pending' and public._ingest_auto_reason(i.id) is null),
+    'oldest_review', (select min(collected_at) from public.ingested_items where review_status = 'pending' and source <> 'samples' and (expires_at is null or expires_at > now())),
+    'last_published', (select max(e.created_at) from public.ingest_publication_events e join public.ingested_items i on i.id = e.item_id where e.action = 'published' and i.source <> 'samples'),
+    'technology', (select jsonb_build_object('cap', c.technology_daily_cap, 'today', (select count(*) from public.ingested_items where normalized ? 'topic' and first_publish_method = 'auto' and first_published_at >= v_today))
+      from public.ingest_config c where c.id),
     'sources', coalesce((select jsonb_object_agg(k.source, jsonb_strip_nulls(jsonb_build_object('today', k.today, 'auto_today', k.auto_today, 'yesterday', k.yesterday,
         'title', left(l.normalized->>'title', 160), 'at', l.collected_at, 'status', l.review_status, 'tag_id', l.tag_id))) from
       (select source, count(*) filter (where collected_at >= v_today) today, count(*) filter (where collected_at < v_today and collected_at >= v_today - interval '1 day') yesterday,
@@ -222,26 +246,33 @@ grant execute on function public.ingest_live_board() to authenticated;
 
 -- ── 5. Media ────────────────────────────────────────────────────────────────
 -- normalized.video = the 11 characters of an official YouTube video; normalized.photo_credit = who made a licensed photo.
+-- normalized.topic = a Technology topic from the list below; normalized.research = what kind of record a paper is.
 -- Copied when an item is published or edited, so the publishing function itself stays as it is.
 create or replace function public.ingest_copy_media()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v jsonb := jsonb_strip_nulls(jsonb_build_object(
   'video', case when new.normalized->>'video' ~ '^[A-Za-z0-9_-]{11}$' then new.normalized->>'video' end,
   'photo_credit', nullif(left(btrim(new.normalized->>'photo_credit'), 300), '')));
+  v_topic jsonb := case when new.normalized->>'topic' in ('AI & computing', 'Engineering & robotics', 'Space', 'Research', 'Useful technology') then
+    jsonb_strip_nulls(jsonb_build_object('id', 'technology', 'name', new.normalized->>'topic',
+      'research', case when new.normalized->>'research' in ('preprint', 'article') then new.normalized->>'research' end)) end;
+  v_new jsonb := case when v = '{}'::jsonb then v else jsonb_build_object('media', v) end || case when v_topic is null then '{}'::jsonb else jsonb_build_object('topic', v_topic) end;
 begin
   if new.tag_id is not null then
-    update public.tags set template_data = (coalesce(template_data, '{}'::jsonb) - 'media') || case when v = '{}'::jsonb then v else jsonb_build_object('media', v) end
-      where id = new.tag_id and coalesce(template_data->'media', '{}'::jsonb) is distinct from v;
+    update public.tags set template_data = (coalesce(template_data, '{}'::jsonb) - 'media' - 'topic') || v_new
+      where id = new.tag_id and (coalesce(template_data->'media', '{}'::jsonb) is distinct from v or template_data->'topic' is distinct from v_topic);
   end if;
   return null;
 end $$;
 revoke all on function public.ingest_copy_media() from public, anon, authenticated;
 drop trigger if exists ingest_copy_media on public.ingested_items;
 create trigger ingest_copy_media after update of tag_id, normalized on public.ingested_items for each row execute function public.ingest_copy_media();
+create index if not exists tags_topic_idx on public.tags ((template_data->'topic'->>'id'), created_at desc) where template_data ? 'topic';
 
 -- ── 6. Sources. An address is a lead, not permission: every one is off until the owner decides its rights. ──
 insert into public.ingest_adapters (key, name, generic, schedulable) values
-  ('html_list', 'Dated list on a web page', true, true), ('cricsheet', 'Cricket results (Cricsheet)', false, true), ('usgs', 'Earthquakes near India (USGS)', false, true)
+  ('html_list', 'Dated list on a web page', true, true), ('cricsheet', 'Cricket results (Cricsheet)', false, true), ('usgs', 'Earthquakes near India (USGS)', false, true),
+  ('arxiv', 'New research preprints (arXiv)', false, true), ('openalex', 'New Indian journal articles (OpenAlex)', false, true)
 on conflict (key) do nothing;
 
 insert into public.ingest_sources (key, name, kind, homepage, feed_url, allowed_hosts, adapter, source_type, recommended_mode,
@@ -278,8 +309,14 @@ insert into public.ingest_sources (key, name, kind, homepage, feed_url, allowed_
     '{"announce": true, "scope": "national", "skip": ["auction", "treasury bill", "government stock", "money market", "reserve money", "money supply", "underwriting", "repo operation", "vrr", "vrrr", "penalty", "declaration of result"]}', 'rss', 'auto_publish', 180, 30,
     'pending_permission', 'not_required', null, '{notice}', '{}', 48, 'https://www.rbi.org.in/Scripts/Disclaimer.aspx', 'Source: Reserve Bank of India', 'Headline word for word with a link: the terms allow accurate copies without changes. Auctions, market tables and penalties are left out'),
   ('nasa_news', 'NASA news', 'automatic', 'https://www.nasa.gov/', 'https://www.nasa.gov/news-release/feed/', '{www.nasa.gov}', 'rss',
-    '{"announce": true, "scope": "international", "skip": ["APOD", "blog", "award", "awards", "contract"]}', 'rss', 'auto_publish', 360, 20,
+    '{"announce": true, "scope": "international", "topic": "Space", "skip": ["APOD", "blog", "award", "awards", "contract"]}', 'rss', 'auto_publish', 360, 20,
     'pending_permission', 'not_required', null, '{notice}', '{description}', 48, 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'Source: NASA', 'Science and space. Text only: pictures may belong to others, and no NASA logo'),
+  ('nasa_technology', 'NASA technology', 'automatic', 'https://www.nasa.gov/technology/', 'https://www.nasa.gov/technology/feed/', '{www.nasa.gov}', 'rss',
+    '{"announce": true, "scope": "international", "topic": "Space", "skip": ["APOD", "blog", "award", "awards", "contract", "contracts", "webinar"]}', 'rss', 'auto_publish', 120, 20,
+    'pending_permission', 'not_required', null, '{notice}', '{description}', 72, 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'Source: NASA', 'Space technology, a few posts a week. Text only: pictures may belong to others, and no NASA logo'),
+  ('isro', 'ISRO press releases', 'automatic', 'https://www.isro.gov.in/Press.html', 'https://www.isro.gov.in/Press.html', '{www.isro.gov.in}', 'html_list',
+    '{"announce": true, "scope": "national", "topic": "Space", "row": "<tr", "link": ".html"}', 'html_adapter', 'auto_collect', 360, 20,
+    'pending_permission', 'not_required', null, '{notice}', '{}', 72, 'https://www.isro.gov.in/Website_Policy.html', 'Source: ISRO', 'Free reuse with credit. Headline and link only. Newest release seen: 12 August 2026, so expect long gaps'),
   ('gv_india', 'Global Voices: India', 'automatic', 'https://globalvoices.org/-/world/south-asia/india/', 'https://globalvoices.org/-/world/south-asia/india/feed/', '{globalvoices.org}', 'rss',
     '{"announce": true, "byline": true, "scope": "national"}', 'rss', 'auto_collect', 720, 15,
     'pending_permission', 'not_required', null, '{notice}', '{description}', 48, 'https://globalvoices.org/about/global-voices-attribution-policy/', 'Source: Global Voices', 'CC BY 3.0: name the author and link. One or two stories a month, often opinion: review each one'),
@@ -304,6 +341,10 @@ insert into public.ingest_sources (key, name, kind, homepage, adapter, source_ty
   rights_state, credential_status, allowed_tags, terms_url, attribution_text, notes) values
   ('cricsheet', 'Cricket results', 'automatic', 'https://cricsheet.org/downloads/', 'cricsheet', 'json_api', 'auto_publish', 720, 40,
     'pending_permission', 'not_required', '{game}', 'https://cricsheet.org/matches/', 'Source: Cricsheet', 'Results of India and Indian tournaments, one to several days after the match. Never call it live'),
+  ('arxiv', 'arXiv preprints', 'automatic', 'https://arxiv.org/', 'arxiv', 'rss', 'auto_collect', 1440, 8,
+    'pending_permission', 'not_required', '{notice}', 'https://info.arxiv.org/help/api/tou.html', 'Source: arXiv', 'AI, vision, robotics, machine learning and graphics. Title, authors and the start of the abstract (CC0), marked as preprint. No PDF or figure. None at weekends'),
+  ('openalex', 'Indian research (OpenAlex)', 'automatic', 'https://openalex.org/', 'openalex', 'json_api', 'auto_collect', 720, 8,
+    'pending_permission', 'not_required', '{notice}', 'https://help.openalex.org/api/', 'Source: OpenAlex', 'Journal articles with an author in India: title, authors, journal and link (CC0). Works without a key on a small shared budget; a free key goes in the GitHub secret OPENALEX_API_KEY'),
   ('usgs_quakes', 'Earthquakes near India', 'automatic', 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php', 'usgs', 'json_api', 'auto_collect', 60, 20,
     'pending_permission', 'not_required', '{}', 'https://www.usgs.gov/faqs/are-usgs-reportspublications-copyrighted', 'Source: U.S. Geological Survey', 'Measured facts only, magnitude 4.5 and above. Always reviewed. Not a warning and no advice')
 on conflict (key) do nothing;
@@ -322,13 +363,17 @@ insert into public.ingest_sources (key, name, kind, homepage, source_type, recom
   ('andaman_gov', 'Andaman and Nicobar administration', 'automatic', 'https://andaman.gov.in/', 'directory', 'manual', 1440, 'pending_permission', 'not_required', 'Andaman and Nicobar Islands', null, null, 'The site did not open for our reader on 25 December 2026. Terms not read'),
   ('jk_dipr', 'Jammu and Kashmir information department', 'automatic', 'https://jkdirinf.in/', 'directory', 'manual', 1440, 'pending_permission', 'not_required', 'Jammu and Kashmir', null, null, 'The site did not open for our reader on 25 December 2026. Terms not read'),
   ('uppsc', 'Uttar Pradesh PSC', 'automatic', 'https://uppsc.up.nic.in/', 'directory', 'manual', 1440, 'pending_permission', 'not_required', 'Uttar Pradesh', 'https://uppsc.up.nic.in/FooterPages/CopyrightPolicy.aspx', null, 'Free reuse with credit. State jobs and exams, read by hand: the page is filled in by scripts'),
-  ('isro', 'ISRO press releases', 'automatic', 'https://www.isro.gov.in/Press.html', 'directory', 'manual', 1440, 'pending_permission', 'not_required', null, 'https://www.isro.gov.in/Website_Policy.html', null, 'Free reuse with credit. Newest release seen: 12 August 2026, so read by hand')
+  ('nasa_jpl', 'NASA JPL news', 'automatic', 'https://www.jpl.nasa.gov/news/', 'directory', 'manual', 1440, 'pending_permission', 'not_required', null, 'https://www.jpl.nasa.gov/jpl-image-use-policy/', null, 'The site refuses our reader (HTTP 403 on 25 December 2026, feed and policy pages). Not worked around: ask JPL for access, or read by hand')
 on conflict (key) do nothing;
 
+alter table public.ingest_source_arenas drop constraint if exists ingest_source_arenas_arena_check;
+alter table public.ingest_source_arenas add constraint ingest_source_arenas_arena_check
+  check (arena in ('news', 'technology', 'sports', 'events', 'alerts', 'jobs', 'trade', 'offers', 'polls', 'social', 'partners'));
 insert into public.ingest_source_arenas (source_key, arena)
 select key, 'alerts' from public.ingest_sources where adapter in ('sachet', 'usgs')
 union all select k, a from (values ('sports', '{cricsheet}'::text[]), ('jobs', '{uppsc}'),
-  ('news', '{rbi_press,nasa_news,gv_india,gv_world,goa_gov,sikkim_press,arunachal_ipr,mizoram_dipr,tripura_ica,nagaland_dipr,manipur_gov,meghalaya_gov,puducherry_gov,dnhdd_gov,lakshadweep_gov,chandigarh_gov,ladakh_gov,andaman_gov,jk_dipr,isro}')) v(a, ks), unnest(ks) k
+  ('technology', '{nasa_news,nasa_technology,nasa_jpl,isro,arxiv,openalex}'),
+  ('news', '{rbi_press,gv_india,gv_world,goa_gov,sikkim_press,arunachal_ipr,mizoram_dipr,tripura_ica,nagaland_dipr,manipur_gov,meghalaya_gov,puducherry_gov,dnhdd_gov,lakshadweep_gov,chandigarh_gov,ladakh_gov,andaman_gov,jk_dipr}')) v(a, ks), unnest(ks) k
 on conflict (source_key, arena) do nothing;
 
 insert into public.ingest_regions (key, name, state, cities, items_per_day) values

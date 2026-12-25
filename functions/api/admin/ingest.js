@@ -1,4 +1,5 @@
 // POST /api/admin/ingest  { source: 'blr_today' }  → { runId }
+//                         { source: 'due' }        → { started: true }: the sources that are due, as the timer does
 // "Fetch latest content" from the Todbook admin app. Server-side only:
 //  1. verifies the caller's Supabase session and is_admin() (JWT app_metadata),
 //  2. checks the source is enabled + licensed in public.ingest_sources,
@@ -26,6 +27,8 @@ const ADAPTERS = {
   openfootball: 'ingest.yml',
   cricsheet: 'ingest.yml',
   usgs_quakes: 'ingest.yml',
+  arxiv: 'ingest.yml',
+  openalex: 'ingest.yml',
   wb_events: 'ingest.yml',
   samples: 'ingest.yml',
   bihar_press: 'ingest.yml',
@@ -74,6 +77,21 @@ async function adminUid(request, env) {
   return rpc.ok && (await rpc.json()) === true ? id : null;
 }
 
+const dispatch = (env, workflow, inputs) =>
+  fetch(
+    `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'todbook-admin',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ref: env.GITHUB_REF || 'main', inputs }),
+    },
+  );
+
 export async function onRequestPost({ request, env }) {
   const reply = (body, status) => cors(request, env, json(body, status));
   if (isRateLimited(request, 'admin-ingest', 5)) return reply({ error: 'Too many requests.' }, 429);
@@ -93,6 +111,12 @@ export async function onRequestPost({ request, env }) {
   const source = (await readJson(request))?.source;
   if (typeof source !== 'string' || !/^[a-z0-9_-]{2,40}$/.test(source)) {
     return reply({ error: 'Unknown source.' }, 400);
+  }
+  if (source === 'due') {
+    const started = await dispatch(env, 'ingest.yml', { mode: 'write', source });
+    return started.ok
+      ? reply({ started: true }, 202)
+      : reply({ error: `Workflow dispatch failed (HTTP ${started.status}).` }, 502);
   }
   const known = Object.hasOwn(ADAPTERS, source) ? ADAPTERS[source] : null;
 
@@ -118,25 +142,11 @@ export async function onRequestPost({ request, env }) {
   if (!runRes.ok) return reply({ error: 'Could not record run.' }, 502);
   const [run] = await runRes.json();
 
-  const gh = await fetch(
-    `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'todbook-admin',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        ref: env.GITHUB_REF || 'main',
-        inputs:
-          workflow === 'ingest.yml'
-            ? { mode: 'write', run_id: run.id, source }
-            : { mode: 'write', run_id: run.id },
-      }),
-    },
-  );
+  const gh = await dispatch(env, workflow, {
+    mode: 'write',
+    run_id: run.id,
+    ...(workflow === 'ingest.yml' ? { source } : {}),
+  });
   if (!gh.ok) {
     const error = `Workflow dispatch failed (HTTP ${gh.status}).`;
     await serviceRoleRest(env, `ingest_runs?id=eq.${run.id}`, {

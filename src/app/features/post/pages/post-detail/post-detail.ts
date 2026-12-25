@@ -1,5 +1,6 @@
 import {
   postMedia,
+  postTopic,
   postSource,
   withoutWrittenSource,
 } from '../../../../shared/utils/post-source.util';
@@ -99,6 +100,7 @@ export class PostDetailPage implements OnInit {
   protected readonly retryingPublicationId = signal<string | null>(null);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly media = computed(() => postMedia(this.post()));
+  protected readonly topic = computed(() => postTopic(this.post()));
   /** YouTube is contacted only after the reader presses play. */
   protected readonly playing = signal(false);
   protected readonly videoUrl = computed(() => {

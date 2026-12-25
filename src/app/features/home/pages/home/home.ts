@@ -61,6 +61,7 @@ import {
   WorkspaceStateService,
 } from '../../../../layout/workspace/workspace-state.service';
 import { resolveFeedScope } from '../../../../layout/workspace/feed-scope.util';
+import { postTopic } from '../../../../shared/utils/post-source.util';
 import { MAP_PERF_OPTIONS } from '../../../../core/map/map-defaults';
 import { MapStyleService } from '../../../../core/map/map-style.service';
 import { MapInstancePoolService } from '../../../../core/map/map-instance-pool.service';
@@ -83,6 +84,8 @@ interface FeedSlide {
   readonly location: string;
   /** Compact one-word/short-phrase area name for the author line, e.g. "Sampangirama Nagar". */
   readonly shortLocation: string;
+  /** "Technology · Space"; shown instead of the place, which says little for world news. */
+  readonly topic: string;
   readonly imageUrls: readonly string[];
   readonly isMine: boolean;
 }
@@ -166,7 +169,12 @@ export class HomePage implements OnInit, OnDestroy {
   protected readonly openStory = computed(() =>
     this.stories.groups().length ? this.query().get('story') : null,
   );
-  protected readonly filters = FEED_FILTERS;
+  /** The quick filters, with the Technology category among them. */
+  protected readonly chips: readonly { readonly id: string; readonly label: string }[] = [
+    ...FEED_FILTERS.slice(0, 3),
+    STORY_CATEGORIES.find(({ id }) => id === 'technology')!,
+    ...FEED_FILTERS.slice(3),
+  ];
   /** Quick filter in use; it is browsed the same way as a category. */
   protected readonly filter = computed<FeedFilter | null>(
     () => FEED_FILTERS.find(({ id }) => id === this.query().get('category')) ?? null,
@@ -460,6 +468,7 @@ export class HomePage implements OnInit, OnDestroy {
       username: post.username || 'Anonymous',
       location: this.locationLabel(post),
       shortLocation: this.shortLocationLabel(post),
+      topic: postTopic(post)?.label ?? '',
       imageUrls: post.images?.filter(Boolean) ?? [],
       isMine: post.userId === myUid,
     }));
@@ -1051,7 +1060,7 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   protected toggleFilter(id: string): void {
-    void this.setQuery({ story: null, category: this.filter()?.id === id ? null : id });
+    void this.setQuery({ story: null, category: this.category()?.id === id ? null : id });
   }
 
   protected closeCategory(): void {

@@ -116,6 +116,11 @@ export class InMemoryTagRepository implements ITagRepository {
         if (scope?.tag) result = result.filter((t) => t.tag === scope.tag);
         if (scope?.userId) result = result.filter((t) => t.userId === scope.userId);
         if (scope?.postSubtype) result = result.filter((t) => t.postSubtype === scope.postSubtype);
+        if (scope?.topic) {
+          result = result.filter(
+            (t) => (t.templateData?.['topic'] as { id?: string } | undefined)?.id === scope.topic,
+          );
+        }
         if (scope?.wide !== undefined) {
           result = result.filter((t) => isWideScope(t) === scope.wide);
         }

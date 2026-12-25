@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import { validateItem } from './contract.mjs';
 import { mapMatch, unzipJson } from './sources/cricsheet.mjs';
 import { feedDate, parseFeed, parseHtmlList, toItem, wanted } from './sources/generic-feed.mjs';
+import { openAlexUrl, parseArxiv, parseOpenAlex } from './sources/technology.mjs';
 import { parse as parseQuakes } from './sources/usgs.mjs';
 
 const NOW = Date.parse('2026-12-25T06:00:00Z');
@@ -80,4 +81,27 @@ test('skip words match whole words only', () => {
   assert.ok(wanted({ title: 'RBI Bulletin - December 2026' }, cfg));
   assert.ok(wanted({ title: 'Auctioneers meet' }, cfg));
   assert.ok(!wanted({ title: 'Other' }, { only: ['bulletin'] }));
+});
+
+test('arXiv: only new, readable, suitable papers, marked as preprints', () => {
+  const x = (id, over = {}) => { const p = { title: 'A small robot that folds paper', type: 'new', cat: 'cs.RO', abs: 'We build a robot. It folds paper.', date: 'Fri, 25 Dec 2026 00:00:00 -0500', ...over };
+    return `<item><title>${p.title}</title><link>https://arxiv.org/abs/${id}v1</link><description>arXiv:${id}v1 Announce Type: ${p.type} \nAbstract: ${p.abs}</description><category>${p.cat}</category><pubDate>${p.date}</pubDate><arxiv:announce_type>${p.type}</arxiv:announce_type><dc:creator>A. Rao, B. Sen, C. Das</dc:creator></item>`; };
+  const items = parseArxiv(`<rss>${x('2612.1')}${x('2612.2', { type: 'replace' })}${x('2612.3', { title: 'Finding tumours with a neural network' })}${x('2612.4', { title: 'On $O(n)$ sorting of long lists' })}${x('2612.5', { date: 'Fri, 04 Dec 2026 00:00:00 -0500' })}${x('2612.6', { cat: 'cs.CV' })}${x('2612.7')}${x('2612.8')}</rss>`, NOW);
+  assert.deepEqual(items.map((i) => i.externalId), ['2612.1', '2612.6', '2612.7'], 'two per field, fields taken in turn');
+  assert.deepEqual(validateItem(items[0], new Date(NOW)), []);
+  assert.equal(items[0].normalized.highlight, 'A small robot that folds paper\nBy A. Rao, B. Sen and 1 other\nWe build a robot. It folds paper.\nResearch preprint on arXiv. It may not have been peer reviewed.');
+  assert.deepEqual([items[0].normalized.topic, items[0].normalized.research, items[0].normalized.lat], ['Research', 'preprint', null]);
+});
+
+test('OpenAlex: a record card without claims; the key stays out of the items', () => {
+  const w = (over = {}) => ({ doi: 'https://doi.org/10.1/ABC', title: 'Machining of light composites', publication_date: '2026-12-24', authorships: [{ author: { display_name: 'A. Rao' } }], primary_topic: { display_name: 'Advanced Machining', subfield: { display_name: 'Industrial' } }, primary_location: { source: { display_name: 'Journal of Testing' } }, ...over });
+  const items = parseOpenAlex(JSON.stringify({ results: [w(), w({ title: 'Diagnosis of thyroid cancer by network' }), w({ publication_date: '2027-03-01' }), w({ doi: 'https://doi.org/10.48550/arXiv.2612.1', primary_topic: { subfield: { display_name: 'Vision' } } })] }), NOW);
+  assert.deepEqual(items.map((i) => [i.externalId, i.sourceUrl]), [['10.1/abc', 'https://doi.org/10.1/ABC'], ['10.48550/arxiv.2612.1', 'https://arxiv.org/abs/2612.1']]);
+  assert.deepEqual(validateItem(items[0], new Date(NOW)), []);
+  assert.match(items[0].normalized.highlight, /Journal article in Journal of Testing, 24 Dec 2026/);
+  assert.doesNotMatch(items[0].normalized.highlight, /peer.review/i);
+  const u = new URL(openAlexUrl(NOW, 'k1'));
+  assert.equal(u.searchParams.get('api_key'), 'k1');
+  assert.match(u.searchParams.get('filter'), /from_publication_date:2026-12-18,to_publication_date:2026-12-25/);
+  assert.equal(new URL(openAlexUrl(NOW)).searchParams.has('api_key'), false);
 });
