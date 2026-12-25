@@ -103,11 +103,17 @@ const EAGER_SLIDES = 3;
 /** When a page holds only expired posts, look this many pages further before giving up. */
 const MAX_EXPIRED_PAGES = 6;
 const EXPIRY_CHECK_MS = MINUTE_MS;
-/** Most news shown in place of an area's own posts. */
-const MAX_STAND_INS = 5;
 const EXPIRED_SKIP_PAGE_SIZE = 40;
 /** Most posts a refresh re-reads from the top; anything older that is already loaded is kept. */
 const MAX_REFRESH_SIZE = 40;
+/** A pull this soon after a finished refresh only confirms it, without asking the server again. */
+const REFRESH_GAP_MS = 3_000;
+/** How long the outcome of a pull stays on screen. */
+const PULL_RESULT_MS = 900;
+/** A refresh with no answer by now is reported as failed, so the spinner never hangs. */
+const PULL_TIMEOUT_MS = 15_000;
+/** Coming back to the app after this long picks up new posts. */
+const AWAY_REFRESH_MS = 5 * MINUTE_MS;
 
 /** Number of posts a guest can view before the login gate appears. */
 const GUEST_GATE_THRESHOLD = 5;
@@ -220,7 +226,13 @@ export class HomePage implements OnInit, OnDestroy {
     const scope = this.workspace.feedScope();
     this.categoryReload();
     untracked(() => {
-      this.categoryPosts.set(null);
+      // A pull keeps the posts on screen until the new ones arrive.
+      const pulled = this.categoryPulled;
+      this.categoryPulled = false;
+      if (!pulled) {
+        this.endPull(true);
+        this.categoryPosts.set(null);
+      }
       this.categoryFailed.set(false);
       if (!category || !scope) return;
       const filter = this.filter();
@@ -235,10 +247,14 @@ export class HomePage implements OnInit, OnDestroy {
             }),
           );
       const request = posts.subscribe({
-        next: (posts) => this.categoryPosts.set(posts),
+        next: (posts) => {
+          this.categoryPosts.set(posts);
+          this.endPull(true);
+        },
         error: (err) => {
           this.logger.error('Failed to load category', err);
-          this.categoryFailed.set(true);
+          this.categoryFailed.set(!this.categoryPosts());
+          this.endPull(false);
         },
       });
       onCleanup(() => request.unsubscribe());
@@ -311,9 +327,15 @@ export class HomePage implements OnInit, OnDestroy {
   // so the browser's native pull-to-refresh never fires here — this replaces it.
   // The indicator is moved directly in the DOM: a signal write per touchmove would
   // re-check every slide on every frame of the gesture.
-  protected readonly refreshing = signal(false);
-  private readonly PULL_THRESHOLD = 64;
-  private readonly PULL_MAX = 110;
+  protected readonly pullState = signal<'idle' | 'loading' | 'done' | 'failed'>('idle');
+  private readonly refreshing = computed(() => this.pullState() === 'loading');
+  /** Also the height of `.fb-pull-indicator`. */
+  private readonly PULL_THRESHOLD = 70;
+  private readonly PULL_MAX = 121;
+  private pullTimer?: ReturnType<typeof setTimeout>;
+  private refreshedAt = 0;
+  private categoryPulled = false;
+  private hiddenAt = 0;
   @ViewChild('pullIndicator') private pullIndicator?: ElementRef<HTMLElement>;
   private syncPullListener?: () => void;
 
@@ -326,6 +348,8 @@ export class HomePage implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   /** The page request in flight; a newer reset replaces it so stale results never land. */
   private feedRequest?: Subscription;
+  /** The refresh of the top of the feed in flight; at most one runs at a time. */
+  private headRequest?: Subscription;
   /** True while a reset load runs behind posts that are still on screen. */
   private replacing = false;
   /** Scope the feed is currently scrolled for — see `scrollScopeToTop`. */
@@ -433,28 +457,6 @@ export class HomePage implements OnInit, OnDestroy {
     });
   });
 
-  /**
-   * News normally read in the stories bar. It stands in when the area has nothing of its own, the
-   * closest first: district, state, country, world.
-   */
-  protected readonly standIns = computed<readonly Tag[]>(() => {
-    const scope = this.workspace.feedScope();
-    if (!scope || this.category() || this.isLoading() || this.loadError()) return [];
-    if (scope.category === 'hot-now' || this.workspace.availableMode()) return [];
-    const own = this.feedCandidates().some(
-      (post) => !isWideScope(post) && isPostLive(post) && this.matchesScope(post, scope),
-    );
-    if (own) return [];
-    const order = ['place', 'district', 'state', 'national', 'international'];
-    const rank = (post: Tag) => order.indexOf(post.geoScope ?? 'place');
-    return this.stories
-      .current()
-      .filter((post) => this.isInStories(post))
-      .slice()
-      .sort((a, b) => rank(a) - rank(b))
-      .slice(0, MAX_STAND_INS);
-  });
-
   protected readonly slides = computed<FeedSlide[]>(() => {
     const myUid = this.platform.myUid();
     const scope = this.workspace.feedScope();
@@ -467,7 +469,7 @@ export class HomePage implements OnInit, OnDestroy {
       live.sort((a, b) => Number(isWideScope(a)) - Number(isWideScope(b)) || byNewest(a, b));
     }
 
-    return [...this.standIns(), ...live].map((post) => ({
+    return live.map((post) => ({
       key: this.social.postKey(post),
       post,
       username: post.username || 'Anonymous',
@@ -575,11 +577,8 @@ export class HomePage implements OnInit, OnDestroy {
           this.dropExpiredAhead();
           this.stories.checkExpiry();
           // Keeps the ticker and stories fresh; the service itself waits 5 minutes between reads.
-          // Not while the news stands in for an empty feed: it would move under the reader.
           const scope = this.workspace.feedScope();
-          if (scope && !document.hidden && !this.standIns().length) {
-            this.stories.load(this.storyArea(scope));
-          }
+          if (scope && !document.hidden) this.stories.load(this.storyArea(scope));
         });
     }
 
@@ -624,6 +623,7 @@ export class HomePage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.saveFeed();
+    clearTimeout(this.pullTimer);
     this.feedRequest?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
@@ -916,6 +916,7 @@ export class HomePage implements OnInit, OnDestroy {
           !this.loadError() &&
           !this.isLoadingMore() &&
           !this.replacing &&
+          !this.refreshing() &&
           !this.isLoading()
         ) {
           this.loadPosts();
@@ -1072,6 +1073,7 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   protected retry(): void {
+    this.headRequest?.unsubscribe();
     this.offset = 0;
     this.wide = false;
     this.localLoaded = 0;
@@ -1187,7 +1189,9 @@ export class HomePage implements OnInit, OnDestroy {
     el.classList.toggle('settling', settle);
     el.classList.toggle('ready', distance >= this.PULL_THRESHOLD);
     el.style.transform = `translateY(${distance - this.PULL_THRESHOLD}px)`;
-    el.style.opacity = String(Math.min(1, distance / 40));
+    el.style.opacity = String(Math.min(1, distance / 44));
+    // The ring winds up with the finger.
+    el.style.setProperty('--pull-turn', `${Math.round(distance * 4)}deg`);
   }
 
   /** Wires up touch tracking on the scroller for pull-to-refresh. */
@@ -1222,6 +1226,10 @@ export class HomePage implements OnInit, OnDestroy {
       if (!event.cancelable) return;
 
       event.preventDefault();
+      if (!distance) {
+        clearTimeout(this.pullTimer);
+        this.pullState.set('idle');
+      }
       // Resistance grows with distance instead of hitting a hard stop.
       distance = this.PULL_MAX * (1 - Math.exp(-dy / 130));
       this.setPull(distance, false);
@@ -1264,11 +1272,54 @@ export class HomePage implements OnInit, OnDestroy {
 
   private pullToRefresh(): void {
     const scope = this.workspace.feedScope();
-    if (this.refreshing() || !scope) return this.setPull(0, true);
+    if (this.refreshing()) return;
+    if (!scope) return this.setPull(0, true);
+    if (Date.now() - this.refreshedAt < REFRESH_GAP_MS) return this.showPullResult(true);
+
+    this.pullState.set('loading');
+    clearTimeout(this.pullTimer);
+    this.pullTimer = setTimeout(() => this.endPull(false), PULL_TIMEOUT_MS);
     this.stories.load(this.storyArea(scope), true);
-    if (this.category()) this.categoryReload.update((n) => n + 1);
-    this.refreshing.set(true);
-    this.refreshHead(false);
+
+    if (this.category()) {
+      this.categoryPulled = true;
+      this.categoryReload.update((n) => n + 1);
+    } else if (this.isLoading() || this.replacing || this.loadError() || !this.posts().length) {
+      this.retry();
+    } else {
+      // A next page still on its way would change what is being refreshed; it loads again after.
+      this.feedRequest?.unsubscribe();
+      this.isLoadingMore.set(false);
+      this.refreshHead(false);
+    }
+  }
+
+  /** Ends the refresh started by a pull, if one is running, and says how it went. */
+  private endPull(ok: boolean): void {
+    if (!this.refreshing()) return;
+    if (ok) this.refreshedAt = Date.now();
+    else this.toast.show('Could not refresh the feed.', 'danger');
+    this.showPullResult(ok);
+  }
+
+  private showPullResult(ok: boolean): void {
+    this.pullState.set(ok ? 'done' : 'failed');
+    clearTimeout(this.pullTimer);
+    this.pullTimer = setTimeout(() => this.setPull(0, true), PULL_RESULT_MS);
+  }
+
+  /** Picks up new posts when the reader comes back after a while. */
+  @HostListener('document:visibilitychange')
+  protected refreshAfterAway(): void {
+    if (document.hidden) {
+      this.hiddenAt = Date.now();
+      return;
+    }
+    const away = this.hiddenAt ? Date.now() - this.hiddenAt : 0;
+    this.hiddenAt = 0;
+    const busy = this.isLoading() || this.isLoadingMore() || this.replacing || this.refreshing();
+    if (away < AWAY_REFRESH_MS || busy || this.loadError() || !this.posts().length) return;
+    this.refreshHead(true);
   }
 
   /**
@@ -1283,13 +1334,9 @@ export class HomePage implements OnInit, OnDestroy {
       { wide: false, loaded: localLoaded },
       ...(wide && this.offset ? [{ wide: true, loaded: this.offset }] : []),
     ].map((part) => ({ ...part, size: Math.min(part.loaded, MAX_REFRESH_SIZE) }));
-    const finish = () => {
-      if (silent) return;
-      this.refreshing.set(false);
-      this.setPull(0, true);
-    };
 
-    forkJoin(
+    this.headRequest?.unsubscribe();
+    this.headRequest = forkJoin(
       parts.map((part) =>
         this.tagRepo
           .getPaginated(part.size, 0, undefined, this.currentScopeFilter(part.wide))
@@ -1299,9 +1346,14 @@ export class HomePage implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (pages) => {
-          finish();
           // The area changed or the feed moved on meanwhile; its own load is already under way.
-          if (areaId !== this.loadedAreaId || wide !== this.wide) return;
+          if (areaId !== this.loadedAreaId || wide !== this.wide) {
+            if (!silent) this.endPull(true);
+            return;
+          }
+          const scroller = this.scroller()?.nativeElement;
+          // Someone who already scrolled on to read is left where they are.
+          const atTop = !!scroller && scroller.scrollTop < 10;
 
           this.posts.update((current) =>
             parts.flatMap((part, i) => {
@@ -1325,10 +1377,10 @@ export class HomePage implements OnInit, OnDestroy {
             else if (last.loaded === last.size) this.hasMore.set(true);
           }
           this.loadError.set(false);
-          if (!silent) {
+          if (!silent && atTop && !this.category()) {
             // Scroll snapping would otherwise hold on to the old first post and hide new ones.
             this.cdr.detectChanges();
-            this.scroller()?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+            scroller.scrollTo({ top: 0, behavior: 'auto' });
           }
 
           if (
@@ -1336,15 +1388,17 @@ export class HomePage implements OnInit, OnDestroy {
             !this.isLoadingMore() &&
             !this.posts().some((p) => this.isWanted(p))
           ) {
+            // Nothing to show yet: the pull ends when this load does.
             this.loadPosts(false, 1);
           } else {
+            if (!silent) this.endPull(true);
             this.recheckSentinel();
           }
         },
         error: (err) => {
           this.logger.error('Feed refresh failed', err);
-          if (!silent) this.toast.show('Could not refresh the feed.', 'danger');
-          finish();
+          if (!silent) this.endPull(false);
+          this.recheckSentinel();
         },
       });
   }
@@ -1423,6 +1477,7 @@ export class HomePage implements OnInit, OnDestroy {
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
           this.replacing = false;
+          if (!this.category()) this.endPull(true);
           if (wanted) this.recheckSentinel();
         },
         error: (err) => {
@@ -1431,6 +1486,7 @@ export class HomePage implements OnInit, OnDestroy {
           this.loadError.set(true);
           this.isLoading.set(false);
           this.isLoadingMore.set(false);
+          if (!this.category()) this.endPull(false);
         },
       });
   }

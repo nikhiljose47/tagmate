@@ -230,6 +230,70 @@ describe('HomePage feed area', () => {
     expect(shown()).toEqual(['visible']);
   });
 
+  describe('pull to refresh', () => {
+    const pull = async () => {
+      const target = (fixture.nativeElement as HTMLElement).querySelector('.fb-scroller')!;
+      const fire = (type: string, y: number) => {
+        const touch = new Touch({ identifier: 1, target, clientX: 50, clientY: y });
+        const touches = type === 'touchend' ? [] : [touch];
+        target.dispatchEvent(new TouchEvent(type, { touches, cancelable: true, bubbles: true }));
+      };
+      fire('touchstart', 100);
+      fire('touchmove', 400);
+      fire('touchend', 400);
+      fixture.detectChanges();
+    };
+    const label = () =>
+      fixture.nativeElement.querySelector('.fb-pull-pill [role=status]').textContent.trim();
+    const open = async (posts: () => Tag[]) => {
+      workspace.useHome({ state: 'KA', country: 'India' });
+      await fixture.whenStable();
+      await answer(0, posts());
+    };
+
+    it('loads new posts once, however often it is pulled, and says so', async () => {
+      await open(() => fullPage('a'));
+      const before = requests.length;
+      await pull();
+      await pull();
+      expect(requests.length).toBe(before + 1);
+      expect(label()).toBe('Refreshing…');
+
+      requests[before]!.result.next([post('new'), ...fullPage('a').slice(1)]);
+      requests[before]!.result.complete();
+      fixture.detectChanges();
+      expect(shown()).toContain('new');
+      expect(label()).toBe('Feed updated');
+
+      const after = requests.length;
+      await pull();
+      expect(requests.length).toBe(after);
+      expect(label()).toBe('Feed updated');
+    });
+
+    it('loads an empty feed again', async () => {
+      await open(() => []);
+      await answer(1, []);
+      await pull();
+      expect(requests.length).toBe(3);
+      requests[2]!.result.next(fullPage('b'));
+      requests[2]!.result.complete();
+      fixture.detectChanges();
+      expect(shown()).toContain('b0');
+      expect(label()).toBe('Feed updated');
+    });
+
+    it('keeps the posts and says so when the refresh fails', async () => {
+      await open(() => fullPage('a'));
+      const before = requests.length;
+      await pull();
+      requests[before]!.result.error(new Error('offline'));
+      fixture.detectChanges();
+      expect(shown()).toContain('a0');
+      expect(label()).toBe("Couldn't refresh");
+    });
+  });
+
   describe('stories', () => {
     const news = (id: string, over: Partial<Tag> = {}) =>
       post(id, { userId: NEWS_AUTHOR_ID, title: `Title ${id}`, ...over });
@@ -274,15 +338,15 @@ describe('HomePage feed area', () => {
       expect(shown()).toEqual(['road']);
     });
 
-    it('shows the news, nearest first, when the area has no posts of its own', async () => {
+    it('does not fill an empty feed with news', async () => {
       const rows = [
         news('world', { geoScope: 'international' }),
         news('state', { geoScope: 'state' }),
         news('district', { geoScope: 'district' }),
       ];
       await start(rows, []);
-      expect(shown()).toEqual(['district', 'state', 'world']);
-      expect(text()).toContain('No resident posts in Karnataka yet');
+      expect(shown()).toEqual([]);
+      expect(text()).toContain('No current posts in Karnataka');
     });
 
     it('moves real posts through the ticker, never samples', async () => {

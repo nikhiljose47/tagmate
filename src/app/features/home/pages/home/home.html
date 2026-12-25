@@ -1,8 +1,23 @@
 <h1 class="sr-only">Local posts near you on Todbook</h1>
 <app-live-ticker class="fb-ticker" [class.shown]="!storiesInView()" [posts]="stories.latest()" />
 <div class="fb-scroller" [class.has-ticker]="stories.latest().length" #scroller>
-  <div class="fb-pull-indicator" #pullIndicator aria-hidden="true">
-    <span class="fb-pull-spinner" [class.spinning]="refreshing()"></span>
+  <div class="fb-pull-indicator" #pullIndicator>
+    <div class="fb-pull-pill" [attr.data-state]="pullState()">
+      @switch (pullState()) { @case ('done') {
+      <i class="bi bi-check-circle-fill fb-pull-result" aria-hidden="true"></i>
+      } @case ('failed') {
+      <i class="bi bi-exclamation-circle-fill fb-pull-result" aria-hidden="true"></i>
+      } @default {
+      <span class="fb-pull-spinner" aria-hidden="true"></span>
+      } } @if (pullState() === 'idle') {
+      <span class="fb-pull-hint" aria-hidden="true">Pull to refresh</span>
+      <span class="fb-pull-hint fb-pull-hint--ready" aria-hidden="true">Release to refresh</span>
+      }
+      <span role="status"
+        >@switch (pullState()) { @case ('loading') { Refreshing… } @case ('done') { Feed updated }
+        @case ('failed') { Couldn't refresh } }</span
+      >
+    </div>
   </div>
 
   <app-discovery-carousel
@@ -157,10 +172,6 @@
       Show all posts <i class="bi bi-x-circle" aria-hidden="true"></i>
     </button>
   </div>
-  } @if (standIns().length) {
-  <p class="fb-stand-in" role="status">
-    No resident posts in {{ areaName() }} yet. Here is the news, nearest first.
-  </p>
   } @for (slide of slides(); track slide.key) {
   <article
     class="fb-slide"
