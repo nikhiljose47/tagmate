@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { APP_CONSTANTS } from '../constants/app.constants';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'danger' | 'quest';
 
@@ -16,7 +17,11 @@ export class ToastService {
 
   readonly message = signal<ToastMessage | null>(null);
 
-  show(text: string, tone: ToastTone = 'info', durationMs = 3600): void {
+  show(
+    text: string,
+    tone: ToastTone = 'info',
+    durationMs: number = APP_CONSTANTS.TOAST_DURATION_MS,
+  ): void {
     const toast = { id: this.nextId++, text, tone, durationMs };
     this.queue.push(toast);
 
@@ -35,7 +40,7 @@ export class ToastService {
     if (!nextToast) return;
     this.message.set(nextToast);
 
-    const duration = nextToast.durationMs ?? 3600;
+    const duration = nextToast.durationMs ?? APP_CONSTANTS.TOAST_DURATION_MS;
     setTimeout(() => {
       const current = this.message();
       if (current?.id === nextToast.id) {

@@ -9,19 +9,6 @@ export interface SocialProfile {
   updatedAt?: string;
 }
 
-export type FollowTargetType = 'user' | 'hood' | 'topic';
-
-export interface FollowTarget {
-  type: FollowTargetType;
-  id: string;
-}
-
-export interface FollowState {
-  users: ReadonlySet<string>;
-  hoods: ReadonlySet<string>;
-  topics: ReadonlySet<string>;
-}
-
 export interface PostConfirmation {
   postId: string;
   userId: string;

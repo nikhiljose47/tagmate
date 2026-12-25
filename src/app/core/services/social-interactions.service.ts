@@ -37,6 +37,7 @@ import {
   removeLocalStorage,
   writeLocalStorage,
 } from '../utils/local-storage.util';
+import { byOldest } from '../../shared/utils/sort.util';
 
 export type LocalComment = ThreadedComment;
 
@@ -431,10 +432,6 @@ export class SocialInteractionsService implements OnDestroy {
     return this.commentsFor(post).filter((comment) => !comment.parentId);
   }
 
-  repliesFor(post: Tag, parentId: string): LocalComment[] {
-    return this.commentsFor(post).filter((comment) => comment.parentId === parentId);
-  }
-
   addComment(post: Tag, text: string, author = 'You', parentId?: string): void {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -563,14 +560,6 @@ export class SocialInteractionsService implements OnDestroy {
       this.toast.show('Could not delete comment.', 'danger');
       return false;
     }
-  }
-
-  toggleLoveComment(postKey: string, commentId: string): void {
-    const wasReacted = this.platform.isCommentReacted(commentId);
-    this.bumpCommentUpvote(postKey, commentId, wasReacted ? -1 : 1);
-    void this.platform.toggleCommentReaction(commentId).then((reacted) => {
-      if (reacted === wasReacted) this.bumpCommentUpvote(postKey, commentId, wasReacted ? 1 : -1);
-    });
   }
 
   // ---------- POLLS ----------
@@ -748,12 +737,6 @@ export class SocialInteractionsService implements OnDestroy {
         }));
         this.toast.show('Could not send your message — please try again.', 'danger');
       });
-  }
-
-  threadFor(post: Tag): DirectMessage[] {
-    const threadId = `${this.postKey(post)}:${post.userId || post.username || 'author'}`;
-    this.ensureThreadHydrated(threadId);
-    return this.messages()[threadId] ?? [];
   }
 
   threadById(threadId: string): DirectMessage[] {
@@ -1020,9 +1003,7 @@ export class SocialInteractionsService implements OnDestroy {
             this.logger.warn('comments hydrate failed', error);
             return;
           }
-          const mapped = (data ?? [])
-            .map(rowToComment)
-            .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+          const mapped = (data ?? []).map(rowToComment).sort(byOldest);
           this.comments.update((c) => ({ ...c, [key]: mapped }));
         },
         error: (err) => this.logger.warn('comments hydrate failed', err),
@@ -1067,9 +1048,7 @@ export class SocialInteractionsService implements OnDestroy {
             return;
           }
           const uid = this.currentUid();
-          const mapped = (data ?? [])
-            .map((r) => rowToDirectMessage(r, uid))
-            .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+          const mapped = (data ?? []).map((r) => rowToDirectMessage(r, uid)).sort(byOldest);
           this.messages.update((m) => ({ ...m, [threadId]: mapped }));
         },
         error: (err) => this.logger.warn('thread hydrate failed', err),
@@ -1089,9 +1068,7 @@ export class SocialInteractionsService implements OnDestroy {
             this.logger.warn('loadGroupMessages failed', error);
             return;
           }
-          const mapped: HoodMessage[] = (data ?? [])
-            .map(rowToHoodMessage)
-            .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+          const mapped: HoodMessage[] = (data ?? []).map(rowToHoodMessage).sort(byOldest);
           this.activeChatMessages.set(mapped);
         },
         error: (err) => this.logger.warn('loadGroupMessages failed', err),
@@ -1186,7 +1163,7 @@ export class SocialInteractionsService implements OnDestroy {
           [row.post_id]: [
             ...(c[row.post_id] ?? []).filter((cm) => cm.id !== row.id),
             rowToComment(row),
-          ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+          ].sort(byOldest),
         }));
       });
 
@@ -1217,7 +1194,7 @@ export class SocialInteractionsService implements OnDestroy {
           [row.thread_id]: [
             ...(m[row.thread_id] ?? []).filter((msg) => msg.id !== row.id),
             rowToDirectMessage(row, uid),
-          ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+          ].sort(byOldest),
         }));
       });
 
@@ -1282,9 +1259,7 @@ export class SocialInteractionsService implements OnDestroy {
         if (row.hood_id === this.activeChatHoodId()) {
           this.activeChatMessages.update((msgs) => {
             if (msgs.some((m) => m.id === row.id)) return msgs;
-            return [...msgs, rowToHoodMessage(row)].sort(
-              (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-            );
+            return [...msgs, rowToHoodMessage(row)].sort(byOldest);
           });
         }
       });

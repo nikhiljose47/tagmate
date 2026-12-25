@@ -69,6 +69,10 @@ import {
   isAvailablePost,
   matchesAvailableCategory,
 } from '../../../../shared/constants/available-post-categories';
+import { byNewest } from '../../../../shared/utils/sort.util';
+import { MINUTE_MS } from '../../../../core/constants/time.constants';
+import { ShareService } from '../../../../shared/services/share.service';
+import { TimeAgoPipe } from '../../../../shared/pipes/time-ago.pipe';
 
 /**
  * Flattened, render-ready shape for one slide.
@@ -98,7 +102,7 @@ interface FeedSlide {
 const EAGER_SLIDES = 3;
 /** When a page holds only expired posts, look this many pages further before giving up. */
 const MAX_EXPIRED_PAGES = 6;
-const EXPIRY_CHECK_MS = 60_000;
+const EXPIRY_CHECK_MS = MINUTE_MS;
 /** Most news shown in place of an area's own posts. */
 const MAX_STAND_INS = 20;
 const EXPIRED_SKIP_PAGE_SIZE = 40;
@@ -113,6 +117,7 @@ const GUEST_GATE_THRESHOLD = 5;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TimeAgoPipe,
     RouterLink,
     AvatarComponent,
     EmptyStateComponent,
@@ -153,6 +158,7 @@ export class HomePage implements OnInit, OnDestroy {
   protected readonly social = inject(SocialInteractionsService);
   private readonly platform = inject(SocialPlatformService);
   private readonly toast = inject(ToastService);
+  private readonly share = inject(ShareService);
   protected readonly workspace = inject(WorkspaceStateService);
   private readonly sessionService = inject(UserSessionService);
   protected readonly stories = inject(StoryService);
@@ -455,11 +461,7 @@ export class HomePage implements OnInit, OnDestroy {
     const live = source.filter((post) => isPostLive(post));
     // A quick filter brings its own order: nearest, soonest or newest first.
     if (!this.filter()) {
-      live.sort(
-        (a, b) =>
-          Number(isWideScope(a)) - Number(isWideScope(b)) ||
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
+      live.sort((a, b) => Number(isWideScope(a)) - Number(isWideScope(b)) || byNewest(a, b));
     }
 
     return [...this.standIns(), ...live].map((post) => ({
@@ -649,18 +651,6 @@ export class HomePage implements OnInit, OnDestroy {
   // (Step 4.A) — shared across Home, PostDetail, and Profile instead of
   // being duplicated here.
 
-  /** "just now" / "4 minutes ago" / "4 hours ago" / "2 days ago" */
-  protected postedAgoLabel(createdAt: string | null | undefined): string {
-    if (!createdAt) return '';
-    const mins = Math.floor((Date.now() - new Date(createdAt).getTime()) / 60_000);
-    if (Number.isNaN(mins) || mins < 1) return 'just now';
-    const unit = (n: number, u: string) => `${n} ${u}${n === 1 ? '' : 's'} ago`;
-    if (mins < 60) return unit(mins, 'minute');
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return unit(hrs, 'hour');
-    return unit(Math.floor(hrs / 24), 'day');
-  }
-
   /** Step 5.A: public feed surfaces never show a draft/scheduled post — even
    *  the author's own, in their own tab (see the realtime handlers above). */
   private isPubliclyVisible(post: Tag): boolean {
@@ -795,24 +785,9 @@ export class HomePage implements OnInit, OnDestroy {
     if (this.mapSlide()) this.closeLocation();
   }
 
-  protected async sharePost(post: Tag): Promise<void> {
-    const text = post.highlight || 'Check out this Todbook post.';
-    const url =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/posts/${encodeURIComponent(this.social.postKey(post))}`
-        : '';
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Todbook post', text, url });
-        return;
-      }
-
-      await navigator.clipboard?.writeText(`${text} ${url}`.trim());
-      this.toast.show('Share link copied.', 'success');
-    } catch {
-      this.toast.show('Share was cancelled.', 'info');
-    }
+  protected sharePost(post: Tag): Promise<void> {
+    const key = encodeURIComponent(this.social.postKey(post));
+    return this.share.sharePost(post, `${window.location.origin}/posts/${key}`);
   }
 
   private async renderDrawerMap(slide: FeedSlide): Promise<void> {

@@ -66,6 +66,9 @@ import { LoggerService } from '../../../../core/services/logger.service';
 import { MAP_PERF_OPTIONS } from '../../../../core/map/map-defaults';
 import { MapStyleService } from '../../../../core/map/map-style.service';
 import { MapInstancePoolService } from '../../../../core/map/map-instance-pool.service';
+import { MINUTE_MS } from '../../../../core/constants/time.constants';
+import { APP_CONSTANTS } from '../../../../core/constants/app.constants';
+import { byNewest } from '../../../../shared/utils/sort.util';
 
 interface CountryBounds {
   minLat: number;
@@ -85,7 +88,7 @@ const COUNTRY_BOUNDS: Record<string, CountryBounds> = {
 
 // MapLibre source/layer IDs kept as module-level constants for clarity.
 const POSTS_SOURCE = 'posts-source';
-const EXPIRY_CHECK_MS = 60_000;
+const EXPIRY_CHECK_MS = MINUTE_MS;
 const CLUSTERS_LAYER = 'post-clusters';
 const CLUSTER_COUNT_LAYER = 'post-cluster-count';
 const INDIVIDUAL_POSTS_LAYER = 'individual-posts';
@@ -220,7 +223,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
   // Preload MapLibre as soon as the router loads this chunk (before ngAfterViewInit).
   private static readonly _maplibrePromise = import('maplibre-gl');
-  private static readonly POSTS_CACHE_TTL = 60_000;
+  private static readonly POSTS_CACHE_TTL = MINUTE_MS;
 
   private maplibre?: typeof import('maplibre-gl');
   private map?: MapLibreMap;
@@ -322,7 +325,6 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
   isSearching = signal(false);
   countryMode = signal(this.storedSettings.countryMode);
-  showInfo = signal(false);
   showToolFab = signal(false);
   showSearch = signal(false);
   showMapFilters = signal(false);
@@ -348,9 +350,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
   currentStyle = signal<MapStyleKey>(this.storedSettings.mapStyle);
   protected readonly visibleMapPosts = signal<MapPost[]>([]);
   protected readonly recentMapPosts = computed(() =>
-    [...this.visibleMapPosts()]
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 8),
+    [...this.visibleMapPosts()].sort(byNewest).slice(0, 8),
   );
   readonly MAP_STYLES: { key: MapStyleKey; label: string }[] = [
     { key: 'streets', label: 'Streets' },
@@ -446,9 +446,6 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
   onCountryModeChange(): void {
     this.loadVisiblePosts();
-  }
-  toggleInfo(): void {
-    this.showInfo.update((v) => !v);
   }
 
   recenter(): void {
@@ -574,14 +571,6 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
   categoryLabel(category: string): string {
     return category.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-  }
-
-  clearSelection(): void {
-    this.temporaryMarker?.remove();
-    this.temporaryMarker = undefined;
-    this.disableLocationSelection();
-    this.state.clear();
-    this.toast.show('Map selection cleared.', 'info');
   }
 
   locateMe(): void {
@@ -751,8 +740,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
       center: [coords.lng, coords.lat],
       zoom: DEFAULT_ZOOM,
       minZoom: 4,
-      maxZoom: 18,
-      fadeDuration: 150,
+      maxZoom: APP_CONSTANTS.MAP_MAX_ZOOM,
+      fadeDuration: APP_CONSTANTS.MAP_FADE_DURATION,
       renderWorldCopies: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -793,8 +782,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
         type: 'geojson',
         data: this.emptyPointCollection(),
         cluster: true,
-        clusterMaxZoom: 14,
-        clusterRadius: 45,
+        clusterMaxZoom: APP_CONSTANTS.CLUSTER_MAX_ZOOM,
+        clusterRadius: APP_CONSTANTS.CLUSTER_RADIUS,
       });
     }
 

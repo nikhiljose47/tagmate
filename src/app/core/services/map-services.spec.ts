@@ -1,29 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { BoundaryService } from './boundary.service';
-import { MapTemplateStoreService } from './map-template-store.service';
 import { MarkerService } from './marker.service';
 import { MapControllerService } from './map-controller.service';
-import {
-  deviceStorageKey,
-  removeLocalStorage,
-  writeLocalStorage,
-} from '../utils/local-storage.util';
+import { deviceStorageKey, removeLocalStorage } from '../utils/local-storage.util';
 
 describe('map persistence services', () => {
   const boundaryKey = deviceStorageKey('map-boundary-cache');
-  const templateKey = deviceStorageKey('island-templates');
 
   beforeEach(() => {
     removeLocalStorage(boundaryKey);
-    removeLocalStorage(templateKey);
     TestBed.configureTestingModule({
-      providers: [BoundaryService, MapTemplateStoreService, MarkerService],
+      providers: [BoundaryService, MarkerService],
     });
   });
 
   afterEach(() => {
     removeLocalStorage(boundaryKey);
-    removeLocalStorage(templateKey);
   });
 
   it('normalizes and retrieves cached boundaries', () => {
@@ -44,16 +36,6 @@ describe('map persistence services', () => {
     service.setCached('Downtown', boundary);
 
     expect(service.getCached('downtown')).toEqual(boundary);
-  });
-
-  it('filters invalid template values before returning them to the map', () => {
-    writeLocalStorage(templateKey, [{ id: 'valid' }, { name: 'invalid' }]);
-    const templates = TestBed.inject(MapTemplateStoreService).load(
-      (value): value is { id: string } =>
-        !!value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string',
-    );
-
-    expect(templates).toEqual([{ id: 'valid' }]);
   });
 
   it('converts markers to GeoJSON and updates an available source', () => {

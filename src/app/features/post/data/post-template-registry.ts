@@ -21,6 +21,7 @@
 
 import { TagCategory } from '../../../core/enums/tag-category.enum';
 import { PostCta, PostIntent } from '../../../core/models/tag.model';
+import { MINUTE_MS } from '../../../core/constants/time.constants';
 
 // ─── Field types ─────────────────────────────────────────────────────────────
 
@@ -417,7 +418,7 @@ export function resolveExpiry(
     if (raw) {
       const ms = new Date(raw).getTime();
       if (!isNaN(ms)) {
-        const diffMin = Math.round((ms - Date.now()) / 60_000);
+        const diffMin = Math.round((ms - Date.now()) / MINUTE_MS);
         if (diffMin > 0) return Math.min(diffMin + 60, 43_200); // cap 30 days
       }
     }

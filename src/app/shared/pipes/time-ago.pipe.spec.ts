@@ -32,6 +32,12 @@ describe('TimeAgoPipe', () => {
     expect(pipe.transform(threeDays)).toBe('3d ago');
   });
 
+  it('spells units out in the long style', () => {
+    const ago = (ms: number) => pipe.transform(new Date(Date.now() - ms).toISOString(), 'long');
+    expect(ago(60_000)).toBe('1 minute ago');
+    expect(ago(2 * 3_600_000)).toBe('2 hours ago');
+  });
+
   it('returns formatted date for old dates', () => {
     const old = new Date('2024-01-15T10:00:00Z').toISOString();
     const result = pipe.transform(old);

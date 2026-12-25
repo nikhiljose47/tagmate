@@ -118,10 +118,6 @@ export class AppTopbarComponent implements OnDestroy {
     });
   });
 
-  /** Mobile-only compact place code with a tap-to-reveal full-name tip. */
-  protected readonly hoodInfoOpen = signal(false);
-  private hoodInfoTimer?: ReturnType<typeof setTimeout>;
-
   /** The area being browsed; the feed loads this same scope. */
   protected readonly searchStateLabel = computed(
     () => this.workspace.feedScope()?.location.trim() ?? '',
@@ -257,16 +253,9 @@ export class AppTopbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.hoodInfoTimer) clearTimeout(this.hoodInfoTimer);
     if (this.postSearchTimeout) clearTimeout(this.postSearchTimeout);
     this.routerEvents.unsubscribe();
     this.nominatimAbort?.abort();
-  }
-
-  protected showHoodInfo(): void {
-    clearTimeout(this.hoodInfoTimer);
-    this.hoodInfoOpen.set(true);
-    this.hoodInfoTimer = setTimeout(() => this.hoodInfoOpen.set(false), 2500);
   }
 
   // ── Hood picker modal ───────────────────────────────────────────────────

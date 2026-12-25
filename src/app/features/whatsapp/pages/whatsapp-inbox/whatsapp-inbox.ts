@@ -21,8 +21,9 @@ import {
   DropdownComponent,
   DropdownOption,
 } from '../../../../shared/components/dropdown/dropdown.component';
+import { DAY_MS } from '../../../../core/constants/time.constants';
 
-const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const SERVICE_WINDOW_MS = DAY_MS;
 
 @Component({
   selector: 'app-whatsapp-inbox',

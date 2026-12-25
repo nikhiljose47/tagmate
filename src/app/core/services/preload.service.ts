@@ -9,10 +9,11 @@ import {
   readLocalStorage,
 } from '../utils/local-storage.util';
 import { MapStyleService } from '../map/map-style.service';
+import { MINUTE_MS } from '../constants/time.constants';
 
 const HOOD_KEY = deviceStorageKey('hood');
 const LEGACY_HOOD_KEY = 'tagmate_hood';
-const CACHE_TTL = 60_000;
+const CACHE_TTL = MINUTE_MS;
 const DELTA = 0.12; // ~13 km radius around hood centre
 
 @Injectable({ providedIn: 'root' })

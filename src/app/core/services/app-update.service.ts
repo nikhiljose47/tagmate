@@ -3,13 +3,14 @@ import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/co
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter, timer } from 'rxjs';
+import { MINUTE_MS } from '../constants/time.constants';
 
 const FIRST_UPDATE_CHECK_MS = 3_000;
-const UPDATE_CHECK_INTERVAL_MS = 10 * 60_000;
+const UPDATE_CHECK_INTERVAL_MS = 10 * MINUTE_MS;
 /** Away at least this long, the user is starting afresh: safe to switch to a new version. */
-const IDLE_RELOAD_MS = 30 * 60_000;
+const IDLE_RELOAD_MS = 30 * MINUTE_MS;
 /** Just opened and still untouched: switching to the new version interrupts nothing. */
-const LAUNCH_RELOAD_MS = 60_000;
+const LAUNCH_RELOAD_MS = MINUTE_MS;
 const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'] as const;
 
 @Injectable({ providedIn: 'root' })

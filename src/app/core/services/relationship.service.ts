@@ -32,28 +32,6 @@ export class RelationshipService {
     return this.supabase.updateRowsWhere('tags', { user_id: uid }, { username: name });
   }
 
-  setFollow(
-    table: 'user_follows' | 'user_followed_hoods' | 'user_followed_topics',
-    row: Record<string, unknown>,
-    enabled: boolean,
-  ) {
-    return enabled ? this.supabase.addRow(table, row) : this.supabase.deleteRowsWhere(table, row);
-  }
-
-  setBlock(blockerId: string, blockedId: string, enabled: boolean) {
-    const row = { blocker_id: blockerId, blocked_id: blockedId };
-    return enabled
-      ? this.supabase.addRow('user_blocks', row)
-      : this.supabase.deleteRowsWhere('user_blocks', row);
-  }
-
-  setThreadMuted(uid: string, threadId: string, enabled: boolean) {
-    const row = { user_id: uid, thread_id: threadId };
-    return enabled
-      ? this.supabase.addRow('muted_threads', row)
-      : this.supabase.deleteRowsWhere('muted_threads', row);
-  }
-
   followingFeed(limit: number, offset: number, query: string) {
     return this.supabase.callRpc<TagRow[]>('fetch_following_feed', {
       page_limit: limit,

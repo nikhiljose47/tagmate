@@ -1,17 +1,10 @@
 export const APP_CONSTANTS = {
-  CACHE_TTL_MS: 60_000,
-  MAX_TAG_IMAGES: 3,
-  MAP_DEFAULT_ZOOM: 12,
-  MAP_MIN_ZOOM: 4,
-  MAP_MAX_ZOOM: 18,
-  MAP_FADE_DURATION: 150,
-  DEBOUNCE_MAP_MS: 300,
-  GEOCODE_PRECISION_DP: 4,
-  VIEWPORT_PRECISION_DP: 2,
   TOAST_DURATION_MS: 3600,
+  /** Zoom at which the shared map markers stop clustering, and the cluster size in pixels. */
   CLUSTER_MAX_ZOOM: 14,
   CLUSTER_RADIUS: 45,
-  MAX_POSTS_PER_QUERY: 500,
+  MAP_MAX_ZOOM: 18,
+  MAP_FADE_DURATION: 150,
   AVATAR_COLORS: [
     '#6366f1',
     '#8b5cf6',

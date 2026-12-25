@@ -10,6 +10,7 @@ import {
   removeLocalStorage,
   writeVersionedLocalStorage,
 } from '../../core/utils/local-storage.util';
+import { DAY_MS, MINUTE_MS } from '../../core/constants/time.constants';
 
 export const FEED_MAIN_CATEGORIES = ['hot-now', 'dating', 'game', 'job', 'around'] as const;
 export type FeedMainCategory = (typeof FEED_MAIN_CATEGORIES)[number];
@@ -54,9 +55,9 @@ const DETECTED_VERSION = 2;
 const FALLBACK_STATE = 'KA';
 /** Longest the first feed waits for detection before starting on the fallback state. */
 const DETECT_WAIT_MS = 1000;
-const DETECTED_TTL_MS = 24 * 60 * 60_000;
-const UNKNOWN_TTL_MS = 15 * 60_000;
-const PROMPT_CLOSED_MS = 24 * 60 * 60_000;
+const DETECTED_TTL_MS = DAY_MS;
+const UNKNOWN_TTL_MS = 15 * MINUTE_MS;
+const PROMPT_CLOSED_MS = DAY_MS;
 const LOCATE_TIMEOUT_MS = 10_000;
 
 export type LocateResult = 'found' | 'denied' | 'failed';
@@ -135,7 +136,7 @@ export class WorkspaceStateService {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: false,
           timeout: LOCATE_TIMEOUT_MS,
-          maximumAge: 10 * 60_000,
+          maximumAge: 10 * MINUTE_MS,
         }),
       );
       const response = await fetch(

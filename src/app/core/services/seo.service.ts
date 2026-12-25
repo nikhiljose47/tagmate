@@ -5,6 +5,7 @@ import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 import { stateName } from '../data/state-codes';
 import { Tag } from '../models/tag.model';
 import { isPostLive } from '../../shared/utils/post-lifetime.util';
+import { isVideoUrl } from '../../shared/utils/media.util';
 
 const SITE_URL = 'https://todbook.com';
 const DEFAULT_TITLE = 'Todbook — Local News, Events & Offers Near You';
@@ -56,7 +57,7 @@ export class SeoService extends TitleStrategy {
     this.apply(
       `${heading}${place ? ` – ${place}` : ''} | Todbook`,
       this.clip(text, 160) || DEFAULT_DESCRIPTION,
-      post.images.find((url) => url && !/\.(mp4|webm|mov)(\?|$)/i.test(url)),
+      post.images.find((url) => url && !isVideoUrl(url)),
     );
     // Expired posts are stale answers, and dating posts are personal: neither belongs in search.
     this.setIndexable(post.tag !== 'dating' && post.tag !== 'bulletin' && isPostLive(post));

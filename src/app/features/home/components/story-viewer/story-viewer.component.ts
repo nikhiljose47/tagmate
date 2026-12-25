@@ -22,8 +22,10 @@ import { StoryCategoryId } from '../../data/story-categories';
 import { storyText } from '../../data/story-text';
 import { postSource } from '../../../../shared/utils/post-source.util';
 import { StoryGroup, StoryService } from '../../services/story.service';
+import { isVideoUrl } from '../../../../shared/utils/media.util';
 
-const VIDEO = /\.(?:mp4|webm|mov)(?:[?#]|$)/i;
+/** Up to this many characters, a story without a picture is set in larger type. */
+const SHORT_TEXT = 280;
 const SWIPE_PX = 50;
 const TAP_PX = 10;
 /** Share of the width, from the left, where a tap goes back. */
@@ -75,12 +77,14 @@ export class StoryViewerComponent implements OnInit {
     const media = post.images?.find((url) => url && !this.brokenMedia().has(url)) ?? '';
     const link = URL.canParse(post.productLink ?? '') ? new URL(post.productLink!) : null;
     const source = postSource(post);
+    const text = storyText(post);
     return {
-      ...storyText(post),
+      ...text,
+      isShort: !media && text.title.length + text.body.length <= SHORT_TEXT,
       post,
       key: this.social.postKey(post),
       media,
-      isVideo: VIDEO.test(media),
+      isVideo: isVideoUrl(media),
       // Without a stored publisher, the site a post links to is the only thing known for certain.
       link: source ? source.url : (link?.href ?? ''),
       label: postTopic(post)?.label ?? '',

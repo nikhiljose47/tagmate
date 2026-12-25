@@ -91,11 +91,6 @@ export class PostTemplateRegistryService {
     return enabled.find((t) => t.recommended) ?? enabled[0] ?? null;
   }
 
-  /** True when a category has at least one enabled template. */
-  hasTemplates(category: TagCategory | string): boolean {
-    return this.getTemplatesForCategory(category).length > 0;
-  }
-
   private findRaw(
     category: TagCategory | string,
     templateId: string,

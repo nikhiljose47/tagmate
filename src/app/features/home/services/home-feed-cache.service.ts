@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Tag } from '../../../core/models/tag.model';
 import { SocialInteractionsService } from '../../../core/services/social-interactions.service';
+import { MINUTE_MS } from '../../../core/constants/time.constants';
 
 /** What the home feed needs to reappear exactly as the user left it. */
 export interface HomeFeedSnapshot {
@@ -17,7 +18,7 @@ export interface HomeFeedSnapshot {
 }
 
 /** Older than this, the feed loads from scratch instead. */
-const SNAPSHOT_TTL_MS = 10 * 60_000;
+const SNAPSHOT_TTL_MS = 10 * MINUTE_MS;
 
 /** Keeps the home feed in memory while another page is open, so coming back does not reload it. */
 @Injectable({ providedIn: 'root' })

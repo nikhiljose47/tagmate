@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { Tag } from '../../../core/models/tag.model';
 import { isPostLive, postEndsAt } from '../../utils/post-lifetime.util';
+import { MINUTE_MS } from '../../../core/constants/time.constants';
 
 const REFRESH_MS = 15_000;
 
@@ -41,7 +42,7 @@ export class LifespanBadgeComponent implements OnInit, OnDestroy {
     const endsAt = postEndsAt(post);
     if (endsAt === null) return null;
 
-    const minutes = Math.max(1, Math.floor((endsAt - now) / 60_000));
+    const minutes = Math.max(1, Math.floor((endsAt - now) / MINUTE_MS));
     const hours = Math.floor(minutes / 60);
     const text =
       hours >= 48

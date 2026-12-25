@@ -3,6 +3,7 @@ import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Tag, isWideScope } from '../../models/tag.model';
 import { BoundingBox, FeedPageScope, ITagRepository } from '../interfaces/tag.repository';
+import { byNewest } from '../../../shared/utils/sort.util';
 
 /**
  * A hermetic, stateful in-memory implementation of ITagRepository for unit testing.
@@ -148,9 +149,7 @@ export class InMemoryTagRepository implements ITagRepository {
           );
         }
 
-        result = [...result].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        );
+        result = [...result].sort(byNewest);
 
         const start = offset ?? 0;
         const end = limit ? start + limit : undefined;

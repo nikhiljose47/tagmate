@@ -54,6 +54,7 @@ import {
   writeLocalStorage,
 } from '../../../../core/utils/local-storage.util';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
+import { DAY_MS } from '../../../../core/constants/time.constants';
 
 type ProfileTab = 'posts' | 'saved' | 'settings';
 
@@ -260,9 +261,9 @@ export class ProfilePage implements OnInit {
   readonly hoodDaysRemaining = computed(() => {
     const updated = this.currentHood()?.updatedAt;
     if (!updated) return 0;
-    const nextAllowed = new Date(updated).getTime() + HOOD_COOLDOWN_DAYS * 86400_000;
+    const nextAllowed = new Date(updated).getTime() + HOOD_COOLDOWN_DAYS * DAY_MS;
     const diffMs = nextAllowed - Date.now();
-    return diffMs > 0 ? Math.ceil(diffMs / 86400_000) : 0;
+    return diffMs > 0 ? Math.ceil(diffMs / DAY_MS) : 0;
   });
   readonly canChangeHood = computed(() => this.hoodDaysRemaining() === 0);
 

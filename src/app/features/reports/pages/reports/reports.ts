@@ -17,6 +17,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { TimeAgoPipe } from '../../../../shared/pipes/time-ago.pipe';
 import { SupabaseService } from '../../../../core/services/supabase.service';
 import { firstValueFrom } from 'rxjs';
+import { byNewest } from '../../../../shared/utils/sort.util';
 
 type ReportFilter = 'all' | 'reported' | 'hidden' | 'alerts';
 interface SocialReport {
@@ -60,11 +61,7 @@ export class ReportsPage implements OnInit {
           this.social.hiddenPosts().has(this.postKey(post))
         );
       })
-      .sort(
-        (a, b) =>
-          this.priority(b) - this.priority(a) ||
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
+      .sort((a, b) => this.priority(b) - this.priority(a) || byNewest(a, b));
   });
 
   protected readonly filters: { key: ReportFilter; label: string }[] = [

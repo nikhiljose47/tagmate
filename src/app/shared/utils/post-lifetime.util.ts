@@ -1,4 +1,5 @@
 import type { Tag } from '../../core/models/tag.model';
+import { MINUTE_MS } from '../../core/constants/time.constants';
 
 type PostLifetime = Pick<
   Tag,
@@ -17,7 +18,7 @@ export function postEndsAt(post: PostLifetime): number | null {
 
   const anchor = time(post.publishedAt ?? post.createdAt);
   if (Number.isNaN(anchor) || !(post.expiresIn > 0)) return null;
-  const limit = anchor + post.expiresIn * 60_000;
+  const limit = anchor + post.expiresIn * MINUTE_MS;
   const start = time(post.eventStart);
   return Number.isNaN(start) ? limit : Math.max(limit, start);
 }

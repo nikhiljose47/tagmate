@@ -140,9 +140,6 @@ export interface PostCommentRow {
   deleted_at?: string | null;
 }
 
-/** Backward-compatible name for a `post_comments` table row. */
-export type CommentRow = PostCommentRow;
-
 export interface HoodMessageRow {
   id: string;
   hood_id: string;

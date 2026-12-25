@@ -570,14 +570,6 @@ textarea {
   }
 }
 
-.tm-glass {
-  background: var(--tm-glass-bg);
-  border: 1px solid var(--tm-glass-border);
-  box-shadow: var(--tm-shadow-md);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
 @layer components {
   .tm-panel {
     @apply rounded-tm border border-[var(--tm-glass-border)] bg-[var(--tm-glass-bg)] shadow-tm-md;
@@ -653,10 +645,6 @@ textarea {
   .tm-input:focus,
   .tm-select:focus {
     @apply border-tm-primary ring-4 ring-indigo-500/20;
-  }
-
-  .tm-action-row {
-    @apply flex flex-wrap items-center gap-2;
   }
 
   .tm-chip {

@@ -120,7 +120,7 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
     this.map?.remove();
   }
 
-  // â”€â”€ Current location â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Current location ──────────────────────────────────────────────────────
 
   locateMe(): void {
     if (!navigator.geolocation) return;
@@ -144,7 +144,7 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
     if (label) this.shared.updateText(label);
   }
 
-  // â”€â”€ Reverse geocode whatever is under the pin â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Reverse geocode whatever is under the pin ─────────────────────────────
 
   private async commitCenter(): Promise<void> {
     if (!this.map) return;
@@ -183,7 +183,7 @@ export class LocationPickerComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  // â”€â”€ Search overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Search overlay ────────────────────────────────────────────────────────
 
   openSearch(): void {
     this.searchOpen.set(true);

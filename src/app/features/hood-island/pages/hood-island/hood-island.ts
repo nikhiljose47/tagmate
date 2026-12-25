@@ -27,13 +27,13 @@ import { PlaceBoundary, Utils } from '../../../../core/services/utils.service';
 import { TelemetryService } from '../../../../core/services/telemetry.service';
 import { BoundaryService } from '../../../../core/services/boundary.service';
 import { MapControllerService } from '../../../../core/services/map-controller.service';
-import { MapTemplateStoreService } from '../../../../core/services/map-template-store.service';
 import { MarkerService } from '../../../../core/services/marker.service';
 import {
   deviceStorageKey,
   migrateLocalStorageKey,
 } from '../../../../core/utils/local-storage.util';
 import { ClickOutsideDirective } from '../../../../shared/directives/click-outside.directive';
+import { APP_CONSTANTS } from '../../../../core/constants/app.constants';
 
 // ── Hardcoded district ────────────────────────────────────────────────────────
 // The island view is pinned to Marathahalli (Bengaluru) for now. `HOOD_QUERY`
@@ -43,7 +43,6 @@ const HOOD_LABEL = 'Marathahalli';
 const HOOD_QUERY = 'Marathahalli, Bengaluru';
 const HOOD_CENTER: [number, number] = [77.7011, 12.9569]; // [lng, lat]
 const BOUNDARY_CACHE_KEY = deviceStorageKey('map-boundary-cache');
-const TEMPLATES_KEY = deviceStorageKey('island-templates');
 
 // Same localStorage key as the Map tab — a boundary cached by either page is
 // instantly available to the other.
@@ -105,210 +104,11 @@ const TILT_OPTIONS = [
 
 // ── Visual presets ────────────────────────────────────────────────────────────
 
-interface MapPreset {
-  key: string;
-  label: string;
-  icon: string;
-  desc: string;
-  baseStyle: string;
-  oceanMode: string;
-  pitch: number;
-  buildings3d: boolean;
-  brightness: number;
-  contrast: number;
-  saturation: number;
-  hueRotate: number;
-}
-
-const MAP_PRESETS: MapPreset[] = [
-  {
-    key: 'smooth-city',
-    label: 'Smooth City',
-    icon: 'bi-buildings-fill',
-    desc: 'Clean 3D city',
-    baseStyle: 'bright',
-    oceanMode: 'ocean',
-    pitch: 25,
-    buildings3d: true,
-    brightness: 100,
-    contrast: 100,
-    saturation: 100,
-    hueRotate: 0,
-  },
-  {
-    key: 'dark-urban',
-    label: 'Dark Urban',
-    icon: 'bi-moon-stars-fill',
-    desc: 'Moody night feel',
-    baseStyle: 'streets',
-    oceanMode: 'night',
-    pitch: 40,
-    buildings3d: true,
-    brightness: 82,
-    contrast: 112,
-    saturation: 80,
-    hueRotate: 0,
-  },
-  {
-    key: 'google',
-    label: 'Google-ish',
-    icon: 'bi-geo-fill',
-    desc: 'Familiar & clean',
-    baseStyle: 'bright',
-    oceanMode: 'tropical',
-    pitch: 0,
-    buildings3d: false,
-    brightness: 105,
-    contrast: 100,
-    saturation: 115,
-    hueRotate: 0,
-  },
-  {
-    key: 'satellite',
-    label: 'Satellite',
-    icon: 'bi-globe2',
-    desc: 'Aerial view',
-    baseStyle: 'satellite',
-    oceanMode: 'tropical',
-    pitch: 20,
-    buildings3d: false,
-    brightness: 100,
-    contrast: 108,
-    saturation: 105,
-    hueRotate: 0,
-  },
-  {
-    key: 'cyberpunk',
-    label: 'Cyberpunk',
-    icon: 'bi-lightning-charge-fill',
-    desc: 'Neon night city',
-    baseStyle: 'streets',
-    oceanMode: 'neon',
-    pitch: 35,
-    buildings3d: true,
-    brightness: 75,
-    contrast: 130,
-    saturation: 150,
-    hueRotate: 185,
-  },
-  {
-    key: 'outdoor',
-    label: 'Outdoor',
-    icon: 'bi-tree-fill',
-    desc: 'Nature & terrain',
-    baseStyle: 'outdoor',
-    oceanMode: 'tropical',
-    pitch: 10,
-    buildings3d: false,
-    brightness: 100,
-    contrast: 100,
-    saturation: 115,
-    hueRotate: 0,
-  },
-  {
-    key: 'minimal',
-    label: 'Minimal',
-    icon: 'bi-square',
-    desc: 'Clean & quiet',
-    baseStyle: 'basic',
-    oceanMode: 'ocean',
-    pitch: 0,
-    buildings3d: false,
-    brightness: 100,
-    contrast: 95,
-    saturation: 60,
-    hueRotate: 0,
-  },
-  {
-    key: 'vintage',
-    label: 'Vintage',
-    icon: 'bi-clock-history',
-    desc: 'Retro sepia tone',
-    baseStyle: 'basic',
-    oceanMode: 'night',
-    pitch: 0,
-    buildings3d: false,
-    brightness: 90,
-    contrast: 95,
-    saturation: 65,
-    hueRotate: 15,
-  },
-];
-
 // ── Layer visibility groups ───────────────────────────────────────────────────
-
-interface LayerGroup {
-  key: string;
-  label: string;
-  icon: string;
-  match: (id: string, type: string, sourceLayer: string) => boolean;
-}
-
-const LAYER_GROUPS: LayerGroup[] = [
-  {
-    key: 'buildings',
-    label: 'Buildings',
-    icon: 'bi-buildings',
-    match: (_i, _t, sl) => sl === 'building',
-  },
-  {
-    key: 'roads',
-    label: 'Roads',
-    icon: 'bi-signpost-fill',
-    match: (id, _t, sl) =>
-      sl === 'transportation' &&
-      !id.includes('rail') &&
-      !id.includes('transit') &&
-      !id.includes('ferry'),
-  },
-  {
-    key: 'water',
-    label: 'Water',
-    icon: 'bi-droplet-fill',
-    match: (_i, _t, sl) => sl === 'water' || sl === 'waterway',
-  },
-  {
-    key: 'parks',
-    label: 'Parks',
-    icon: 'bi-tree-fill',
-    match: (_i, _t, sl) => sl === 'landuse' || sl === 'landcover' || sl === 'park',
-  },
-  { key: 'labels', label: 'Labels', icon: 'bi-fonts', match: (_i, type) => type === 'symbol' },
-  {
-    key: 'railways',
-    label: 'Railways',
-    icon: 'bi-train-front-fill',
-    match: (id, _t, sl) =>
-      sl === 'transportation' &&
-      (id.includes('rail') || id.includes('transit') || id.includes('ferry')),
-  },
-  { key: 'pois', label: 'POIs', icon: 'bi-pin-map-fill', match: (_i, _t, sl) => sl === 'poi' },
-];
 
 // ── Saved visualization templates ─────────────────────────────────────────────
 // A template is ONLY a stored configuration — creating/saving one never touches
 // the live map. It changes the map exclusively through an explicit Apply.
-
-interface IslandTemplateSettings {
-  baseStyle: string;
-  oceanMode: string;
-  pitch: number;
-  buildings3d: boolean;
-  brightness: number;
-  contrast: number;
-  saturation: number;
-  hueRotate: number;
-  layerVisibility: Record<string, boolean>;
-}
-
-interface IslandTemplate {
-  id: string;
-  name: string;
-  createdAt: number;
-  updatedAt: number;
-  favorite: boolean;
-  settings: IslandTemplateSettings;
-}
 
 // ── Visual ocean modes ────────────────────────────────────────────────────────
 
@@ -559,7 +359,6 @@ export class HoodIslandPage implements AfterViewInit, OnDestroy {
   private readonly telemetry = inject(TelemetryService);
   private readonly boundaries = inject(BoundaryService);
   private readonly mapController = inject(MapControllerService);
-  private readonly templateStore = inject(MapTemplateStoreService);
   private readonly markers = inject(MarkerService);
 
   private readonly destroy$ = new Subject<void>();
@@ -615,53 +414,6 @@ export class HoodIslandPage implements AfterViewInit, OnDestroy {
   readonly buildings3d = signal(false); // default: OFF
   readonly tilt = signal(10); // default: slight 3D perspective
 
-  // Advanced config panel
-  readonly advancedOpen = signal(false);
-  readonly presets = MAP_PRESETS;
-  readonly layerGroups = LAYER_GROUPS;
-  readonly currentPreset = signal('outdoor');
-
-  // Layer visibility (true = visible)
-  readonly layerVisibility = signal<Record<string, boolean>>({
-    buildings: false,
-    roads: true,
-    water: true,
-    parks: true,
-    labels: true,
-    railways: true,
-    pois: true,
-  });
-
-  // Saved templates (hydrated from localStorage in ngAfterViewInit — browser only)
-  readonly templates = signal<IslandTemplate[]>([]);
-  readonly newTemplateName = signal('');
-  readonly editingTemplateId = signal<string | null>(null);
-  readonly sortedTemplates = computed(() =>
-    [...this.templates()].sort(
-      (a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt,
-    ),
-  );
-
-  // CSS appearance filters applied to .island-map
-  readonly brightness = signal(100);
-  readonly contrast = signal(100);
-  readonly saturation = signal(100);
-  readonly hueRotate = signal(0);
-
-  readonly mapFilter = computed(() => {
-    const b = this.brightness(),
-      c = this.contrast();
-    const s = this.saturation(),
-      h = this.hueRotate();
-    if (b === 100 && c === 100 && s === 100 && h === 0) return '';
-    const parts: string[] = [];
-    if (b !== 100) parts.push(`brightness(${b}%)`);
-    if (c !== 100) parts.push(`contrast(${c}%)`);
-    if (s !== 100) parts.push(`saturate(${s}%)`);
-    if (h !== 0) parts.push(`hue-rotate(${h}deg)`);
-    return parts.join(' ');
-  });
-
   // The hood currently painted — tracks current hood for style-switch reloads
   private currentQuery = HOOD_QUERY;
   private currentLabel = HOOD_LABEL;
@@ -679,10 +431,6 @@ export class HoodIslandPage implements AfterViewInit, OnDestroy {
     if (typeof window === 'undefined') return;
 
     migrateLocalStorageKey('tagmate_boundary_cache', BOUNDARY_CACHE_KEY);
-    migrateLocalStorageKey('tagmate_island_templates', TEMPLATES_KEY);
-    this.templates.set(
-      this.templateStore.load((value): value is IslandTemplate => this.isIslandTemplate(value)),
-    );
 
     if (!this.supportsWebGl()) {
       this.errorMsg.set('WebGL is not available in this browser.');
@@ -732,8 +480,8 @@ export class HoodIslandPage implements AfterViewInit, OnDestroy {
       zoom: 13,
       pitch: this.tilt(),
       minZoom: 8,
-      maxZoom: 18,
-      fadeDuration: 150,
+      maxZoom: APP_CONSTANTS.MAP_MAX_ZOOM,
+      fadeDuration: APP_CONSTANTS.MAP_FADE_DURATION,
       renderWorldCopies: false,
       dragRotate: true, // allow rotation for 3D feel
       pitchWithRotate: true,
@@ -768,7 +516,7 @@ export class HoodIslandPage implements AfterViewInit, OnDestroy {
       this.updateMarkerSource();
       this.applyModeToMap(this.currentMode());
       this.syncBuildings3d();
-      this.reapplyLayerVisibility();
+      this.hideFlatBuildings();
       void this.loadDistrict();
 
       if (firstLoad) {
@@ -1806,244 +1554,29 @@ export class HoodIslandPage implements AfterViewInit, OnDestroy {
 
   // ── Presets ───────────────────────────────────────────────────────────────────
 
-  applyPreset(key: string): void {
-    const p = MAP_PRESETS.find((x) => x.key === key);
-    if (!p) return;
-    this.currentPreset.set(key);
-    // Appearance signals — mapFilter computed picks these up immediately
-    this.brightness.set(p.brightness);
-    this.contrast.set(p.contrast);
-    this.saturation.set(p.saturation);
-    this.hueRotate.set(p.hueRotate);
-    // Camera
-    this.tilt.set(p.pitch);
-    this.ngZone.runOutsideAngular(() => this.map?.easeTo({ pitch: p.pitch, duration: 600 }));
-    // Ocean mode
-    this.currentMode.set(p.oceanMode);
-    if (this.mapReady) this.applyModeToMap(p.oceanMode);
-    // 3D buildings
-    this.buildings3d.set(p.buildings3d);
-    if (this.mapReady) this.syncBuildings3d();
-    // Base style — setStyle triggers style.load which rebuilds everything
-    if (p.baseStyle !== this.baseStyle()) {
-      this.setBaseStyle(p.baseStyle);
-    }
-  }
-
   // ── Visualization templates ───────────────────────────────────────────────────
   // Save/duplicate/rename/delete/import never touch the live map. Only
   // applyTemplate() changes the map, and only when the user clicks Apply.
-
-  /** Snapshot of every setting the island map supports right now. */
-  private captureSettings(): IslandTemplateSettings {
-    return {
-      baseStyle: this.baseStyle(),
-      oceanMode: this.currentMode(),
-      pitch: this.tilt(),
-      buildings3d: this.buildings3d(),
-      brightness: this.brightness(),
-      contrast: this.contrast(),
-      saturation: this.saturation(),
-      hueRotate: this.hueRotate(),
-      layerVisibility: { ...this.layerVisibility() },
-    };
-  }
-
-  saveCurrentTemplate(): void {
-    const name = this.newTemplateName().trim();
-    if (!name) return;
-    const now = Date.now();
-    this.templates.update((list) => [
-      {
-        id: this.newTemplateId(),
-        name,
-        createdAt: now,
-        updatedAt: now,
-        favorite: false,
-        settings: this.captureSettings(),
-      },
-      ...list,
-    ]);
-    this.newTemplateName.set('');
-    this.persistTemplates();
-  }
-
-  applyTemplate(t: IslandTemplate): void {
-    const s = t.settings;
-    // Appearance — the mapFilter computed picks these up immediately.
-    this.brightness.set(s.brightness);
-    this.contrast.set(s.contrast);
-    this.saturation.set(s.saturation);
-    this.hueRotate.set(s.hueRotate);
-    // Camera
-    this.tilt.set(s.pitch);
-    this.ngZone.runOutsideAngular(() => this.map?.easeTo({ pitch: s.pitch, duration: 600 }));
-    // Ocean mode
-    this.currentMode.set(s.oceanMode);
-    if (this.mapReady) this.applyModeToMap(s.oceanMode);
-    // 3D buildings
-    this.buildings3d.set(s.buildings3d);
-    if (this.mapReady) this.syncBuildings3d();
-    // Layer visibility
-    this.layerVisibility.set({ ...s.layerVisibility });
-    if (this.mapReady) {
-      for (const g of LAYER_GROUPS) {
-        this.applyLayerGroupVisibility(g.key, s.layerVisibility[g.key] ?? true);
-      }
-    }
-    // Base style last — setStyle triggers style.load which rebuilds everything
-    // (including the states set above) for the new style.
-    if (s.baseStyle !== this.baseStyle()) this.setBaseStyle(s.baseStyle);
-  }
-
-  duplicateTemplate(t: IslandTemplate): void {
-    const now = Date.now();
-    this.templates.update((list) => [
-      {
-        ...t,
-        id: this.newTemplateId(),
-        name: `${t.name} copy`,
-        favorite: false,
-        createdAt: now,
-        updatedAt: now,
-        settings: { ...t.settings, layerVisibility: { ...t.settings.layerVisibility } },
-      },
-      ...list,
-    ]);
-    this.persistTemplates();
-  }
-
-  deleteTemplate(id: string): void {
-    this.templates.update((list) => list.filter((t) => t.id !== id));
-    this.persistTemplates();
-  }
-
-  toggleTemplateFavorite(id: string): void {
-    this.templates.update((list) =>
-      list.map((t) => (t.id === id ? { ...t, favorite: !t.favorite } : t)),
-    );
-    this.persistTemplates();
-  }
-
-  commitRenameTemplate(id: string, raw: string): void {
-    const name = raw.trim();
-    this.editingTemplateId.set(null);
-    if (!name) return;
-    this.templates.update((list) =>
-      list.map((t) => (t.id === id ? { ...t, name, updatedAt: Date.now() } : t)),
-    );
-    this.persistTemplates();
-  }
-
-  exportTemplates(): void {
-    const blob = new Blob([JSON.stringify(this.templates(), null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'tagmate-map-templates.json';
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async onImportTemplates(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text()) as IslandTemplate[];
-      if (!Array.isArray(parsed)) return;
-      const existing = new Set(this.templates().map((t) => t.id));
-      const incoming = parsed.filter(
-        (t) =>
-          t &&
-          typeof t.id === 'string' &&
-          typeof t.name === 'string' &&
-          !!t.settings &&
-          !existing.has(t.id),
-      );
-      if (!incoming.length) return;
-      this.templates.update((list) => [...incoming, ...list]);
-      this.persistTemplates();
-    } catch {
-      /* invalid file — ignore silently */
-    }
-  }
-
-  private persistTemplates(): void {
-    this.templateStore.save(this.templates());
-  }
 
   /** Loads diagnostics only in development instead of bundling them into the map route. */
   private loadMapInspector(): Promise<typeof import('./map-inspector')> {
     return import('./map-inspector');
   }
 
-  private isIslandTemplate(value: unknown): value is IslandTemplate {
-    if (!value || typeof value !== 'object') return false;
-    const template = value as Partial<IslandTemplate>;
-    return (
-      typeof template.id === 'string' &&
-      typeof template.name === 'string' &&
-      typeof template.createdAt === 'number' &&
-      typeof template.updatedAt === 'number' &&
-      typeof template.favorite === 'boolean' &&
-      !!template.settings
-    );
-  }
-
-  private newTemplateId(): string {
-    return typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `tpl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  }
-
   // ── Layer visibility ──────────────────────────────────────────────────────────
 
-  toggleLayerGroup(key: string): void {
-    const next = !this.layerVisibility()[key];
-    this.layerVisibility.update((v) => ({ ...v, [key]: next }));
-    if (this.mapReady) this.applyLayerGroupVisibility(key, next);
-  }
-
-  private applyLayerGroupVisibility(key: string, visible: boolean): void {
-    if (!this.map) return;
-    const group = LAYER_GROUPS.find((g) => g.key === key);
-    if (!group) return;
-    const vis = visible ? 'visible' : 'none';
-    const layers = (this.map.getStyle()?.layers ?? []) as Array<{
-      id: string;
-      type: string;
-      'source-layer'?: string;
-    }>;
-    this.ngZone.runOutsideAngular(() => {
-      for (const layer of layers) {
-        if (layer.id.startsWith('hi-')) continue;
-        if (group.match(layer.id, layer.type, layer['source-layer'] ?? '')) {
-          try {
-            this.map!.setLayoutProperty(layer.id, 'visibility', vis);
-          } catch {
-            /* skip */
-          }
-        }
-      }
-    });
-  }
-
-  private reapplyLayerVisibility(): void {
-    const vis = this.layerVisibility();
-    for (const group of LAYER_GROUPS) {
-      if (!vis[group.key]) this.applyLayerGroupVisibility(group.key, false);
+  /** The base style's flat building footprints are clutter here; the 3D layer is ours to toggle. */
+  private hideFlatBuildings(): void {
+    const map = this.map;
+    if (!map) return;
+    for (const layer of map.getStyle()?.layers ?? []) {
+      if (layer.id.startsWith('hi-') || !('source-layer' in layer)) continue;
+      if (layer['source-layer'] !== 'building') continue;
+      map.setLayoutProperty(layer.id, 'visibility', 'none');
     }
   }
 
   // ── Camera ────────────────────────────────────────────────────────────────────
-
-  resetBearing(): void {
-    this.ngZone.runOutsideAngular(() => this.map?.easeTo({ bearing: 0, duration: 500 }));
-  }
 
   // ── helpers ──────────────────────────────────────────────────────────────────
 

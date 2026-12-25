@@ -40,6 +40,9 @@ import { SocialPlatformService } from '../../../../core/services/social-platform
 import { ToastService } from '../../../../core/services/toast.service';
 import { FeatureFlagsService } from '../../../../core/services/feature-flags.service';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
+import { APP_CONSTANTS } from '../../../../core/constants/app.constants';
+import { byNewest } from '../../../../shared/utils/sort.util';
+import { hoodSlug } from '../../../../shared/utils/slug.util';
 
 // MapLibre source/layer IDs for the clustered post markers on this page's map tab.
 const NBHD_POSTS_SOURCE = 'nbhd-posts-source';
@@ -147,8 +150,8 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
   protected readonly bulletinNotes = computed(() => {
     return this.posts()
       .filter((post) => post.tag === 'bulletin')
-      .filter((post) => this.slugFor(post.hoodId || 'nearby') === this.slug)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      .filter((post) => hoodSlug(post.hoodId) === this.slug)
+      .sort(byNewest);
   });
 
   protected readonly bulletinColors = [
@@ -309,8 +312,8 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     this.posts()
       .filter((post) => !this.social.isHidden(post))
       .filter((post) => !this.platform.isBlocked(post.userId))
-      .filter((post) => this.slugFor(post.hoodId || 'nearby') === this.slug)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+      .filter((post) => hoodSlug(post.hoodId) === this.slug)
+      .sort(byNewest),
   );
   /** What is on now. Totals per contributor keep counting past posts as well. */
   protected readonly livePosts = computed(() =>
@@ -437,7 +440,7 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
   }
 
   private mergeLivePost(post: Tag): void {
-    if (this.slugFor(post.hoodId || 'nearby') !== this.slug) return;
+    if (hoodSlug(post.hoodId) !== this.slug) return;
     this.posts.update((items) => [
       post,
       ...items.filter((item) => this.social.postKey(item) !== this.social.postKey(post)),
@@ -701,16 +704,6 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
     void this.router.navigate([AppRoute.Hood]);
   }
 
-  private slugFor(value: string): string {
-    return (
-      value
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'nearby'
-    );
-  }
-
   private titleFromSlug(slug: string): string {
     return (
       slug
@@ -797,8 +790,8 @@ export class NeighborhoodPage implements OnInit, OnDestroy {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
         cluster: true,
-        clusterRadius: 45,
-        clusterMaxZoom: 14,
+        clusterRadius: APP_CONSTANTS.CLUSTER_RADIUS,
+        clusterMaxZoom: APP_CONSTANTS.CLUSTER_MAX_ZOOM,
       });
     }
 

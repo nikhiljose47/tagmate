@@ -188,7 +188,7 @@
             </a>
             <span class="fb-card-location">
               <span class="fb-card-location-dot" aria-hidden="true">&middot;</span>
-              {{ postedAgoLabel(slide.post.createdAt) }}
+              {{ slide.post.createdAt | timeAgo: 'long' }}
             </span>
           </div>
           @if (slide.topic) {

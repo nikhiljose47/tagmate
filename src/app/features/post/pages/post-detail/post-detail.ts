@@ -56,6 +56,9 @@ import {
   BusinessPostContentComponent,
   formatEventRange,
 } from '../../components/business-post-content/business-post-content.component';
+import { hoodSlug } from '../../../../shared/utils/slug.util';
+import { isVideoUrl } from '../../../../shared/utils/media.util';
+import { ShareService } from '../../../../shared/services/share.service';
 
 @Component({
   selector: 'app-post-detail',
@@ -86,6 +89,7 @@ export class PostDetailPage implements OnInit {
   private readonly tagRepo = inject(TAG_REPOSITORY);
   private readonly shared = inject(SharedStateService);
   private readonly toast = inject(ToastService);
+  private readonly share = inject(ShareService);
   private readonly logger = inject(LoggerService);
   private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
@@ -213,7 +217,7 @@ export class PostDetailPage implements OnInit {
   // Removed ngOnDestroy since ticker interval is gone
 
   protected neighborhoodSlug(post: Tag): string {
-    return this.slugFor(post.hoodId || 'nearby');
+    return hoodSlug(post.hoodId);
   }
 
   /** Friendly eventStart/eventEnd label for the event/RSVP box — shared with
@@ -495,27 +499,11 @@ export class PostDetailPage implements OnInit {
     this.mediaIndex.set((this.mediaIndex() - 1 + post.images.length) % post.images.length);
   }
 
-  protected isVideoUrl(url: string): boolean {
-    return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
-  }
+  protected readonly isVideoUrl = isVideoUrl;
 
   protected async sharePost(): Promise<void> {
     const post = this.post();
-    if (!post) return;
-    const text = post.highlight || 'Check out this Todbook post.';
-    const url = typeof window !== 'undefined' ? window.location.href : '';
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Todbook post', text, url });
-        return;
-      }
-
-      await navigator.clipboard?.writeText(`${text} ${url}`.trim());
-      this.toast.show('Share link copied.', 'success');
-    } catch {
-      this.toast.show('Share was cancelled.', 'info');
-    }
+    if (post) await this.share.sharePost(post, window.location.href);
   }
 
   protected reportPost(): void {
@@ -587,15 +575,5 @@ export class PostDetailPage implements OnInit {
     } finally {
       this.retryingPublicationId.set(null);
     }
-  }
-
-  private slugFor(value: string): string {
-    return (
-      value
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'nearby'
-    );
   }
 }

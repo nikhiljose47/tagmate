@@ -14,6 +14,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { Tag } from '../../../../core/models/tag.model';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { TimeAgoPipe } from '../../../../shared/pipes/time-ago.pipe';
+import { byNewest } from '../../../../shared/utils/sort.util';
 
 interface MetricCard {
   label: string;
@@ -94,7 +95,7 @@ export class AnalyticsPage implements OnInit {
   protected readonly latestAlerts = computed(() =>
     this.posts()
       .filter((post) => post.tag === 'alert')
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .sort(byNewest)
       .slice(0, 6),
   );
 

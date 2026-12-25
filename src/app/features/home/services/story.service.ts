@@ -21,6 +21,8 @@ import {
   StoryCategory,
   storyCategoryOf,
 } from '../data/story-categories';
+import { MINUTE_MS } from '../../../core/constants/time.constants';
+import { byNewest } from '../../../shared/utils/sort.util';
 
 export type StoryArea = Pick<FeedPageScope, 'state' | 'country'>;
 
@@ -40,7 +42,7 @@ const CATEGORY_LIMIT = 60;
 const FILTER_LIMIT = 150;
 const FILTER_WIDE_LIMIT = 60;
 const TICKER_ITEMS = 12;
-const FRESH_MS = 5 * 60_000;
+const FRESH_MS = 5 * MINUTE_MS;
 const SEEN_KEY = deviceStorageKey('stories-seen');
 const SEEN_VERSION = 1;
 const MAX_SEEN = 500;
@@ -187,8 +189,6 @@ export class StoryService {
 
   private merge(pages: readonly (readonly Tag[])[]): Tag[] {
     const byKey = new Map(pages.flat().map((post) => [this.social.postKey(post), post]));
-    return [...byKey.values()].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
+    return [...byKey.values()].sort(byNewest);
   }
 }

@@ -60,7 +60,6 @@ export class SharedStateService {
 
   readonly text = computed(() => this._text());
   readonly coordinates = computed(() => this._coordinates());
-  readonly userDeviceCoords = computed(() => this._userDeviceCoords());
   readonly state = computed(() => this._state());
   readonly country = computed(() => this._country());
 

@@ -17,9 +17,33 @@
     <header class="sv-head">
       <span class="sv-disc"><i class="bi" [class]="g.category.icon" aria-hidden="true"></i></span>
       <span class="sv-head-text">
-        <strong>{{ s.label || g.category.label }}</strong>
-        <small>{{ s.date | date: 'd MMM y' }} @if (s.place) { &middot; {{ s.place }} }</small>
+        <span class="sv-head-line">
+          <strong>{{ s.label || g.category.label }}</strong>
+          <span class="sv-count">
+            {{ storyIndex() + 1 }} of {{ g.posts.length }} &middot;
+            <!-- The list was fixed on opening with its unread stories first. -->
+            @if (storyIndex() < g.unseen) { <strong>New</strong> } @else { Read }
+          </span>
+        </span>
+        <small>{{ s.date | date: 'd MMM' }} @if (s.place) { &middot; {{ s.place }} }</small>
       </span>
+      <button
+        type="button"
+        class="sv-icon"
+        aria-label="Save story"
+        [attr.aria-pressed]="social.isSaved(s.post)"
+        (click)="saved.emit(s.post)"
+      >
+        <i
+          class="bi"
+          [class.bi-bookmark-fill]="social.isSaved(s.post)"
+          [class.bi-bookmark]="!social.isSaved(s.post)"
+          aria-hidden="true"
+        ></i>
+      </button>
+      <button type="button" class="sv-icon" aria-label="Share story" (click)="shared.emit(s.post)">
+        <i class="bi bi-send" aria-hidden="true"></i>
+      </button>
       <button type="button" class="sv-icon" aria-label="Close stories" (click)="close()">
         <i class="bi bi-x-lg" aria-hidden="true"></i>
       </button>
@@ -51,23 +75,27 @@
         (error)="mediaFailed(s.media)"
       />
       } }
-      <article class="sv-text" aria-live="polite" [class.sv-text--only]="!s.media">
+      <article class="sv-text" aria-live="polite" [class.sv-text--short]="s.isShort">
         <h2>{{ s.title }}</h2>
-        @if (s.post.eventStart) {
-        <p class="sv-when">
-          <i class="bi bi-clock" aria-hidden="true"></i>
-          {{ s.post.eventStart | date: 'EEE, d MMM, h:mm a' }}
-        </p>
-        } @if (s.body) {
+        @if (s.body) {
         <p class="sv-body">{{ s.body }}</p>
-        } @if (s.source) {
-        <p class="sv-source">
-          Source: @if (s.link) {
-          <a [href]="s.link" target="_blank" rel="noopener noreferrer"
-            >{{ s.source }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i
-          ></a>
-          } @else { {{ s.source }} }
-        </p>
+        } @if (s.post.eventStart || s.source) {
+        <div class="sv-meta">
+          @if (s.post.eventStart) {
+          <p class="sv-when">
+            <i class="bi bi-clock" aria-hidden="true"></i>
+            {{ s.post.eventStart | date: 'EEE, d MMM, h:mm a' }}
+          </p>
+          } @if (s.source) {
+          <p class="sv-source">
+            Source: @if (s.link) {
+            <a [href]="s.link" target="_blank" rel="noopener noreferrer"
+              >{{ s.source }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i
+            ></a>
+            } @else { {{ s.source }} }
+          </p>
+          }
+        </div>
         }
       </article>
     </div>
@@ -78,54 +106,22 @@
     }
 
     <footer class="sv-foot">
-      <div class="sv-row">
-        <button
-          type="button"
-          class="sv-icon"
-          aria-label="Previous story"
-          [disabled]="isFirst()"
-          (click)="previous()"
-        >
-          <i class="bi bi-chevron-left" aria-hidden="true"></i>
-        </button>
-        <span class="sv-count">
-          {{ storyIndex() + 1 }} of {{ g.posts.length }} &middot;
-          <!-- The list was fixed on opening with its unread stories first. -->
-          @if (storyIndex() < g.unseen) { <strong>New</strong> } @else { Read }
-        </span>
-        <button type="button" class="sv-icon" aria-label="Next story" (click)="next()">
-          <i class="bi bi-chevron-right" aria-hidden="true"></i>
-        </button>
-        <span class="sv-space"></span>
-        <button
-          type="button"
-          class="sv-icon"
-          aria-label="Save story"
-          [attr.aria-pressed]="social.isSaved(s.post)"
-          (click)="saved.emit(s.post)"
-        >
-          <i
-            class="bi"
-            [class.bi-bookmark-fill]="social.isSaved(s.post)"
-            [class.bi-bookmark]="!social.isSaved(s.post)"
-            aria-hidden="true"
-          ></i>
-        </button>
-        <button
-          type="button"
-          class="sv-icon"
-          aria-label="Share story"
-          (click)="shared.emit(s.post)"
-        >
-          <i class="bi bi-send" aria-hidden="true"></i>
-        </button>
-      </div>
-      <div class="sv-row">
-        <a class="sv-btn sv-btn--main" [routerLink]="['/posts', s.key]">Open details</a>
-        <button type="button" class="sv-btn" (click)="explore(g.category.id)">
-          All {{ g.category.label }}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="sv-icon"
+        aria-label="Previous story"
+        [disabled]="isFirst()"
+        (click)="previous()"
+      >
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <a class="sv-btn sv-btn--main" [routerLink]="['/posts', s.key]">Open details</a>
+      <button type="button" class="sv-btn" (click)="explore(g.category.id)">
+        All {{ g.category.label }}
+      </button>
+      <button type="button" class="sv-icon" aria-label="Next story" (click)="next()">
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
     </footer>
   </div>
   } }
