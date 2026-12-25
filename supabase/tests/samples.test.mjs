@@ -38,7 +38,7 @@ before(async () => {
     insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
   for (const m of ['20261220000000', '20261220010000', '20261220020000', '20261221', '20261222', '20261223', '20261226', '20261227', '20261228', '20261229', '20270101', '20270102', '20270103']) await db.exec(sql(m));
   await db.exec(`insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook')`);
-  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107', '20270108', '20270108', '20270109', '20270109']) await db.exec(sql(m)); // re-running is harmless
+  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107', '20270108', '20270108', '20270109', '20270109', '20270110', '20270110']) await db.exec(sql(m)); // re-running is harmless
 });
 
 const save = async (items) => { const ids = []; for (const i of items) ids.push((await db.query(`insert into ingested_items (source, external_id, source_url, normalized, expires_at, permission_state, license, attribution, region_scope, location_precision)

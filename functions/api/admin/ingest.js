@@ -26,6 +26,7 @@ const ADAPTERS = {
   openfootball: 'ingest.yml',
   wb_events: 'ingest.yml',
   samples: 'ingest.yml',
+  bihar_press: 'ingest.yml',
   cuelinks: 'ingest.yml',
   ai_research: 'research.yml',
 };

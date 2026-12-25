@@ -105,6 +105,14 @@ Write facts in your own words and link to the page. Do not copy descriptions, ph
 | SACHET warnings and news leads | As for Assam and Noida |
 | All others: state information departments, Ahmedabad, Bhopal and Indore districts, Gujarat and Jaipur Metro, Bhubaneswar corporation, Ama Bus, Odisha relief commissioner, Rajasthan Tourism | By hand, after permission. None offers a working feed |
 
+## Andhra Pradesh, Bihar, Jharkhand, Punjab (needs migration `20270110000000`)
+| Source | How it works |
+|---|---|
+| Bihar Chief Minister press releases | Connector, daily, also in `npm run ingest:daily`. Free reuse with credit. Hindi headline and a PDF: read the PDF, skip politics. The site sometimes sends an empty page; the run then fails and is tried again |
+| SACHET warnings and news leads | As for Assam and Noida |
+| Bihar IPRD (all releases), Jharkhand state portal | By hand. Free reuse with credit |
+| All others | By hand, after permission. Punjab DIPR is the best one to ask |
+
 Any other state's SACHET feed: **+ Source**, adapter "SACHET state warnings", address `https://sachet.ndma.gov.in/cap_public_website/rss/rss_<state>.xml`. To keep only some districts, put `{"districts": ["144"]}` (LGD codes) in the settings.
 
 ## Blocked sources: do not collect

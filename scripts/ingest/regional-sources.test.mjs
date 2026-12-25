@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { validateItem } from './contract.mjs';
 import * as gdelt from './sources/gdelt.mjs';
 import * as sachet from './sources/sachet.mjs';
+import * as bihar from './sources/bihar-press.mjs';
 import * as wb from './sources/wb-events.mjs';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
@@ -89,4 +90,25 @@ test('west bengal: only dated, coming programmes; the picture is left out and a 
   assert.ok(!JSON.stringify(out).includes('jpeg'));
   assert.deepEqual(await wb.read({ now: NOW, get: async () => page() }), []);
   await assert.rejects(wb.read({ get: async () => '<html>maintenance</html>' }), /layout/);
+});
+
+const biharRow = (n, date, title, pdf = `/file_2/FileUpload/2026/Dec/x/${n}.pdf`) => `<tr class="grid-row" data-id="${pdf}"><td class="text-center">
+ 1 </td><td>${date}</td><td>${n}</td><td>${title}</td><td><a href='${pdf}' target='_blank'><img /></a></td></tr>`;
+const biharPage = (...rows) => `<table id="other"></table><table id="GridView1"><tr><th>Date</th></tr>${rows.join('')}</table>`;
+
+test('bihar press: recent headlines wait for a person; tributes, old and unreadable rows are left out', async () => {
+  const page = biharPage(biharRow(884, '22 Dec 2026', 'ट्रक ड्राइवर के बच्चों को छात्रवृत्ति &amp; मेला'), biharRow(885, '23 Dec 2026', 'जयंती पर नमन किया'), biharRow(700, '01 Dec 2026', 'पुराना'),
+    biharRow(886, '26 Dec 2026', 'भविष्य'), biharRow(887, '23/12/2026', 'तारीख'), biharRow(888, '23 Dec 2026', 'बाहर', 'https://evil.example/a.pdf'));
+  const items = await bihar.read({ now: NOW, get: async () => page });
+  assert.deepEqual(items.map((i) => i.externalId), ['2026-884']);
+  const [i] = items;
+  assert.deepEqual(validateItem(i, new Date(NOW)), []);
+  assert.match(i.normalized.highlight, /छात्रवृत्ति & मेला\nPublished 2026-12-22\nSource: Information/);
+  assert.deepEqual([i.normalized.needs_review, i.regionScope, i.sourceUrl], [true, 'state', 'https://betastate.bihar.gov.in/file_2/FileUpload/2026/Dec/x/884.pdf']);
+});
+
+test('bihar press: an empty page is tried again, then reported as a failure', async () => {
+  const pages = ['<html></html>', biharPage(biharRow(1, '24 Dec 2026', 'सूचना'))];
+  assert.equal((await bihar.read({ now: NOW, waitMs: 0, get: async () => pages.shift() })).length, 1);
+  await assert.rejects(bihar.read({ now: NOW, waitMs: 0, get: async () => '<html></html>' }), /without the list/);
 });
