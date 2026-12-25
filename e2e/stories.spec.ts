@@ -178,6 +178,13 @@ const viewer = (page: Page) => page.getByRole('dialog', { name: 'Stories' });
 const heading = (page: Page) => viewer(page).getByRole('heading');
 const slides = (page: Page) => page.locator('article.fb-slide');
 const scroller = (page: Page) => page.locator('.fb-scroller');
+/** Repeats until it holds: the feed goes back to the top when its first load finishes. */
+const scrollPastCircles = (page: Page) =>
+  expect(async () => {
+    await scroller(page).evaluate((el) => el.scrollTo({ top: 700 }));
+    await page.waitForTimeout(300);
+    await expect(page.locator('.dc-row')).not.toBeInViewport({ timeout: 500 });
+  }).toPass();
 
 test.describe('Stories on a phone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
@@ -189,6 +196,31 @@ test.describe('Stories on a phone', () => {
     await expect(circle(page, 'Events')).toHaveCount(0);
     await expect(slides(page)).toHaveCount(1);
     await expect(slides(page)).toContainText('Title resident-post');
+  });
+
+  test('moves the latest posts along the top only while the circles are out of view', async ({
+    page,
+  }) => {
+    await open(page, { rows: [news('road'), row('one'), row('two'), row('three')] });
+    const ticker = page.locator('.lt');
+    await expect(circle(page, 'News')).toBeVisible();
+    await expect(slides(page)).toHaveCount(3);
+    await expect(ticker).toBeHidden();
+
+    await scrollPastCircles(page);
+    await expect(ticker).toBeInViewport();
+    // The post at rest starts below the line instead of under it.
+    await page.waitForTimeout(600);
+    const line = (await ticker.boundingBox())!;
+    const tops = await slides(page).evaluateAll((all) =>
+      all.map((el) => el.getBoundingClientRect().top),
+    );
+    expect(tops.some((top) => Math.abs(top - line.y - line.height) < 2)).toBe(true);
+    if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+
+    await scroller(page).evaluate((el) => el.scrollTo({ top: 0 }));
+    await expect(circle(page, 'News')).toBeInViewport();
+    await expect(ticker).toBeHidden();
   });
 
   test('reads through categories, marks them read, and never hides them', async ({ page }) => {
@@ -436,8 +468,10 @@ test.describe('Ticker and quick filters', () => {
     await expect(track).toHaveClass(/moving/);
     await expect(slides(page)).toHaveCount(2);
 
+    await scrollPastCircles(page);
     await page.getByRole('button', { name: 'Pause the latest posts' }).tap();
     await expect(track).not.toHaveClass(/moving/);
+    await scroller(page).evaluate((el) => el.scrollTo({ top: 0 }));
 
     await page.getByRole('button', { name: 'Free', exact: true }).tap();
     await expect(slides(page)).toHaveCount(1);

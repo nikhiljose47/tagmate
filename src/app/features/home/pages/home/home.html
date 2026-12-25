@@ -1,11 +1,12 @@
 <h1 class="sr-only">Local posts near you on Todbook</h1>
-<app-live-ticker [posts]="stories.latest()" />
-<div class="fb-scroller" #scroller>
+<app-live-ticker class="fb-ticker" [class.shown]="!storiesInView()" [posts]="stories.latest()" />
+<div class="fb-scroller" [class.has-ticker]="stories.latest().length" #scroller>
   <div class="fb-pull-indicator" #pullIndicator aria-hidden="true">
     <span class="fb-pull-spinner" [class.spinning]="refreshing()"></span>
   </div>
 
   <app-discovery-carousel
+    #storiesBar
     class="fb-stories"
     [groups]="stories.groups()"
     [loading]="stories.loading()"

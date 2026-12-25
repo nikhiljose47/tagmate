@@ -444,10 +444,6 @@ body {
   min-width: 320px;
   min-height: 100dvh;
   overflow-x: hidden;
-  // Without this, Android Chrome's native pull-to-refresh still fires at the
-  // document level ahead of any in-page pull-to-refresh (e.g. the home feed's),
-  // even though the scrolling element underneath sets its own `contain`.
-  overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -482,6 +478,10 @@ html {
   min-width: 320px;
   background: var(--tm-bg);
   overflow-x: hidden;
+  // Without this, Android Chrome's native pull-to-refresh still fires at the
+  // document level ahead of any in-page pull-to-refresh (e.g. the home feed's),
+  // even though the scrolling element underneath sets its own `contain`.
+  // Only here, never on body: there it stops touch scrolling of the whole page.
   overscroll-behavior-y: contain;
 }
 

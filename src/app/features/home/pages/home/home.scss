@@ -14,6 +14,7 @@
 ───────────────────────────────────────────────────────────── */
 
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   /* Wide desktop: app topbar, no bottom bar. */
@@ -195,6 +196,28 @@
       }
     }
   }
+}
+
+/* Lies over the feed: in the layout, showing it would resize every slide and re-snap the feed. */
+.fb-ticker {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition:
+    transform 0.2s ease,
+    visibility 0.2s;
+
+  &.shown {
+    visibility: visible;
+    transform: none;
+  }
+}
+
+/* Posts come to rest below the line, which is 34px high. */
+.fb-scroller.has-ticker {
+  scroll-padding-top: 34px;
 }
 
 /* ── Stories bar and category banner ──────────────────────────── */

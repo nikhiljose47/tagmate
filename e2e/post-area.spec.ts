@@ -307,5 +307,24 @@ for (const [name, use] of [
       await expect.poll(() => writes.length).toBe(3);
       expect(writes[2]).toEqual({ highlight: 'State post' });
     });
+
+    if (name === 'mobile') {
+      test('mobile scrolls to the Post button with a finger', async ({ page }) => {
+        await setUp(page);
+        await openPreview(page);
+        const [x, y] = await centreOf(page, '.lp-address');
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: number) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: at === undefined ? [] : [{ x, y: at }],
+          });
+        await touch('touchStart', y);
+        for (let step = 1; step <= 12; step++) await touch('touchMove', y - step * 18);
+        await touch('touchEnd');
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+        await expect(page.locator('.publish-btn')).toBeInViewport({ ratio: 1 });
+      });
+    }
   });
 }

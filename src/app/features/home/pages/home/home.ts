@@ -335,6 +335,9 @@ export class HomePage implements OnInit, OnDestroy {
   private loadedAreaId: string | null = null;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private readonly storiesBar = viewChild('storiesBar', { read: ElementRef<HTMLElement> });
+  /** The moving line of posts takes over once the category circles are scrolled away. */
+  protected readonly storiesInView = signal(true);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('scrollSentinel');
   @ViewChild('drawerMap') private drawerMapElement?: ElementRef<HTMLDivElement>;
   private observer?: IntersectionObserver;
@@ -532,6 +535,7 @@ export class HomePage implements OnInit, OnDestroy {
       this.watchCenteredSlide(scroller, listeners.signal);
       this.watchPullToRefresh(scroller, listeners.signal);
       if (sentinel) this.watchSentinel(scroller, sentinel);
+      this.watchStoriesBar(scroller, listeners.signal);
     });
   });
 
@@ -921,6 +925,17 @@ export class HomePage implements OnInit, OnDestroy {
       { root: scroller, rootMargin: '600px' },
     );
     this.observer.observe(sentinel);
+  }
+
+  private watchStoriesBar(scroller: HTMLElement, signal: AbortSignal): void {
+    const bar = this.storiesBar()?.nativeElement;
+    if (!bar || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => this.storiesInView.set(entries.at(-1)!.isIntersecting),
+      { root: scroller },
+    );
+    observer.observe(bar);
+    signal.addEventListener('abort', () => observer.disconnect());
   }
 
   /** Keeps `liveKeys` in step with which of these slides are near the viewport. */
