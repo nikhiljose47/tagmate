@@ -3,7 +3,7 @@
 //   node scripts/ingest/run.mjs <source|all> [--export candidates.json]   # dry run, saved for admin import
 //   node scripts/ingest/run.mjs <source> [--write] [--db path/to/events.db] [--run-id <uuid>]
 //   node scripts/ingest/run.mjs due --write --scheduled          # the scheduler tick
-// Sources: the adapters below, or any row of public.ingest_sources that uses the rss, json_feed, sheet, ics, sachet or gdelt adapter.
+// Sources: the adapters below, or any row of public.ingest_sources that uses the rss, json_feed, sheet, ics, html_list, sachet or gdelt adapter.
 // Which sources may run, and when, is decided by public.ingest_sources: enabled, licensed, rights_state
 // 'enabled', not leased by another worker and, for a tick, scheduled and due with no global pause.
 // INGEST_<NAME>_ENABLED=false is an extra kill switch outside the database.
@@ -29,6 +29,8 @@ import * as biharPress from './sources/bihar-press.mjs';
 import * as sachet from './sources/sachet.mjs';
 import * as gdelt from './sources/gdelt.mjs';
 import * as openfootball from './sources/openfootball.mjs';
+import * as cricsheet from './sources/cricsheet.mjs';
+import * as usgs from './sources/usgs.mjs';
 import * as samples from './sources/samples.mjs';
 import { toImport } from './export.mjs';
 
@@ -55,6 +57,8 @@ const ADAPTERS = {
   [asapKerala.SOURCE]: { flag: asapKerala.ENV_FLAG, read: () => asapKerala.read() },
   [bic.SOURCE]: { flag: bic.ENV_FLAG, read: () => bic.read() },
   [openfootball.SOURCE]: { flag: openfootball.ENV_FLAG, read: () => openfootball.read() },
+  [cricsheet.SOURCE]: { flag: cricsheet.ENV_FLAG, read: () => cricsheet.read() },
+  usgs: { flag: usgs.ENV_FLAG, read: () => usgs.read() },
   [wbEvents.SOURCE]: { flag: wbEvents.ENV_FLAG, read: () => wbEvents.read() },
   // Reads our own database, to see which gaps to fill.
   [samples.SOURCE]: { flag: samples.ENV_FLAG, read: (row) => samples.read({ row, rest: write ? rest : null }) },
@@ -63,7 +67,7 @@ const ADAPTERS = {
 };
 
 // Adapters that read any registered address of their kind: the row holds it.
-const READERS = { rss: genericFeed, json_feed: genericFeed, sheet: genericFeed, ics: genericFeed, sachet, gdelt };
+const READERS = { rss: genericFeed, json_feed: genericFeed, sheet: genericFeed, ics: genericFeed, html_list: genericFeed, sachet, gdelt };
 const GENERIC = Object.keys(READERS);
 
 // Sources whose pages allow collection and that need no key or licence decision beyond facts plus a link.

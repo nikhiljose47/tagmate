@@ -24,6 +24,8 @@ const ADAPTERS = {
   asap_kerala: 'ingest.yml',
   bic_bengaluru: 'ingest.yml',
   openfootball: 'ingest.yml',
+  cricsheet: 'ingest.yml',
+  usgs_quakes: 'ingest.yml',
   wb_events: 'ingest.yml',
   samples: 'ingest.yml',
   bihar_press: 'ingest.yml',
@@ -31,7 +33,7 @@ const ADAPTERS = {
   ai_research: 'research.yml',
 };
 // Adapters that work for any registered feed (public.ingest_sources.adapter).
-const GENERIC = ['rss', 'json_feed', 'sheet', 'ics', 'sachet', 'gdelt'];
+const GENERIC = ['rss', 'json_feed', 'sheet', 'ics', 'html_list', 'sachet', 'gdelt'];
 
 /** CORS only lets the page read the answer; the caller's admin session is what authorizes. */
 function cors(request, env, response) {

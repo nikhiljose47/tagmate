@@ -13,6 +13,7 @@ import { parseIcs, parseSheet, sheetCsvUrl, tagOf } from './structured.mjs';
 
 const MAX_BYTES = 5_000_000;
 const MAX_REDIRECTS = 3;
+const HTML = /^text\/html\b/i;
 const TYPES = /^(application|text)\/([a-z0-9.+-]+\+)?(json|xml|rss|atom|plain|csv|calendar)\b/i;
 
 const privateRanges = new net.BlockList();
@@ -45,24 +46,24 @@ function checkUrl(url, hosts) {
   return u;
 }
 
-function request(u, headers, timeoutMs, oldTls, maxBytes) {
+function request(u, headers, timeoutMs, oldTls, maxBytes, binary) {
   countRequest();
   return new Promise((resolve, reject) => {
     const req = https.get(u, { ...(oldTls ? { secureOptions: constants.SSL_OP_LEGACY_SERVER_CONNECT } : {}), lookup: safeLookup, signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity', ...headers } }, (res) => {
       const chunks = []; let size = 0;
       res.on('data', (c) => { size += c.length; if (size > maxBytes) req.destroy(new Error('response too large')); else chunks.push(c); });
       res.on('error', reject);
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: binary ? Buffer.concat(chunks) : Buffer.concat(chunks).toString('utf8') }));
     });
     req.on('error', reject);
   });
 }
 
 /**
- * Guarded GET. Returns { status, headers, body }. Redirects must stay on allowed hosts.
+ * Guarded GET. Returns { status, headers, body }. Redirects must stay on allowed hosts. binary: body is a Buffer.
  * oldTls: for a public page on a server without secure renegotiation (RFC 5746). The certificate is still checked. Never send a key with it.
  */
-export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, robots = true, oldTls = false, maxBytes = MAX_BYTES }) {
+export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, robots = true, oldTls = false, maxBytes = MAX_BYTES, binary = false }) {
   for (let hop = 0, next = url; hop <= MAX_REDIRECTS; hop++) {
     const u = checkUrl(next, hosts);
     if (robots) {
@@ -72,7 +73,7 @@ export async function safeGet(url, { hosts, headers = {}, timeoutMs = 20000, rob
         return { ok: res.status === 200, text: async () => res.body };
       } });
     }
-    const res = await request(u, headers, timeoutMs, oldTls, maxBytes);
+    const res = await request(u, headers, timeoutMs, oldTls, maxBytes, binary);
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) { next = new URL(res.headers.location, u).href; continue; }
     return res;
   }
@@ -87,6 +88,7 @@ export function feedDate(v) {
   const s = String(v ?? '').trim();
   if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/.test(s)) return null; // 3/4/2027 is April in India and March to a computer: never guess
   const local = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(:\d{2})?)?$/);
+  if (/^(\w{3}, )?\d{1,2} \w{3} \d{4} \d{2}:\d{2}(:\d{2})?$/.test(s)) return isoOrNull(`${s} +0530`);
   return isoOrNull(local ? `${local[1]}T${local[2] ?? '00:00'}${local[3] ?? ':00'}+05:30` : s);
 }
 
@@ -120,7 +122,7 @@ export function parseFeed(xml) {
     return {
       id: get('guid', 'id'), title: get('title'), description: get('description', 'summary', 'content'),
       url: get('link') || (alt?.match(/href=["']([^"']+)["']/i)?.[1] ?? ''), published: get('pubDate', 'published', 'dc:date', 'updated'),
-      lat: get('geo:lat') || point[0], lng: get('geo:long') || point[1],
+      author: get('dc:creator'), lat: get('geo:lat') || point[0], lng: get('geo:long') || point[1],
     };
   });
 }
@@ -135,6 +137,48 @@ export function parseJson(text, config) {
   const list = config.items ? at(data, config.items) : data;
   if (!Array.isArray(list)) throw new Error('the item list was not found in the JSON (check "items")');
   return list.map((r) => Object.fromEntries(FIELDS.map((k) => [k, at(r, config.fields?.[k] ?? k)])));
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** "22 Dec 2026", "22nd Dec 26" or "December 22, 2026" anywhere in a text, as a day. Numbers alone (3/4/2026) are never guessed. */
+function dayIn(text) {
+  const m = text.match(/\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4}|\d{2})\b/); const us = m ? null : text.match(/\b([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})\b/);
+  const [d, name, y] = m ? [m[1], m[2], m[3]] : us ? [us[2], us[1], us[3]] : [];
+  const month = MONTHS.indexOf(String(name).slice(0, 3).toLowerCase()) + 1;
+  return month ? `${y.length === 2 ? `20${y}` : y}-${String(month).padStart(2, '0')}-${d.padStart(2, '0')}` : '';
+}
+
+/**
+ * A dated list on a web page. adapter_config = { row: "<tr", link: "/post/", title: "strong" }: where a row starts,
+ * what its link contains, and the element with the title when that is not the link itself.
+ */
+export function parseHtmlList(html, row) {
+  const cfg = row.adapter_config ?? {};
+  const out = html.replace(/<!--[\s\S]*?-->/g, '').split(cfg.row).slice(1).flatMap((x) => {
+    const a = [...x.matchAll(/<a\s[^>]*?href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)].find((m) => m[1].includes(cfg.link));
+    if (!a) return [];
+    const title = cfg.title ? x.match(new RegExp(`<${cfg.title}(?:\\s[^>]*)?>([\\s\\S]*?)</${cfg.title}>`, 'i'))?.[1] : a[2];
+    // The link may carry other texts in its attributes, so the date is read from what comes after it, or else from the whole row.
+    const words = (s) => s.replace(/<sup>\s*(st|nd|rd|th)\s*<\/sup>/gi, '').replace(/<[^>]*>/g, ' ');
+    return [{ title: clean(title, 200), url: new URL(decodeEntities(a[1]), row.feed_url).href, published: dayIn(words(x.slice(a.index + a[0].length))) || dayIn(words(x.slice(0, a.index))) }];
+  });
+  if (!out.length) throw new Error('no rows found on the page (page layout changed?)');
+  return out;
+}
+
+const hasWord = (text, words) => words.some((w) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu').test(text));
+/** adapter_config.skip / only: whole words or phrases in the title. */
+export function wanted(r, cfg = {}) {
+  const title = clean(r.title, 300);
+  return !(cfg.skip?.length && hasWord(title, cfg.skip)) && !(cfg.only?.length && !hasWord(title, cfg.only));
+}
+
+/** At most `max` characters, cut after a sentence when there is one. */
+function shorten(text, max) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max); const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('। '));
+  return stop > max / 3 ? cut.slice(0, stop + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
 }
 
 // Rows of a sheet or calendar are items themselves; the publisher's own page stands in when a row has no link.
@@ -154,7 +198,7 @@ export function toItem(r, row) {
   if (lat === null || lng === null || (lat === 0 && lng === 0)) lat = lng = null;
   const bad = ['start', 'end', 'expires'].filter((k) => r[k] && !feedDate(r[k]));
   const problem = bad.length ? `unreadable date: ${bad.join(', ')}` : r.problem;
-  const scope = SCOPES.includes(r.scope) ? r.scope : null;
+  const scope = SCOPES.includes(r.scope) ? r.scope : SCOPES.includes(cfg.scope) ? cfg.scope : null;
   // A ground or club that always hosts at one address: the owner checked and saved its position once.
   const home = !scope && !r.online && lat === null && !r.location && typeof cfg.place?.lat === 'number' && typeof cfg.place?.lng === 'number' ? cfg.place : null;
   if (home) ({ lat, lng } = home);
@@ -162,17 +206,23 @@ export function toItem(r, row) {
   const district = clean(r.district, 100) || row.district; const state = clean(r.state, 100) || row.state || null;
   // The text is copied only when the recorded permission covers it; photos never are.
   const text = (row.permitted_fields ?? []).includes('description') ? clean(r.description, 1200) : '';
-  const place = clean(r.location, 300) || clean(home?.name, 300) || [district, state].filter(Boolean).join(', ') || null;
+  // announce: a short post made only of the source's own words, who wrote them, and the source line under it.
+  const by = cfg.byline ? clean(r.author, 100) : '';
+  const short = [title, text && text !== title ? shorten(text, 320) : '', by && `By ${by}`].filter(Boolean).join('\n');
+  const abroad = scope === 'international';
+  const source = row.attribution_text ?? `Source: ${row.name}`;
+  const place = clean(r.location, 300) || clean(home?.name, 300) || [district, state].filter(Boolean).join(', ') || (abroad ? 'International' : null);
+  const review = problem ?? cfg.review;
   return {
     source: row.key, externalId: clean(r.id, 512) || url, sourceUrl: url, expiresAt: expires,
-    attribution: row.attribution_text ?? `Source: ${row.name}`, license: row.license, permissionState: 'source_licence',
+    attribution: by ? `${source} (by ${by})` : source, license: row.license, permissionState: 'source_licence',
     regionScope: scope ?? (district ? 'district' : state ? 'state' : 'national'),
     locationPrecision: lat !== null ? 'venue' : district ? 'district' : state ? 'state' : 'none',
     sourcePublishedAt: published,
     normalized: {
-      title, highlight: text || title, tag: tagOf(r.tag) ?? cfg.tag ?? row.allowed_tags?.[0] ?? null, lat, lng, event_start: start, event_end: end,
-      product_link: url, state, country: 'India', hood_id: place,
-      ...(r.online === true ? { online_only: true } : {}), ...(problem ? { needs_review: true, review_reason: problem } : {}),
+      title, highlight: cfg.announce ? short : text || title, tag: tagOf(r.tag) ?? cfg.tag ?? row.allowed_tags?.[0] ?? null, lat, lng, event_start: start, event_end: end,
+      product_link: url, state, country: abroad ? null : 'India', hood_id: place,
+      ...(r.online === true ? { online_only: true } : {}), ...(review ? { needs_review: true, review_reason: review } : {}),
     },
   };
 }
@@ -190,10 +240,10 @@ export async function read(row) {
     throw Object.assign(new Error(`HTTP ${res.status}`), { retryAfter: seconds > 0 ? seconds : undefined });
   }
   const type = res.headers['content-type'] ?? '';
-  if (!TYPES.test(type)) throw new Error(`not a feed (content type ${type.split(';')[0] || 'missing'})`);
-  const records = row.adapter === 'rss' ? parseFeed(res.body) : row.adapter === 'sheet' ? parseSheet(res.body) : row.adapter === 'ics' ? parseIcs(res.body) : parseJson(res.body, row.adapter_config ?? {});
+  if (!(row.adapter === 'html_list' ? HTML : TYPES).test(type)) throw new Error(`not a feed (content type ${type.split(';')[0] || 'missing'})`);
+  const records = row.adapter === 'rss' ? parseFeed(res.body) : row.adapter === 'sheet' ? parseSheet(res.body) : row.adapter === 'ics' ? parseIcs(res.body) : row.adapter === 'html_list' ? parseHtmlList(res.body, row) : parseJson(res.body, row.adapter_config ?? {});
   const off = (r) => /cancel/i.test(String(r.status ?? ''));
-  const open = records.filter((r) => !off(r));
+  const open = records.filter((r) => !off(r) && wanted(r, row.adapter_config ?? {}));
   const items = open.map((r) => toItem(r, row));
   // Said to be cancelled: hidden even when the feed does not list everything.
   items.cancelledIds = records.filter(off).map((r) => String(toItem(r, row).externalId));

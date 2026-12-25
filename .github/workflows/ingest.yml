@@ -1,11 +1,11 @@
 name: ingest
 
-# Content ingestion → public.ingested_items. One tick every two hours reads the sources that are due;
+# Content ingestion → public.ingested_items. The Cloudflare timer (workers/ingest-timer) starts a run when sources are due;
+# the schedule below is the backup, every two hours. A run reads the sources that are due;
 # which ones, how often and whether they publish is set per source in the admin app
-# (public.ingest_sources). Not for emergency alerts: GitHub may start a tick late or skip it.
+# (public.ingest_sources). Official warnings are collected here but published by a person: this is not an emergency service.
 # The admin app is the switch: a tick reads only sources the owner allowed and scheduled, and "Pause all" stops everything.
 # Emergency stop outside the database: set the repository variable INGEST_SCHEDULE_ENABLED to false.
-# About 12 ticks x 30 days x 1-3 minutes = 360-1080 minutes a month.
 on:
   workflow_dispatch:
     inputs:
@@ -15,7 +15,7 @@ on:
         type: choice
         options: [dry-run, write]
       source:
-        description: 'source key, as in the admin app'
+        description: 'source key, as in the admin app, or due for every source that is due'
         default: kerala_iprd
         type: string
       run_id:
@@ -26,7 +26,7 @@ on:
     - cron: '17 */2 * * *' # 05:47, 07:47, 09:47 ... IST
 
 concurrency:
-  group: ingest-${{ inputs.source || 'scheduled' }}
+  group: ingest-${{ (inputs.source == 'due' && 'scheduled') || inputs.source || 'scheduled' }}
   cancel-in-progress: false
 
 permissions:
@@ -57,12 +57,15 @@ jobs:
           INGEST_TECHNOPARK_ENABLED: ${{ vars.INGEST_TECHNOPARK_ENABLED }}
           INGEST_ASAP_KERALA_ENABLED: ${{ vars.INGEST_ASAP_KERALA_ENABLED }}
           INGEST_BIC_BENGALURU_ENABLED: ${{ vars.INGEST_BIC_BENGALURU_ENABLED }}
+          INGEST_CRICSHEET_ENABLED: ${{ vars.INGEST_CRICSHEET_ENABLED }}
+          INGEST_USGS_ENABLED: ${{ vars.INGEST_USGS_ENABLED }}
           INGEST_WB_EVENTS_ENABLED: ${{ vars.INGEST_WB_EVENTS_ENABLED }}
           INGEST_SAMPLES_ENABLED: ${{ vars.INGEST_SAMPLES_ENABLED }}
           INGEST_BIHAR_PRESS_ENABLED: ${{ vars.INGEST_BIHAR_PRESS_ENABLED }}
           RUN_ID: ${{ inputs.run_id }}
           SOURCE: ${{ inputs.source }}
           TICK_CRON: ${{ github.event.schedule }}
+          SCHEDULE_ENABLED: ${{ vars.INGEST_SCHEDULE_ENABLED != 'false' }}
           # Writes only ever run from the default branch; a review branch can dry-run.
           ON_DEFAULT: ${{ github.ref_name == github.event.repository.default_branch }}
           WRITE: ${{ (inputs.mode == 'write' || github.event_name == 'schedule') && '--write' || '' }}
@@ -71,7 +74,8 @@ jobs:
           if [ -n "$WRITE" ] && [ "$ON_DEFAULT" != "true" ]; then
             echo "::error::write mode is only allowed on the default branch"; exit 1
           fi
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "$SOURCE" = "due" ]; then
+            if [ "$SCHEDULE_ENABLED" != "true" ]; then echo "INGEST_SCHEDULE_ENABLED is false"; exit 0; fi
             node scripts/ingest/run.mjs due $WRITE --scheduled
           else
             node scripts/ingest/run.mjs "$SOURCE" $WRITE ${RUN_ID:+--run-id "$RUN_ID"}

@@ -18,7 +18,7 @@ export const LIST_URL = 'https://pressrelease.kerala.gov.in/statewide';
 export const LICENSE = 'Kerala Govt copyright policy (free reuse with acknowledgement)';
 export const ATTRIBUTION = 'Source: Information & Public Relations Department, Government of Kerala (https://pressrelease.kerala.gov.in)';
 export const PERMISSION = 'official_public';
-export const TTL_DAYS = 7;
+export const TTL_DAYS = 3; // owner decision: local announcements stay 72 hours
 
 const MONTHS = { 'ജനുവരി': 1, 'ഫെബ്രുവരി': 2, 'മാർച്ച്': 3, 'ഏപ്രിൽ': 4, 'മേയ്': 5, 'ജൂൺ': 6, 'ജൂലൈ': 7, 'ഓഗസ്റ്റ്': 8, 'സെപ്റ്റംബർ': 9, 'ഒക്ടോബർ': 10, 'നവംബർ': 11, 'ഡിസംബർ': 12 };
 const text = (h) => decodeEntities(h.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();

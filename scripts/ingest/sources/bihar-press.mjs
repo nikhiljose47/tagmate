@@ -11,7 +11,7 @@ export const ENV_FLAG = 'INGEST_BIHAR_PRESS_ENABLED';
 export const PAGE = 'https://betastate.bihar.gov.in/iprdwebsite/DyPageView?PageTitleID=1571';
 export const LICENSE = 'Bihar IPRD website policy (free reuse with acknowledgement)';
 export const ATTRIBUTION = 'Source: Information & Public Relations Department, Government of Bihar (https://betastate.bihar.gov.in/iprdwebsite/)';
-export const TTL_DAYS = 7;
+export const TTL_DAYS = 3; // owner decision: local announcements stay 72 hours
 
 const DAY = 86400_000;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

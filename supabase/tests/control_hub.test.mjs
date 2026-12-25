@@ -37,7 +37,7 @@ before(async () => {
     insert into auth.users values ('${A}'), ('${U}'), ('${SYS}');`);
   for (const m of ['20261220000000', '20261220010000', '20261220020000', '20261221', '20261222', '20261223', '20261226', '20261227', '20261228', '20261229', '20270101', '20270102', '20270103']) await db.exec(sql(m));
   await db.exec(`insert into ingest_config (system_user_id, system_username) values ('${SYS}', 'todbook')`);
-  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107', '20270108', '20270108', '20270109', '20270109', '20270110', '20270110', '20270111', '20270111']) await db.exec(sql(m)); // re-running is harmless
+  for (const m of ['20270104', '20270105', '20270105', '20270106', '20270106', '20270107', '20270107', '20270108', '20270108', '20270109', '20270109', '20270110', '20270110', '20270111', '20270111', '20270112', '20270112']) await db.exec(sql(m)); // re-running is harmless
 });
 
 test('tasks: admins only', async () => {
@@ -91,16 +91,17 @@ test('fixtures publish without a pin, for every state', async () => {
   assert.equal((await db.query(`select geo_scope from tags where id = '${t}'`)).rows[0].geo_scope, 'international');
 });
 
-test('Assam and Noida: every source starts off; warnings run on request only and a cancelled one is hidden', async () => {
+test('Assam and Noida: every source starts off; warnings are collected by themselves, published by a person, and a cancelled one is hidden', async () => {
   const rows = (await db.query(`select * from ingest_sources where state in ('Assam', 'Uttar Pradesh') or key = 'pb_shabd' or key like 'sachet\\_%' or key like 'gdelt\\_%'`)).rows;
-  assert.equal(rows.length, 52);
+  assert.equal(rows.length, 68);
   for (const r of rows) assert.ok(!r.enabled && !r.licensed && !r.schedule_enabled && r.approval_mode === 'manual' && r.rights_state === 'pending_permission', r.key);
   assert.equal((await db.query(`select count(*)::int n from ingest_sources s where not exists (select 1 from ingest_source_arenas where source_key = s.key) and (state in ('Assam', 'Uttar Pradesh') or adapter = 'sachet')`)).rows[0].n, 0);
   assert.equal((await db.query(`select cities from ingest_regions where key = 'delhi'`)).rows[0].cities, 'New Delhi, Delhi');
 
   await admin(`select set_ingest_source_rights('sachet_assam', true, 'State feed says public domain', 'Public domain')`);
-  await assert.rejects(admin(`select set_ingest_source_mode('sachet_assam', 'auto_collect')`), /emergency alerts/);
-  await admin(`select set_ingest_source_mode('sachet_assam', 'manual')`);
+  await admin(`select set_ingest_source_mode('sachet_assam', 'auto_collect')`);
+  await db.query(`update ingest_sources set last_success_at = now() where key = 'sachet_assam'`);
+  await assert.rejects(admin(`select set_ingest_source_mode('sachet_assam', 'auto_publish')`), /published by a person/);
   const [run] = await service(`select * from ingest_claim_source('sachet_assam')`);
   assert.equal(run.adapter, 'sachet');
   const id = await item('sachet_assam', '1000009', { title: 'Heavy Rain: Assam', tag: 'alert', lat: null, lng: null, state: 'Assam' }, { scope: 'state', precision: 'state', url: 'https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1000009' });
@@ -118,7 +119,7 @@ test('news leads can be collected daily but never published', async () => {
   await assert.rejects(admin(`select approve_ingested_item('${id}')`), /rights not confirmed/);
 });
 
-test('Gujarat, Madhya Pradesh, Odisha, Rajasthan: all off and grouped; leads can be scheduled, warnings cannot', async () => {
+test('Gujarat, Madhya Pradesh, Odisha, Rajasthan: all off and grouped; leads and warnings can be collected on the schedule', async () => {
   const states = `('Gujarat', 'Madhya Pradesh', 'Odisha', 'Rajasthan')`;
   const rows = (await db.query(`select s.*, exists (select 1 from ingest_source_arenas a where a.source_key = s.key) grouped from ingest_sources s where state in ${states}`)).rows;
   assert.equal(rows.length, 21);
@@ -127,7 +128,7 @@ test('Gujarat, Madhya Pradesh, Odisha, Rajasthan: all off and grouped; leads can
   assert.equal((await db.query(`select count(*)::int n from admin_tasks where source_key is not null and all_day`)).rows[0].n, 18, 'next steps are added once');
   for (const k of ['gdelt_odisha', 'sachet_odisha']) await admin(`select set_ingest_source_rights('${k}', true, 'Open terms', 'terms')`);
   await admin(`select set_ingest_source_mode('gdelt_odisha', 'auto_collect')`);
-  await assert.rejects(admin(`select set_ingest_source_mode('sachet_odisha', 'auto_collect')`));
+  await admin(`select set_ingest_source_mode('sachet_odisha', 'auto_collect')`);
 });
 
 test('Andhra Pradesh, Bihar, Jharkhand, Punjab: all off and grouped; Bihar press can be scheduled once allowed', async () => {
@@ -158,4 +159,73 @@ test('four states: all off and grouped; the West Bengal events can be scheduled 
   await admin(`select set_ingest_source_rights('wb_events', true, 'Copyright page allows free reuse', 'I&CA policy')`);
   await admin(`select set_ingest_source_mode('wb_events', 'auto_collect')`);
   assert.equal((await service(`select adapter from ingest_claim_source('wb_events')`))[0].adapter, 'wb_events');
+});
+
+test('the 15 missing states and territories and the national sources: all off and grouped', async () => {
+  const rows = (await db.query(`select s.*, exists (select 1 from ingest_source_arenas a where a.source_key = s.key) grouped from ingest_sources s
+    where state in ('Arunachal Pradesh', 'Goa', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Sikkim', 'Tripura', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry')
+      or key in ('rbi_press', 'nasa_news', 'gv_india', 'gv_world', 'cricsheet', 'usgs_quakes', 'isro')`)).rows;
+  assert.equal(rows.length, 37);
+  for (const r of rows) assert.ok(r.grouped && !r.enabled && !r.licensed && !r.schedule_enabled && r.rights_state === 'pending_permission', r.key);
+  assert.equal((await db.query('select count(distinct state)::int n from ingest_regions')).rows[0].n, 36, 'every state and territory has a region');
+  assert.equal((await db.query(`select count(distinct state)::int n from ingest_sources where adapter = 'sachet'`)).rows[0].n, 36, 'and a warnings feed');
+});
+
+test('timer: starts only when something is due, once, and again after a failed start', async () => {
+  const check = async () => (await service('select ingest_timer_check() r'))[0].r;
+  await assert.rejects(admin('select ingest_timer_check()'), /permission denied/);
+  await db.query(`update ingest_sources set next_due_at = now() + interval '1 day', lease_until = null where schedule_enabled`);
+  assert.equal((await check()).reason, 'nothing_due');
+  await db.query(`update ingest_sources set next_due_at = now() - interval '2 hours' where key = 'bihar_press'`);
+  await db.query(`update ingest_sources set next_due_at = now() - interval '1 minute' where key = 'sachet_odisha'`);
+  await admin('select set_ingest_pause(true)');
+  assert.equal((await check()).reason, 'paused');
+  await admin('select set_ingest_pause(false)');
+  await db.query(`update ingest_sources set next_due_at = now() - interval '2 hours' where key = 'bihar_press'`);
+  await db.query(`update ingest_sources set next_due_at = now() - interval '1 minute' where key = 'sachet_odisha'`);
+  assert.equal((await check()).run, true);
+  assert.equal((await check()).reason, 'just_started', 'a second timer cannot start another run');
+  await service(`select ingest_timer_report('HTTP 403')`);
+  assert.equal((await check()).run, true, 'a failed start is tried again');
+  await service('select ingest_timer_report(null)');
+  await db.query(`update ingest_config set timer_dispatched_at = now() - interval '10 minutes'`);
+  await service('select ingest_record_tick()');
+  assert.equal((await service('select key from ingest_claim_source()'))[0].key, 'sachet_odisha', 'warnings first');
+  assert.equal((await check()).reason, 'running');
+  await db.query(`update ingest_config set last_tick_at = now() - interval '25 minutes'`);
+  assert.equal((await check()).run, true, 'a run that died does not block the next one');
+});
+
+test('sensitive topics always wait for a person; a cricket result publishes by itself', async () => {
+  const s = async (t) => (await db.query('select _ingest_sensitive($1) s', [t])).rows[0].s;
+  for (const t of ['Two die in Pune road accident', 'Governor condoles demise', 'Three arrested in fraud case', 'सड़क दुर्घटना में दो की मौत', 'Massive explosion at plant']) assert.ok(await s(t), t);
+  for (const t of ['CM launches dietary scheme', 'Skill centre opens in Kochi', 'Grapes festival in Nashik', 'New studies on deadlines']) assert.ok(!(await s(t)), t);
+
+  await admin(`select set_ingest_source_rights('cricsheet', true, 'ODC-By 1.0', 'ODC-By 1.0')`);
+  await admin(`select set_ingest_source_mode('cricsheet', 'auto_collect')`);
+  const [run] = await service(`select * from ingest_claim_source('cricsheet')`);
+  await service(`select ingest_release_source('cricsheet', '${run.lease_token}', true)`);
+  await admin(`select set_ingest_source_mode('cricsheet', 'auto_publish')`);
+  const cols = (n) => ({ scope: 'national', precision: 'none', url: `https://cricsheet.org/matches/#${n}` }); // one page for all matches
+  const base = { tag: 'game', lat: null, lng: null, country: 'India', hood_id: 'India', online_only: true };
+  const auto = async (id) => (await service(`select auto_publish_ingested_item('${id}') t`))[0].t;
+  assert.ok(await auto(await item('cricsheet', 'm1', { ...base, title: 'Result, 19 December 2026: India beat Sri Lanka by 9 wickets', highlight: 'x' }, cols(1))));
+  assert.ok(await auto(await item('cricsheet', 'm2', { ...base, title: 'Result, 16 December 2026: India beat Sri Lanka by 96 runs', highlight: 'y' }, cols(2))));
+  assert.equal(await auto(await item('cricsheet', 'm3', { ...base, tag: 'notice', title: 'Bus accident near the ground', highlight: 'z' }, cols(3))), null);
+
+  const board = (await admin('select ingest_live_board() b'))[0].b;
+  assert.equal(board.sources.cricsheet.today, 3);
+  assert.equal(board.sources.cricsheet.auto_today, 2);
+  assert.ok(board.week.auto >= 2 && board.week.published >= board.week.auto);
+  assert.ok(board.held >= 1);
+  await assert.rejects(as(U, 'select ingest_live_board()'), /not authorized/);
+});
+
+test('an official video and photo credit travel with the post; anything else is dropped', async () => {
+  const id = await item('cricsheet', 'm4', { tag: 'game', lat: null, lng: null, country: 'India', online_only: true, title: 'With a video', video: 'dQw4w9WgXcQ', photo_credit: 'Photo: A. Rao, CC BY 4.0' }, { scope: 'national', precision: 'none', url: 'https://cricsheet.org/matches/#4' });
+  const [{ t }] = await admin(`select approve_ingested_item('${id}') t`);
+  const media = async () => (await db.query(`select template_data->'media' m from tags where id = '${t}'`)).rows[0].m;
+  assert.deepEqual(await media(), { video: 'dQw4w9WgXcQ', photo_credit: 'Photo: A. Rao, CC BY 4.0' });
+  await db.query(`update ingested_items set normalized = (normalized - 'photo_credit') || '{"video": "\\"><script>"}' where id = '${id}'`);
+  assert.equal(await media(), null);
 });
