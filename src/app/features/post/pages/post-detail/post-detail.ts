@@ -56,6 +56,9 @@ import {
   BusinessPostContentComponent,
   formatEventRange,
 } from '../../components/business-post-content/business-post-content.component';
+import { AreaMapComponent } from '../../components/area-map/area-map.component';
+import { postArea } from '../../../../shared/utils/area.util';
+import { WorkspaceStateService } from '../../../../layout/workspace/workspace-state.service';
 import { hoodSlug } from '../../../../shared/utils/slug.util';
 import { isVideoUrl } from '../../../../shared/utils/media.util';
 import { ShareService } from '../../../../shared/services/share.service';
@@ -76,6 +79,7 @@ import { ShareService } from '../../../../shared/services/share.service';
     LifespanBadgeComponent,
     PostMenuComponent,
     BusinessPostContentComponent,
+    AreaMapComponent,
     DropdownComponent,
   ],
   templateUrl: './post-detail.html',
@@ -88,6 +92,7 @@ export class PostDetailPage implements OnInit {
   private readonly router = inject(Router);
   private readonly tagRepo = inject(TAG_REPOSITORY);
   private readonly shared = inject(SharedStateService);
+  private readonly workspace = inject(WorkspaceStateService);
   private readonly toast = inject(ToastService);
   private readonly share = inject(ShareService);
   private readonly logger = inject(LoggerService);
@@ -104,6 +109,7 @@ export class PostDetailPage implements OnInit {
   protected readonly retryingPublicationId = signal<string | null>(null);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly media = computed(() => postMedia(this.post()));
+  protected readonly area = computed(() => postArea(this.post()));
   protected readonly topic = computed(() => postTopic(this.post()));
   /** YouTube is contacted only after the reader presses play. */
   protected readonly playing = signal(false);
@@ -472,6 +478,7 @@ export class PostDetailPage implements OnInit {
     if (!post || post.lat === null || post.lng === null) return;
     this.shared.updateCoordinates(post.lat, post.lng);
     this.shared.updateText(post.highlight || post.hoodId || 'Selected post');
+    this.workspace.selectPost(post);
     void this.router.navigate([AppRoute.Hood]);
   }
 

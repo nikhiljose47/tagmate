@@ -463,7 +463,10 @@
           <img src="assets/avatar/panda.png" alt="" width="38" height="38" />
           <div>
             <strong>{{ user().name }}</strong>
-            <span><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> {{ shared.text() }}</span>
+            <span
+              ><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> {{ shared.text() }}@if
+              (shared.radiusM(); as r) { · {{ formatDiameter(r) }} area }</span
+            >
           </div>
           <span class="preview-type">{{ postType() }}</span>
         </header>

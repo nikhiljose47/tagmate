@@ -28,6 +28,7 @@ export interface TagRow {
   state?: string;
   country?: string;
   location_type?: 'pinpoint' | 'place';
+  radius_m?: number | null;
   geo_scope?: GeoScope;
   loves?: number;
   dislikes?: number;
@@ -83,6 +84,7 @@ export function tagToRow(tag: Tag): Omit<TagRow, 'id'> {
     state: tag.state && stateCode(tag.state, tag.country),
     country: tag.country,
     location_type: tag.locationType,
+    ...(tag.radiusM !== undefined ? { radius_m: tag.radiusM } : {}),
     loves: tag.loves,
     dislikes: tag.dislikes,
     comments: tag.comments,
@@ -131,6 +133,7 @@ export function rowToTag(row: TagRow): Tag {
     state: row.state ? stateCode(row.state, row.country) : undefined,
     country: row.country,
     locationType: row.location_type,
+    radiusM: row.radius_m ?? undefined,
     geoScope: row.geo_scope,
     loves: row.loves,
     dislikes: row.dislikes,

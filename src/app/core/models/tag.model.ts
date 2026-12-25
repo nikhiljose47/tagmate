@@ -59,6 +59,9 @@ export interface Tag {
   state?: string;
   country?: string;
   locationType?: 'pinpoint' | 'place';
+  /** Radius in metres of the area around lat/lng (display only); unset for an ordinary pin.
+   *  `null` clears it on update; `undefined` means "leave unchanged". */
+  radiusM?: number | null;
   /** Set by the server; undefined on older rows means 'place'. */
   geoScope?: GeoScope;
   loves?: number;

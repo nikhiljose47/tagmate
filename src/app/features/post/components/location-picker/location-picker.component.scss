@@ -4,7 +4,7 @@
 
 .lp {
   position: relative;
-  height: 260px;
+  height: calc(260px + 5dvh);
   border-radius: 16px;
   overflow: hidden;
   background: var(--tm-bg);
@@ -104,6 +104,7 @@
   color: #fff;
   font-size: 11px;
   font-weight: 600;
+  max-width: calc(100% - 70px);
   pointer-events: none;
 }
 
@@ -140,6 +141,127 @@
   font-weight: 700;
   font-size: 12px;
   cursor: pointer;
+}
+
+/* -- Pin / Area -- */
+.lp-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--tm-bg);
+
+  button {
+    height: 36px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--tm-text-secondary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &.active {
+      background: var(--tm-surface);
+      color: var(--tm-primary, #6366f1);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
+/* Covers the map while drawing, so a drag draws instead of panning or scrolling. */
+.lp-draw {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+:host ::ng-deep .lp-handle {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--tm-primary, #6366f1);
+  color: #fff;
+  font-size: 14px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+  cursor: grab;
+  touch-action: none;
+}
+
+.lp-area {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--tm-border);
+  border-radius: 12px;
+  background: var(--tm-surface);
+  color: var(--tm-text);
+  font-size: 13px;
+}
+
+.lp-area-size {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+
+  input {
+    flex: 0 0 100%;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--tm-primary, #6366f1);
+    cursor: pointer;
+  }
+}
+
+.lp-area-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+
+  button {
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--tm-border);
+    border-radius: 9px;
+    background: none;
+    color: var(--tm-text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .lp-area-draw {
+    margin-right: auto;
+
+    &.active {
+      border-color: var(--tm-primary, #6366f1);
+      color: var(--tm-primary, #6366f1);
+    }
+  }
+
+  .lp-area-ok {
+    border-color: transparent;
+    background: var(--tm-primary, #6366f1);
+    color: #fff;
+  }
+}
+
+.lp-address-size {
+  flex: none;
+  color: var(--tm-text-secondary);
+  font-size: 12px;
 }
 
 /* -- Inline search (over the map) -- */
@@ -247,8 +369,8 @@
 
 @media (max-width: 760px) {
   .lp {
-    height: 42dvh;
+    height: 47dvh;
     min-height: 220px;
-    max-height: 340px;
+    max-height: calc(340px + 5dvh);
   }
 }

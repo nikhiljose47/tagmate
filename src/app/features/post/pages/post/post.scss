@@ -1486,7 +1486,7 @@
 }
 
 .preview-location {
-  padding: 18px 18px 0;
+  padding: 18px calc(18px - 1%) 0;
 }
 
 /* Kept rendered (with real size, so the map can load) but out of view. */
@@ -1505,6 +1505,6 @@
 
 @media (max-width: 760px) {
   .preview-location {
-    padding: 14px 14px 0;
+    padding: 14px calc(14px - 1%) 0;
   }
 }

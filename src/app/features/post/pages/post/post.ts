@@ -10,6 +10,7 @@
   inject,
   computed,
   effect,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -57,6 +58,7 @@ import {
 import { AVAILABLE_POST_CATEGORIES } from '../../../../shared/constants/available-post-categories';
 import { BusinessPostTemplatePickerComponent } from '../../components/business-template-picker/business-template-picker.component';
 import { TemplateFormComponent } from '../../components/template-form/template-form.component';
+import { formatDiameter, postArea } from '../../../../shared/utils/area.util';
 import { LocationPickerComponent } from '../../components/location-picker/location-picker.component';
 import {
   DropdownComponent,
@@ -217,6 +219,10 @@ export class PostPage implements OnDestroy {
   private readonly publicationsApi = inject(PostPublicationService);
 
   public readonly shared = inject(SharedStateService);
+  private readonly locationPicker = viewChild(LocationPickerComponent);
+  protected readonly formatDiameter = formatDiameter;
+  /** The draft being edited had an area, so switching to a pin must clear it. */
+  private editingHadArea = false;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
@@ -455,8 +461,9 @@ export class PostPage implements OnDestroy {
       Number.isFinite(post.lng) &&
       (post.lat || post.lng)
     ) {
-      this.shared.updateCoordinates(post.lat, post.lng);
+      this.shared.updateCoordinates(post.lat, post.lng, postArea(post)?.radiusM);
     }
+    this.editingHadArea = post.radiusM != null;
     if (post.hoodId) this.shared.updateText(post.hoodId);
     this.shared.updateRegion(post.state ?? '', post.country ?? '');
     if (post.locationType) this.shared.locationType.set(post.locationType);
@@ -1317,6 +1324,12 @@ export class PostPage implements OnDestroy {
       }
     }
 
+    if (this.locationPicker()?.areaEditing()) {
+      this.toast.show('Tap OK to keep the area, or Cancel, before you continue.', 'warning');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     const coords = this.shared.coordinates();
     if (!coords && !isDraft) {
       this.locationErrorVisible.set(true);
@@ -1397,6 +1410,8 @@ export class PostPage implements OnDestroy {
         state: this.shared.state() || undefined,
         country: this.shared.country() || undefined,
         locationType: this.shared.locationType(),
+        // Left out for ordinary pins, so those never depend on the radius_m column.
+        radiusM: this.shared.radiusM() ?? (this.editingHadArea ? null : undefined),
         expiresIn: this.formData.expiresIn,
         tag: this.formData.tag,
         createdAt: nowIso,
@@ -1538,6 +1553,10 @@ export class PostPage implements OnDestroy {
     this.showCustomExpiry.set(false);
     // Step 5.A
     this.editingPostId.set(null);
+    this.editingHadArea = false;
+    // The place is kept for the next post, the area is not.
+    const place = this.shared.coordinates();
+    if (place) this.shared.updateCoordinates(place[0], place[1]);
     this.editingPublishStatus.set(null);
     this.editingScheduledFor.set(null);
     this.existingImages.set([]);

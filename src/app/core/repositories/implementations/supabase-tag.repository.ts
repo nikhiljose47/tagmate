@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, retry } from 'rxjs';
 import { Tag } from '../../models/tag.model';
+import { stateCode } from '../../data/state-codes';
 import { TagDataService } from '../../services/tag-data.service';
 import { RealtimeService } from '../../services/realtime.service';
 import { tagToRow, rowToTag, TagRow } from '../../services/tag.mapper';
@@ -91,10 +92,15 @@ export class SupabaseTagRepository implements ITagRepository {
     if (partial.highlight !== undefined) row.highlight = partial.highlight;
     if (partial.lat !== undefined) row.lat = partial.lat;
     if (partial.lng !== undefined) row.lng = partial.lng;
+    if (partial.radiusM !== undefined) row.radius_m = partial.radiusM;
+    if (partial.locationType !== undefined) row.location_type = partial.locationType;
     if (partial.expiresIn !== undefined) row.expires_in = partial.expiresIn;
     if (partial.tag !== undefined) row.tag = partial.tag;
     if (partial.images !== undefined) row.images = partial.images;
     if (partial.hoodId !== undefined) row.hood_id = partial.hoodId;
+    if (partial.state !== undefined) {
+      row.state = partial.state && stateCode(partial.state, partial.country);
+    }
     if (partial.country !== undefined) row.country = partial.country;
     if (partial.loves !== undefined) row.loves = partial.loves;
     if (partial.dislikes !== undefined) row.dislikes = partial.dislikes;

@@ -54,6 +54,8 @@ import {
   writeLocalStorage,
 } from '../../../../core/utils/local-storage.util';
 import { isPostLive } from '../../../../shared/utils/post-lifetime.util';
+import { postArea } from '../../../../shared/utils/area.util';
+import { WorkspaceStateService } from '../../../../layout/workspace/workspace-state.service';
 import { DAY_MS } from '../../../../core/constants/time.constants';
 
 type ProfileTab = 'posts' | 'saved' | 'settings';
@@ -158,6 +160,7 @@ export class ProfilePage implements OnInit {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly shared = inject(SharedStateService);
+  private readonly workspace = inject(WorkspaceStateService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -962,7 +965,9 @@ export class ProfilePage implements OnInit {
    * re-uploadable local files) — the owner re-attaches them if needed.
    */
   private prefillFromPost(tag: Tag, resumeStep: 'details' | 'preview'): void {
-    if (tag.lat !== null && tag.lng !== null) this.shared.updateCoordinates(tag.lat, tag.lng);
+    if (tag.lat !== null && tag.lng !== null) {
+      this.shared.updateCoordinates(tag.lat, tag.lng, postArea(tag)?.radiusM);
+    }
     this.shared.updateText(tag.hoodId || tag.highlight || 'Selected post');
     this.shared.updateRegion(tag.state ?? '', tag.country ?? '');
     this.shared.locationType.set(tag.locationType ?? 'pinpoint');
@@ -1001,6 +1006,7 @@ export class ProfilePage implements OnInit {
     if (tag.lat === null || tag.lng === null) return; // no genuine position: nothing to show on the map
     this.shared.updateCoordinates(tag.lat, tag.lng);
     this.shared.updateText(tag.highlight || tag.hoodId || 'Selected post');
+    this.workspace.selectPost(tag);
     void this.router.navigate([AppRoute.Hood]);
   }
 

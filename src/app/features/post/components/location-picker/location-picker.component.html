@@ -1,13 +1,21 @@
 <div class="lp">
   <div class="lp-map" #mapEl></div>
 
+  @if (drawing()) {
+  <div
+    class="lp-draw"
+    (pointerdown)="onDrawStart($event)"
+    (pointermove)="onDrawMove($event)"
+    (pointerup)="onDrawEnd($event)"
+    (pointercancel)="onDrawCancel()"
+  ></div>
+  } @if (!area()) {
   <!-- Fixed center pin: the map moves under it -->
   <div class="lp-pin" [class.lp-pin--lift]="moving()" aria-hidden="true">
     <i class="bi bi-geo-alt-fill"></i>
     <span class="lp-pin-shadow"></span>
   </div>
-
-  @if (searchOpen()) {
+  } @if (searchOpen()) {
   <!-- Inline search: bar across the top of the map, results drop down inside it -->
   <div class="lp-search">
     <div class="lp-search-bar">
@@ -61,8 +69,15 @@
   >
     <i class="bi bi-search"></i>
   </button>
+  @if (drawing()) {
+  <span class="lp-hint">Press and drag to draw a circle</span>
+  } @else if (areaEditing()) {
+  <span class="lp-hint">Drag the centre to move, the edge to resize</span>
+  } @else if (areaHint()) {
+  <span class="lp-hint">Search or zoom in to your place first</span>
+  } @else if (!area()) {
   <span class="lp-hint">Drag the map to move the pin</span>
-  }
+  } }
 
   <button
     type="button"
@@ -75,11 +90,62 @@
   </button>
 </div>
 
+<div class="lp-modes" role="group" aria-label="Location type">
+  <button type="button" [class.active]="!area()" [attr.aria-pressed]="!area()" (click)="usePin()">
+    <i class="bi bi-geo-alt" aria-hidden="true"></i> Pin
+  </button>
+  <button
+    type="button"
+    [class.active]="!!area()"
+    [attr.aria-pressed]="!!area()"
+    [disabled]="!mapReady()"
+    (click)="startArea()"
+  >
+    <i class="bi bi-circle" aria-hidden="true"></i> Area
+  </button>
+</div>
+
+@if (areaEditing() && area(); as a) {
+<div class="lp-area" role="group" aria-label="Mark an area">
+  <label class="lp-area-size">
+    <span>Area size</span>
+    <strong aria-live="polite">{{ formatDiameter(a.radiusM) }} across</strong>
+    <input
+      type="range"
+      [min]="minDiameter"
+      [max]="maxDiameter"
+      step="10"
+      [value]="a.radiusM * 2"
+      [attr.aria-valuetext]="formatDiameter(a.radiusM) + ' across'"
+      (input)="onDiameterInput($any($event.target).value)"
+      (change)="fitArea()"
+    />
+  </label>
+  <div class="lp-area-actions">
+    <button
+      type="button"
+      class="lp-area-draw"
+      [class.active]="drawing()"
+      [attr.aria-pressed]="drawing()"
+      (click)="drawing.set(!drawing())"
+    >
+      <i class="bi bi-pencil" aria-hidden="true"></i> Draw
+    </button>
+    <button type="button" (click)="cancelArea()">Cancel</button>
+    <button type="button" class="lp-area-ok" (click)="confirmArea()">OK</button>
+  </div>
+</div>
+} @else {
 <div class="lp-address">
   <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
   <span class="lp-address-text">
     @if (resolving() || locating()) { Locating… } @else { {{ shared.text() || 'Move the map to
     choose a location' }} }
   </span>
+  @if (area(); as a) {
+  <span class="lp-address-size">{{ formatDiameter(a.radiusM) }} area</span>
+  <button type="button" class="lp-address-edit" (click)="startArea()">Edit</button>
+  }
   <button type="button" class="lp-address-edit" (click)="openSearch()">Change</button>
 </div>
+}

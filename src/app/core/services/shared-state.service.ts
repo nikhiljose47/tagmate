@@ -52,6 +52,7 @@ export class SharedStateService {
 
   private _text = signal<string>('');
   private _coordinates = signal<SelectedCoordinates>(null);
+  private _radiusM = signal<number | null>(null);
   private _userDeviceCoords = signal<SelectedCoordinates>(null);
   /** Admin-1 region (e.g. "Kerala"). Populated from the same reverse-geocode
       response as `text`; used at post creation time to persist state on the tag. */
@@ -60,6 +61,8 @@ export class SharedStateService {
 
   readonly text = computed(() => this._text());
   readonly coordinates = computed(() => this._coordinates());
+  /** Radius of the selected area around `coordinates`; null when the location is a pin. */
+  readonly radiusM = computed(() => this._radiusM());
   readonly state = computed(() => this._state());
   readonly country = computed(() => this._country());
 
@@ -67,8 +70,10 @@ export class SharedStateService {
     this._text.set(value);
   }
 
-  updateCoordinates(lat: number, lng: number): void {
+  /** Without a radius the location is a pin, so an earlier area never carries over to a new spot. */
+  updateCoordinates(lat: number, lng: number, radiusM: number | null = null): void {
     this._coordinates.set([lat, lng]);
+    this._radiusM.set(radiusM);
   }
 
   updateRegion(state: string, country: string): void {
@@ -97,6 +102,7 @@ export class SharedStateService {
   clear(): void {
     this._text.set('');
     this._coordinates.set(null);
+    this._radiusM.set(null);
     this._state.set('');
     this._country.set('');
     this.locationType.set('pinpoint');

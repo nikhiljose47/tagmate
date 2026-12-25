@@ -46,6 +46,21 @@
         </div>
       </div>
 
+      @if (locationLabel(); as place) {
+      <div class="field-block">
+        <span class="field-label">Location</span>
+        @if (editingLocation()) {
+        <app-location-picker [visible]="true" />
+        } @else {
+        <div class="location-row">
+          <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+          <span>{{ place }}</span>
+          <button type="button" (click)="startLocationEdit()">Change</button>
+        </div>
+        }
+      </div>
+      }
+
       <button
         type="submit"
         class="tm-btn tm-btn-primary submit-btn w-full"

@@ -260,7 +260,11 @@
             {{ social.isRsvped(post) ? 'Going' : 'RSVP' }} - {{ social.rsvpCount(post) }}
           </button>
         </div>
-        } @if (post.lat !== null && post.lng !== null) {
+        } @if (area(); as a) { @defer (on viewport) {
+        <app-area-map [area]="a" (opened)="openMap()" />
+        } @placeholder {
+        <div class="area-map-placeholder"></div>
+        } } @if (post.lat !== null && post.lng !== null) {
         <div class="directions-row">
           <button type="button" (click)="openDirections('walking')">
             <i class="bi bi-person-walking"></i> Walk

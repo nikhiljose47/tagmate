@@ -68,6 +68,7 @@ import { MapStyleService } from '../../../../core/map/map-style.service';
 import { MapInstancePoolService } from '../../../../core/map/map-instance-pool.service';
 import { MINUTE_MS } from '../../../../core/constants/time.constants';
 import { APP_CONSTANTS } from '../../../../core/constants/app.constants';
+import { AREA_COLOR, areaBounds, areaFeature, postArea } from '../../../../shared/utils/area.util';
 import { byNewest } from '../../../../shared/utils/sort.util';
 
 interface CountryBounds {
@@ -95,6 +96,7 @@ const INDIVIDUAL_POSTS_LAYER = 'individual-posts';
 const HOOD_SOURCE = 'hood-source';
 const HOOD_FILL_LAYER = 'hood-fill';
 const HOOD_LINE_LAYER = 'hood-line';
+const POST_AREA_SOURCE = 'post-area-source';
 const DEFAULT_ZOOM = 15;
 const ZOOM_LEVELS = [7, 10, 12, 15] as const;
 
@@ -257,6 +259,7 @@ export class HoodPage implements AfterViewInit, OnDestroy {
 
     // Re-add sources/layers on every style load (initial + after setStyle).
     this.addBoundarySourceAndLayers();
+    this.addPostAreaSourceAndLayers();
     this.addPostSourceAndLayers();
     void this.setBoundary(this.hood().name, false);
     this.loadVisiblePosts();
@@ -304,6 +307,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
   private readonly reverseCache = new globalThis.Map<string, string>();
   private readonly geocodeCache = new globalThis.Map<string, NominatimSearchResult[]>();
   private currentPosts: MapPost[] = [];
+  /** The one post whose area is drawn, so the map never fills up with circles. */
+  private areaPost: Tag | null = null;
 
   private setInCache<K, V>(cache: globalThis.Map<K, V>, key: K, value: V, maxSize = 50): void {
     if (cache.size >= maxSize && !cache.has(key)) {
@@ -402,9 +407,14 @@ export class HoodPage implements AfterViewInit, OnDestroy {
       } satisfies StoredHoodSettings);
     });
 
+    effect(() => this.showPostArea(this.workspace.selectedPost()));
+
     // Drop a post's marker immediately if it was deleted on this or any other page.
     this.social.postDeleted$.pipe(takeUntil(this.destroy$)).subscribe((deletedKey) => {
       this.postsCache.clear();
+      if (this.areaPost && this.social.postKey(this.areaPost) === deletedKey) {
+        this.showPostArea(null);
+      }
       this.updatePostSource(this.currentPosts.filter((p) => this.social.postKey(p) !== deletedKey));
     });
   }
@@ -684,6 +694,9 @@ export class HoodPage implements AfterViewInit, OnDestroy {
     if (!this.isValidCoordinate(lat, lng)) return;
     this.map?.jumpTo({ center: [lng, lat], zoom: 15 });
     this.setTemporaryMarker(lng, lat);
+    // Opened from a post with an area: show the whole circle.
+    const post = this.workspace.selectedPost();
+    if (post?.lat === lat && post.lng === lng) this.fitPostArea(post, 0);
   }
 
   private async initializeMap(): Promise<void> {
@@ -924,6 +937,42 @@ export class HoodPage implements AfterViewInit, OnDestroy {
         },
       });
     }
+  }
+
+  private addPostAreaSourceAndLayers(): void {
+    if (!this.map) return;
+    if (!this.map.getSource(POST_AREA_SOURCE)) {
+      this.map.addSource(POST_AREA_SOURCE, {
+        type: 'geojson',
+        data: this.emptyBoundaryCollection(),
+      });
+      this.map.addLayer({
+        id: `${POST_AREA_SOURCE}-fill`,
+        type: 'fill',
+        source: POST_AREA_SOURCE,
+        paint: { 'fill-color': AREA_COLOR, 'fill-opacity': 0.18 },
+      });
+      this.map.addLayer({
+        id: `${POST_AREA_SOURCE}-line`,
+        type: 'line',
+        source: POST_AREA_SOURCE,
+        paint: { 'line-color': AREA_COLOR, 'line-width': 2.5 },
+      });
+    }
+    this.showPostArea(this.areaPost);
+  }
+
+  /** Draws the post's circle, or clears it for a pin or no post. */
+  private showPostArea(post: Tag | null): void {
+    this.areaPost = post;
+    const area = this.pickMode() ? null : postArea(post);
+    const source = this.map?.getSource(POST_AREA_SOURCE) as GeoJSONSource | undefined;
+    source?.setData(area ? areaFeature(area) : this.emptyBoundaryCollection());
+  }
+
+  private fitPostArea(post: Tag, duration = 500): void {
+    const area = postArea(post);
+    if (area) this.map?.fitBounds(areaBounds(area), { padding: 50, maxZoom: 17, duration });
   }
 
   private addBoundarySourceAndLayers(): void {
@@ -1335,6 +1384,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
   }
 
   private handleMapClick(event: MapMouseEvent): void {
+    // A click on a marker also lands here first, and then draws its own circle.
+    this.showPostArea(null);
     if (!this.locationSelectionEnabled) return;
     const { lng, lat } = event.lngLat;
     if (!this.isValidCoordinate(lat, lng)) return;
@@ -1376,6 +1427,8 @@ export class HoodPage implements AfterViewInit, OnDestroy {
         const post = this.currentPosts.find((p) => (p.id ?? `${p.userId}-${p.createdAt}`) === id);
         if (post) {
           this.workspace.selectPost(post);
+          this.showPostArea(post);
+          this.fitPostArea(post);
         }
       }
 

@@ -68,6 +68,7 @@ export interface Database {
           state: string | null;
           country: string | null;
           location_type: string | null;
+          radius_m: number | null;
           images: string[];
           post_type: string | null;
           intent: string | null;

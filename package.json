@@ -10,7 +10,7 @@
     "test:ci": "ng test --watch=false --browsers=ChromeHeadlessNoGpu",
     "test:coverage": "ng test --watch=false --browsers=ChromeHeadlessNoGpu --code-coverage",
     "test:functions": "node scripts/run-functions-tests.mjs",
-    "test:db": "node --test supabase/tests/ingested_items.test.mjs supabase/tests/ingest_automation.test.mjs supabase/tests/state_codes.test.mjs supabase/tests/post_status.test.mjs supabase/tests/withdraw_and_rights.test.mjs supabase/tests/control_hub.test.mjs supabase/tests/samples.test.mjs",
+    "test:db": "node --test supabase/tests/ingested_items.test.mjs supabase/tests/ingest_automation.test.mjs supabase/tests/state_codes.test.mjs supabase/tests/post_status.test.mjs supabase/tests/withdraw_and_rights.test.mjs supabase/tests/control_hub.test.mjs supabase/tests/samples.test.mjs supabase/tests/post_area_radius.test.mjs",
     "test:ingest": "node --test scripts/ingest/supply-sources.test.mjs scripts/ingest/inventory.test.mjs scripts/ingest/ingest.test.mjs scripts/ingest/ai-research.test.mjs scripts/ingest/sources.test.mjs scripts/ingest/connectors.test.mjs scripts/ingest/regional-sources.test.mjs scripts/ingest/samples.test.mjs scripts/ingest/live-sources.test.mjs workers/ingest-timer/timer.test.mjs",
     "ingest:dry-run": "node scripts/ingest/run.mjs",
     "ingest:daily": "node scripts/ingest/run.mjs daily",
